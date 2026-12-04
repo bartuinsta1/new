@@ -5,6 +5,7 @@ import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
+import { button as drawButton, label as drawLabel, wrap as drawWrap } from './draw';
 import type { Fx } from './fx';
 import {
   relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
@@ -12,7 +13,7 @@ import {
 } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
 
-export const FONT = '"Pixelify Sans", ui-monospace, monospace';
+export { FONT } from './draw';
 
 export interface UiState {
   selected: number | null;
@@ -21,6 +22,8 @@ export interface UiState {
   speed: 1 | 2 | 4;
   time: number;
   forgeOpen: boolean;
+  /** glory earned, shown on the end screen */
+  endNote: string;
 }
 
 export class Renderer {
@@ -249,13 +252,7 @@ export class Renderer {
   }
 
   private button(r: Rect, text: string, enabled: boolean, ui: UiState, color: string, size = 8) {
-    const x = this.ctx;
-    const hover = enabled && inRect(r, ui.hoverX, ui.hoverY);
-    x.fillStyle = C.k!; x.fillRect(r.x, r.y + 2, r.w, r.h);
-    x.fillStyle = enabled ? (hover ? C.R! : color) : '#2a2535';
-    x.fillRect(r.x, r.y, r.w, r.h - 1);
-    x.strokeStyle = C.k!; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 2);
-    this.label(text, r.x + r.w / 2, r.y + r.h / 2 + Math.round(size * 0.35), enabled ? C.w! : C.s!, size, 'center');
+    drawButton(this.ctx, r, text, enabled, ui, color, size);
   }
 
   // ---------- Relics ----------
@@ -288,18 +285,8 @@ export class Renderer {
     this.label(def.desc, 204, 39, C.w!, 7);
   }
 
-  /** Centered word-wrapped text. */
   private wrap(text: string, cx: number, y: number, maxW: number, lineH: number, color: string, size: number) {
-    const x = this.ctx;
-    x.font = `${size}px ${FONT}`;
-    const lines: string[] = [];
-    let cur = '';
-    for (const w of text.split(' ')) {
-      const t = cur ? `${cur} ${w}` : w;
-      if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
-    }
-    if (cur) lines.push(cur);
-    lines.forEach((l, i) => this.label(l, cx, y + i * lineH, color, size, 'center'));
+    drawWrap(this.ctx, text, cx, y, maxW, lineH, color, size);
   }
 
   // ---------- Blacksmith ----------
@@ -408,10 +395,11 @@ export class Renderer {
       this.label(win ? 'KALE AYAKTA!' : 'KRAL DÜŞTÜ', W / 2, 110, win ? C.G! : C.R!, 24, 'center');
       const reached = s.endless ? s.night : Math.min(s.night, this.game.totalNights());
       this.label(`Gece ${reached} · ${s.stats.kills} düşman · ${s.stats.spins} çevirme · ${s.stats.merges} birleşme`, W / 2, 134, C.w!, 8, 'center');
+      if (ui.endNote) this.label(ui.endNote, W / 2, 148, C.G!, 8, 'center');
       if (win) {
         this.button(BTN_ENDLESS, 'SONSUZ MODA DEVAM', true, ui, C.g!);
-        this.label('ya da yeni bir hükümdarla başlamak için başka yere tıkla', W / 2, 196, C.S!, 7, 'center');
-      } else this.label('Yeni bir hükümdarla başlamak için tıkla', W / 2, 156, C.S!, 8, 'center');
+        this.label('ya da hanedana dönmek için başka yere tıkla', W / 2, 196, C.S!, 7, 'center');
+      } else this.label('Hanedana dönmek için tıkla: varisin tahta çıksın', W / 2, 172, C.S!, 8, 'center');
     }
   }
 
@@ -422,11 +410,7 @@ export class Renderer {
   }
 
   label(text: string, px: number, py: number, color: string, size = 8, align: CanvasTextAlign = 'left') {
-    const x = this.ctx;
-    x.font = `${size}px ${FONT}`;
-    x.textAlign = align;
-    x.fillStyle = color;
-    x.fillText(text, Math.round(px), Math.round(py));
+    drawLabel(this.ctx, text, px, py, color, size, align);
   }
 }
 

@@ -41,10 +41,13 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `src/core/units.ts` | Kademe/bölge statları, birleştirme | Hayır |
 | `src/core/combat.ts` | Gece savaşı, tick tabanlı | Hayır |
 | `src/core/relics.ts` | Rölik etkilerini tek bir Modifiers nesnesinde toplar; oyunun geri kalanı yalnızca bunu sorar | Hayır |
+| `src/core/dynasty.ts` | Hanedan: şan hesabı, hazine, miras. Oyuna sadece `RunOptions` (miras + bonus altın) olarak girer; bug kaydına yazılır | Hayır |
 | `src/core/forge.ts` | Demirci: teklifler, çıkarma/varak fiyatı ve kuralları | Hayır |
 | `src/core/game.ts` | Merkez: komut → durum → olay, kayıt/tekrar | Hayır |
 | `src/render/sprites.ts` | **Sanat** (geçici piksel çizimler) | Evet |
 | `src/render/layout.ts` | Ekran konumları | Hayır |
+| `src/render/draw.ts` | Ortak yazı/buton çizimi | Evet |
+| `src/render/title.ts` | Başlangıç (Hanedan) ekranı | Evet |
 | `src/render/fx.ts` | Olaylardan efekt | Evet |
 | `src/render/renderer.ts` | Çizim | Evet |
 | `src/main.ts` | Bağlantılar, giriş, oyun döngüsü, debug | Evet |
@@ -66,6 +69,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `combat.test.ts` | Gece savaşı, koçbaşı davranışı, gece ödülleri, faz kuralları, arbaletçi menzili, öfke sayacı, seed 95 kilit regresyonu |
 | `forge.test.ts` | Teklifler, alma, çıkarma sınırı ve artan fiyat, varak kuralları, şafakta yeni teklif |
 | `acts.test.ts` | 3 perde/boss yapısı, zırh, şaman iyileştirmesi, Sonsuz mod zorlaşması |
+| `dynasty.test.ts` | Şan hesabı, kayıt bozulmasına dayanıklılık, hazine/miras, miraslı oyunun birebir tekrar oynatılması |
 | `relics.test.ts` | Her rölik etki tipi, seçim zorunluluğu, tekrar teklif edilmeme, 3 fermanın davranışı |
 | `sim.test.ts` | Bot 200 tam oyun oynar: çökme yok, NaN yok, her gece biter + **denge raporu** + Demirci'nin etkisi (kullanan bot kullanmayandan iyi mi?) + tekrar oynatma birebir aynı |
 

@@ -81,3 +81,13 @@ export function reelCellRect(i: number): Rect {
 
 /** victory screen: continue into endless mode */
 export const BTN_ENDLESS: Rect = { x: W / 2 - 60, y: 160, w: 120, h: 20 };
+
+// ---------- title screen (Hanedan) ----------
+export const VAULT_SLOT = 24;
+export function vaultRect(i: number, count: number): Rect {
+  const x0 = Math.round((W - count * VAULT_SLOT) / 2);
+  return { x: x0 + i * VAULT_SLOT + 2, y: 126, w: 20, h: 20 };
+}
+export const BTN_UNLOCK: Rect = { x: 36, y: 184, w: 128, h: 20 };
+export const BTN_TREASURY: Rect = { x: 176, y: 184, w: 128, h: 20 };
+export const BTN_START: Rect = { x: 316, y: 184, w: 128, h: 20 };

@@ -3,14 +3,17 @@
 // ?seed=123 in the URL, ?replay=<base64 bug report> to reproduce a bug.
 
 import { TICKS_PER_SECOND } from './core/combat';
+import { DEFAULT_CONTENT } from './core/data/content';
+import { loadDynasty, recordRun, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
 import { Game, type BugReport } from './core/game';
-import type { Slot } from './core/types';
+import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
+import { drawTitle, type TitleView } from './render/title';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -19,10 +22,47 @@ const params = new URLSearchParams(location.search);
 let game: Game;
 let fx: Fx;
 let renderer: Renderer;
-const ui: UiState = { selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false };
+const ui: UiState = { selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false, endNote: '' };
+
+// ---------- Hanedan: the dynasty lives in localStorage, between runs ----------
+const SAVE_KEY = 'reelkeep.dynasty.v1';
+function readDynasty(): Dynasty {
+  try { return loadDynasty(JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null'), DEFAULT_CONTENT); }
+  catch { return loadDynasty(null, DEFAULT_CONTENT); }
+}
+function saveDynasty() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(title.dynasty)); } catch { /* private mode: play without saving */ }
+}
+let screen: 'title' | 'game' = 'title';
+const title: TitleView = { dynasty: readDynasty(), message: '', time: 0 };
+title.heirloom = title.dynasty.vault.at(-1);
+let credited = 0; // glory already paid out for the current run (victory, then endless)
+
+function creditRun() {
+  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited);
+  title.dynasty = r.dynasty;
+  credited += r.earned;
+  saveDynasty();
+  ui.endNote = `+${r.earned} şan · hanedanın toplam şanı ${title.dynasty.glory}`;
+}
+
+function toTitle() {
+  screen = 'title';
+  title.message = '';
+}
+
+function startRun() {
+  screen = 'game';
+  newGame(Math.floor(Math.random() * 1e9));
+}
 
 function newGame(seed: number, replay?: BugReport) {
-  game = replay ? Game.replay(replay) : new Game(seed);
+  game = replay ? Game.replay(replay) : new Game(seed, DEFAULT_CONTENT, runOptions(title.dynasty, title.heirloom));
+  credited = 0;
+  ui.endNote = '';
+  game.bus.on('phaseChanged', (e) => {
+    if (!replay && (e.phase === 'victory' || e.phase === 'defeat')) creditRun();
+  });
   fx = new Fx(game, (uid) => renderer.unitPos(uid));
   renderer = new Renderer(ctx, game, fx);
   ui.selected = null;
@@ -33,6 +73,7 @@ function newGame(seed: number, replay?: BugReport) {
 
 const replayParam = params.get('replay');
 newGame(Number(params.get('seed')) || Math.floor(Math.random() * 1e9), replayParam ? JSON.parse(atob(replayParam)) : undefined);
+if (replayParam || params.get('seed')) screen = 'game'; // debug links skip the title
 
 // ---------- scaling: integer scale for crisp pixels ----------
 let scale = 1;
@@ -87,11 +128,38 @@ canvas.addEventListener('contextmenu', (e) => {
   }
 });
 
+function titleClick(px: number, py: number) {
+  const d = title.dynasty;
+  const relics = DEFAULT_CONTENT.relics;
+  const i = relics.findIndex((_, k) => inRect(vaultRect(k, relics.length), px, py));
+  if (i >= 0) {
+    const id: RelicId = relics[i]!.id;
+    if (!d.vault.includes(id)) return void (title.message = 'Bu rölik henüz hazinede yok.');
+    title.heirloom = title.heirloom === id ? undefined : id;
+    return void (title.message = '');
+  }
+  const buy = (r: Dynasty | string, ok: string) => {
+    if (typeof r === 'string') return void (title.message = r);
+    title.dynasty = r;
+    saveDynasty();
+    title.message = ok;
+  };
+  if (inRect(BTN_UNLOCK, px, py)) {
+    const r = unlockRelic(d, DEFAULT_CONTENT);
+    if (typeof r !== 'string') title.heirloom = r.vault.at(-1);
+    const name = typeof r === 'string' ? '' : DEFAULT_CONTENT.relics.find((q) => q.id === r.vault.at(-1))!.name;
+    return buy(r, `${name} aile hazinesine girdi.`);
+  }
+  if (inRect(BTN_TREASURY, px, py)) return buy(upgradeTreasury(d), 'Hazine büyüdü: her hükümdar daha zengin başlar.');
+  if (inRect(BTN_START, px, py)) startRun();
+}
+
 canvas.addEventListener('click', (e) => {
   const p = toLogical(e);
+  if (screen === 'title') return titleClick(p.x, p.y);
   const s = game.state;
   if (s.phase === 'victory' && inRect(BTN_ENDLESS, p.x, p.y)) return void game.dispatch({ type: 'continueEndless' });
-  if (s.phase === 'victory' || s.phase === 'defeat') return newGame(Math.floor(Math.random() * 1e9));
+  if (s.phase === 'victory' || s.phase === 'defeat') return toTitle();
   if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
     const j = s.relicChoices.findIndex((_, k) => inRect(relicCardRect(k), p.x, p.y));
     if (j >= 0) game.dispatch({ type: 'chooseRelic', index: j });
@@ -139,6 +207,11 @@ function forgeClick(px: number, py: number) {
 }
 
 addEventListener('keydown', (e) => {
+  if (screen === 'title') {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startRun(); }
+    return;
+  }
+  if ((game.state.phase === 'victory' || game.state.phase === 'defeat') && (e.key === 'Enter' || e.key === 'Escape')) return toTitle();
   if (e.key === ' ') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
   else if (e.key === 'Enter') game.dispatch({ type: 'startNight' });
   else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: 'edict' });
@@ -166,6 +239,13 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   ui.time += dt;
+  title.time = ui.time;
+  const k0 = canvas.width / W;
+  if (screen === 'title') {
+    ctx.setTransform(k0, 0, 0, k0, 0, 0);
+    drawTitle(ctx, DEFAULT_CONTENT, title, ui);
+    return void requestAnimationFrame(frame);
+  }
   if (game.state.phase === 'night') {
     acc += dt * ui.speed * TICKS_PER_SECOND;
     const ticks = Math.floor(acc);

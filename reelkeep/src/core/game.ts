@@ -7,6 +7,7 @@
 
 import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
+import type { RunOptions } from './dynasty';
 import { EventBus } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollOffers } from './forge';
 import { evaluateGrid, forceLine, rollGrid } from './reel';
@@ -21,6 +22,7 @@ export const SAVE_VERSION = 1;
 export interface BugReport {
   version: number;
   seed: number;
+  options?: RunOptions;
   log: Command[];
 }
 
@@ -30,8 +32,10 @@ export class Game {
   readonly log: Command[] = [];
   state: RunState;
   private rng: Rng;
+  readonly options: RunOptions;
 
-  constructor(seed: number, content: Content = DEFAULT_CONTENT) {
+  constructor(seed: number, content: Content = DEFAULT_CONTENT, options: RunOptions = {}) {
+    this.options = { ...options };
     this.reg = createRegistry(content);
     this.rng = new Rng(seed);
     const b = content.balance;
@@ -70,6 +74,14 @@ export class Game {
     };
     this.state.offers = rollOffers(this.rng, this.reg);
     this.state.edict = this.rng.pick(content.edicts).id;
+    // Hanedan: heirloom relic and treasury gold (rng-free, so the seed's rolls are unchanged)
+    if (options.bonusGold) this.state.gold += options.bonusGold;
+    if (options.heirloom) {
+      this.reg.relic(options.heirloom); // throws on unknown id
+      this.state.relics.push(options.heirloom);
+      this.state.gateHp = this.gateMax();
+      this.state.kingHp = this.kingMax();
+    }
     this.state.rngState = this.rng.state;
   }
 
@@ -143,12 +155,12 @@ export class Game {
   }
 
   bugReport(): BugReport {
-    return { version: SAVE_VERSION, seed: this.state.seed, log: this.log.map((c) => ({ ...c })) };
+    return { version: SAVE_VERSION, seed: this.state.seed, options: { ...this.options }, log: this.log.map((c) => ({ ...c })) };
   }
 
   /** Rebuild a game from a seed and command log (bug reports, tests, save files). */
   static replay(report: BugReport, content: Content = DEFAULT_CONTENT): Game {
-    const g = new Game(report.seed, content);
+    const g = new Game(report.seed, content, report.options ?? {});
     for (const cmd of report.log) {
       const r = g.dispatch(cmd);
       if (!r.ok) throw new Error(`Replay diverged at ${JSON.stringify(cmd)}: ${r.error}`);

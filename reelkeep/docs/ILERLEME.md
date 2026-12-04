@@ -11,9 +11,9 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 | 1 | Çekirdek: çark, birimler, birleştirme, kale bölgeleri, gece savaşı, 1. Perde | ✅ | 27 |
 | 2 | Demirci: sembol teklifi, çıkarma, altın varak | ✅ | +10 |
 | 3 | Rölikler (14 adet, geceden sonra 3'ten 1) ve Kraliyet Fermanı (3 adet, gecede 1 kez) | ✅ | +12 |
-| 4 | Hanedan (varis, kalıcı ilerleme) | ⏳ sırada | |
+| 4 | Hanedan: Şan, aile hazinesi (miras rölik), hazine (başlangıç altını), varis isimleri, tarayıcıda kayıt | ✅ | +6 |
 | 5 | Ses (WebAudio ile üretilen efektler) | ⏳ | |
-| 6 | Başlangıç ekranı, ipuçları | ⏳ | |
+| 6 | Başlangıç ekranı (Hanedan ekranı) ✅ · ipuçları ⏳ | ◐ | |
 | 7 | 2. ve 3. Perde (15 gece), 5 yeni düşman (arbaletçi, şaman, zırhlı, Veba Anası, Kara Şövalye), Sonsuz mod, öfke sayacı | ✅ | +7 |
 | 8 | Denge turu (bot şu an %80,5 kazanıyor; ölümler 13-14. gecede yoğun) | ⏳ | |
 
@@ -27,6 +27,8 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 
 - **Sonsuz gece kilidi:** Arbaletçiler uzaktan kapı muhafızlarını vururken rahipler onları iyileştiriyordu, gece hiç bitmiyordu (seed 95). Düzeltme: arbaletçi sadece sur/kule birimlerini uzaktan vurur, yoksa kapıya yürür. Ayrıca 120 saniyeden sonra düşmanlar **öfkelenir** (saniyede +%5 hasar), böylece her gece mutlaka biter. Regresyon testi eklendi.
 - **Sonsuz mod:** Zafer ekranındaki SONSUZ MODA DEVAM, son perdenin gecelerini her seferinde %15 daha güçlü düşmanlarla tekrar eder.
+
+- **Hanedan:** Her gece 1 şan, her biten perde +5, zafer +10, sonsuz gecelerde gece başına +2. Şanla aile hazinesine sırayla rölik açılır (8, 12, 16… şan) ya da hazine büyütülür (3 seviye, her biri +3 başlangıç altını). Yeni hükümdar hazineden seçtiği bir rölikle başlar. Miras ve bonus bug kaydına yazılır, tekrar oynatma birebir aynı kalır.
 
 ## Kontroller (özet)
 

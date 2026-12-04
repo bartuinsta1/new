@@ -26,6 +26,7 @@ npm run build      # tip kontrolü + üretim derlemesi
 | Demirci | DEMİRCİ butonu | D |
 | Rölik seç | Karta tıkla | 1 / 2 / 3 |
 | Ferman (gece) | FERMAN butonu | F |
+| Başla (başlangıç ekranı) | HÜKÜMDARLIĞA BAŞLA | Enter / Boşluk |
 | Bug kaydı | — | **F9** |
 
 Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçüler sadece kapıda ve avluda savaşabilir.
@@ -43,7 +44,7 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 - [x] Demirci: her gün 3 sembol teklifi, sembol çıkarma (gittikçe pahalı), altın varak (küme/altında ×2)
 - [x] Rölikler (14) ve Kraliyet Fermanı (3)
 - [x] 2. ve 3. Perde (15 gece, 3 boss), arbaletçi/şaman/zırhlı düşmanlar, Sonsuz mod
-- [ ] Hanedan (varis) meta-ilerlemesi
+- [x] Hanedan: şan, aile hazinesi, miras rölik, başlangıç ekranı
 - [ ] Ses
 
 ## Dokümanlar
