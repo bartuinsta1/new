@@ -13,7 +13,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
  src/main.ts                      src/core/game.ts                     │
                                        │  │                            │ her kare okunur
                          komut kaydı ◀─┘  └──Event──▶ EventBus ──┬─▶ Fx (efektler)
-                         (seed + log)                            ├─▶ (ileride) ses
+                         (seed + log)                            ├─▶ Sfx (ses)    
                                                                  └─▶ testler
                                                                        │
  Renderer (src/render/renderer.ts) ◀── layout.ts (konumlar) ◀── sprites.ts (SANAT)
@@ -48,6 +48,8 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `src/render/layout.ts` | Ekran konumları | Hayır |
 | `src/render/draw.ts` | Ortak yazı/buton çizimi | Evet |
 | `src/render/title.ts` | Başlangıç (Hanedan) ekranı | Evet |
+| `src/audio/cues.ts` | **Ses haritası**: hangi olay hangi sesi çalar + ses tarifleri (saf veri, test edilir). Gerçek ses dosyalarına geçerken sadece oynatıcı değişir | Hayır |
+| `src/audio/sfx.ts` | WebAudio oynatıcı, EventBus'ı dinler | Evet |
 | `src/render/fx.ts` | Olaylardan efekt | Evet |
 | `src/render/renderer.ts` | Çizim | Evet |
 | `src/main.ts` | Bağlantılar, giriş, oyun döngüsü, debug | Evet |
@@ -70,6 +72,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `forge.test.ts` | Teklifler, alma, çıkarma sınırı ve artan fiyat, varak kuralları, şafakta yeni teklif |
 | `acts.test.ts` | 3 perde/boss yapısı, zırh, şaman iyileştirmesi, Sonsuz mod zorlaşması |
 | `dynasty.test.ts` | Şan hesabı, kayıt bozulmasına dayanıklılık, hazine/miras, miraslı oyunun birebir tekrar oynatılması |
+| `audio.test.ts` | Ses tarifleri geçerli, tam bir oyunda önemli anlar sessiz kalmıyor |
 | `relics.test.ts` | Her rölik etki tipi, seçim zorunluluğu, tekrar teklif edilmeme, 3 fermanın davranışı |
 | `sim.test.ts` | Bot 200 tam oyun oynar: çökme yok, NaN yok, her gece biter + **denge raporu** + Demirci'nin etkisi (kullanan bot kullanmayandan iyi mi?) + tekrar oynatma birebir aynı |
 

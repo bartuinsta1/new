@@ -67,8 +67,9 @@ function tryPlace(g: Game, u: UnitInstance, z: Slot): boolean {
   return false;
 }
 
-export function playRun(seed: number, maxNightTicks = 20000, useForge = true, useEdict = true): Game {
+export function playRun(seed: number, maxNightTicks = 20000, useForge = true, onStart?: (g: Game) => void, useEdict = true): Game {
   const g = new Game(seed);
+  onStart?.(g);
   for (;;) {
     if (g.state.phase !== 'day') break;
     playDay(g, 0, useForge);

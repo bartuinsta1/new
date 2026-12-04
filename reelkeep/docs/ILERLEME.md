@@ -12,7 +12,7 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 | 2 | Demirci: sembol teklifi, çıkarma, altın varak | ✅ | +10 |
 | 3 | Rölikler (14 adet, geceden sonra 3'ten 1) ve Kraliyet Fermanı (3 adet, gecede 1 kez) | ✅ | +12 |
 | 4 | Hanedan: Şan, aile hazinesi (miras rölik), hazine (başlangıç altını), varis isimleri, tarayıcıda kayıt | ✅ | +6 |
-| 5 | Ses (WebAudio ile üretilen efektler) | ⏳ | |
+| 5 | Ses: 30 efekt, olaylardan anında üretiliyor (dosya yok), M ile aç/kapa | ✅ | +2 |
 | 6 | Başlangıç ekranı (Hanedan ekranı) ✅ · ipuçları ⏳ | ◐ | |
 | 7 | 2. ve 3. Perde (15 gece), 5 yeni düşman (arbaletçi, şaman, zırhlı, Veba Anası, Kara Şövalye), Sonsuz mod, öfke sayacı | ✅ | +7 |
 | 8 | Denge turu (bot şu an %80,5 kazanıyor; ölümler 13-14. gecede yoğun) | ⏳ | |

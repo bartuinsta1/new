@@ -27,6 +27,7 @@ npm run build      # tip kontrolü + üretim derlemesi
 | Rölik seç | Karta tıkla | 1 / 2 / 3 |
 | Ferman (gece) | FERMAN butonu | F |
 | Başla (başlangıç ekranı) | HÜKÜMDARLIĞA BAŞLA | Enter / Boşluk |
+| Ses aç/kapa | — | M |
 | Bug kaydı | — | **F9** |
 
 Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçüler sadece kapıda ve avluda savaşabilir.
@@ -45,7 +46,7 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 - [x] Rölikler (14) ve Kraliyet Fermanı (3)
 - [x] 2. ve 3. Perde (15 gece, 3 boss), arbaletçi/şaman/zırhlı düşmanlar, Sonsuz mod
 - [x] Hanedan: şan, aile hazinesi, miras rölik, başlangıç ekranı
-- [ ] Ses
+- [x] Ses (WebAudio, `src/audio/cues.ts` içinde olay → ses haritası)
 
 ## Dokümanlar
 

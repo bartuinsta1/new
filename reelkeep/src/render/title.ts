@@ -75,6 +75,6 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   button(x, BTN_START, 'HÜKÜMDARLIĞA BAŞLA', true, p, C.r!, 7);
   if (d.treasury) label(x, `Başlangıç altını +${d.treasury * DYNASTY_RULES.treasuryGold}`, BTN_TREASURY.x + BTN_TREASURY.w / 2, 214, C.S!, 6, 'center');
   if (v.message) label(x, v.message, W / 2, 232, C.G!, 8, 'center');
-  label(x, 'Enter / Boşluk: başla · Hanedan bu tarayıcıda saklanır', W / 2, H - 8, C.s!, 6, 'center');
+  label(x, 'Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır', W / 2, H - 8, C.s!, 6, 'center');
   x.restore();
 }

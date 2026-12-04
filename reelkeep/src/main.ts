@@ -2,6 +2,7 @@
 // Renderer reads state every frame. Debug hooks: window.__game, F9 bug report,
 // ?seed=123 in the URL, ?replay=<base64 bug report> to reproduce a bug.
 
+import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
 import { loadDynasty, recordRun, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
@@ -34,6 +35,16 @@ function saveDynasty() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(title.dynasty)); } catch { /* private mode: play without saving */ }
 }
 let screen: 'title' | 'game' = 'title';
+const MUTE_KEY = 'reelkeep.muted';
+const sfx = new Sfx((() => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } })());
+addEventListener('pointerdown', () => sfx.unlock());
+addEventListener('keydown', () => sfx.unlock());
+function toggleMute() {
+  sfx.muted = !sfx.muted;
+  try { localStorage.setItem(MUTE_KEY, sfx.muted ? '1' : '0'); } catch { /* ignore */ }
+  title.message = sfx.muted ? 'Ses kapalı (M)' : 'Ses açık (M)';
+  fx?.say(title.message);
+}
 const title: TitleView = { dynasty: readDynasty(), message: '', time: 0 };
 title.heirloom = title.dynasty.vault.at(-1);
 let credited = 0; // glory already paid out for the current run (victory, then endless)
@@ -60,6 +71,7 @@ function newGame(seed: number, replay?: BugReport) {
   game = replay ? Game.replay(replay) : new Game(seed, DEFAULT_CONTENT, runOptions(title.dynasty, title.heirloom));
   credited = 0;
   ui.endNote = '';
+  sfx.attach(game);
   game.bus.on('phaseChanged', (e) => {
     if (!replay && (e.phase === 'victory' || e.phase === 'defeat')) creditRun();
   });
@@ -207,6 +219,7 @@ function forgeClick(px: number, py: number) {
 }
 
 addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') return toggleMute();
   if (screen === 'title') {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startRun(); }
     return;
