@@ -5,12 +5,13 @@
 //                               │
 //                               └──Event──▶ EventBus ──▶ renderer / audio / tests
 
-import { stepNight, TICKS_PER_SECOND } from './combat';
+import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
 import { EventBus } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollOffers } from './forge';
 import { evaluateGrid, forceLine, rollGrid } from './reel';
 import { createRegistry, type Registry } from './registry';
+import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import type { Command, CommandResult, Content, PendingSpawn, RunState, Slot, UnitInstance } from './types';
 import { effectiveStats, findMerge, slotCapacity, slotCount } from './units';
@@ -54,6 +55,11 @@ export class Game {
       offers: [],
       forgeRemoves: 0,
       forgeGilds: 0,
+      relics: [],
+      relicChoices: [],
+      edict: '',
+      edictUsed: false,
+      buff: { atk: 0, untilTick: 0 },
       units: [],
       enemies: [],
       pending: [],
@@ -62,6 +68,7 @@ export class Game {
       stats: { spins: 0, summons: 0, kills: 0, merges: 0 },
     };
     this.state.offers = rollOffers(this.rng, this.reg);
+    this.state.edict = this.rng.pick(content.edicts).id;
     this.state.rngState = this.rng.state;
   }
 
@@ -73,11 +80,29 @@ export class Game {
 
   spinCost(): number {
     const b = this.balance;
-    return b.spinBaseCost + b.spinCostPerNight * (this.state.night - 1) + Math.floor(this.state.spinsToday / b.spinCostStepEvery);
+    const raw = b.spinBaseCost + b.spinCostPerNight * (this.state.night - 1) + Math.floor(this.state.spinsToday / b.spinCostStepEvery);
+    return Math.max(1, raw - this.mods().spinDiscount);
+  }
+
+  /** All relic effects folded together. */
+  mods(): Modifiers {
+    return modifiers(this.state.relics, this.reg);
+  }
+
+  sealMax(): number {
+    return Math.max(1, this.balance.sealMax + this.mods().sealMax);
+  }
+
+  gateMax(): number {
+    return gateMax(this.reg, this.mods());
+  }
+
+  kingMax(): number {
+    return kingMax(this.reg, this.mods());
   }
 
   unitStats(u: UnitInstance) {
-    return effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance);
+    return effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance, this.mods());
   }
 
   removeCost(): number {
@@ -127,7 +152,27 @@ export class Game {
 
   private apply(cmd: Command): CommandResult {
     const s = this.state;
+    const blockedByChoice = ['spin', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild'];
+    if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce bir rölik seç.');
     switch (cmd.type) {
+      case 'chooseRelic': {
+        if (s.phase !== 'day') return fail('Rölik sadece gündüz seçilir.');
+        const id = s.relicChoices[cmd.index];
+        if (!id) return fail('Böyle bir rölik seçeneği yok.');
+        const before = { gate: this.gateMax(), king: this.kingMax() };
+        s.relics.push(id);
+        s.relicChoices = [];
+        s.gateHp += this.gateMax() - before.gate;
+        s.kingHp += this.kingMax() - before.king;
+        for (const u of s.units) u.hp = this.unitStats(u).maxHp;
+        this.bus.emit({ type: 'relicGained', relic: id });
+        return OK;
+      }
+      case 'edict':
+        if (s.phase !== 'night') return fail('Ferman sadece gece okunur.');
+        if (s.edictUsed) return fail('Bu gecenin fermanı okundu.');
+        this.useEdict();
+        return OK;
       case 'spin':
         if (s.phase !== 'day') return fail('Sadece gündüz çevrilebilir.');
         if (s.gold < this.spinCost()) return fail('Yeterli altın yok.');
@@ -201,13 +246,13 @@ export class Game {
     s.spinsToday++;
 
     const roll = rollGrid(this.rng, s.pool, s.gilded);
-    const forced = s.seal >= b.sealMax;
+    const forced = s.seal >= this.sealMax();
     if (forced) forceLine(this.rng, roll, s.pool, this.reg);
     s.grid = roll.grid;
     s.gridGilded = roll.gilded;
     this.bus.emit({ type: 'spun', grid: [...roll.grid], cost, forced });
 
-    const ev = evaluateGrid(roll.grid, roll.gilded, b.gildWeight);
+    const ev = evaluateGrid(roll.grid, roll.gilded, b.gildWeight, this.mods().symbolWeight);
     let summoned = 0;
 
     for (const { line, symbol } of ev.lines) {
@@ -231,8 +276,8 @@ export class Game {
       }
     }
 
-    s.seal = summoned > 0 || forced ? 0 : Math.min(b.sealMax, s.seal + 1);
-    this.bus.emit({ type: 'sealChanged', seal: s.seal, max: b.sealMax });
+    s.seal = summoned > 0 || forced ? 0 : Math.min(this.sealMax(), s.seal + 1);
+    this.bus.emit({ type: 'sealChanged', seal: s.seal, max: this.sealMax() });
   }
 
   /** Adds a unit to the bench, merges, and auto-sells if the bench overflows. Returns 1 if a unit was gained. */
@@ -311,6 +356,8 @@ export class Game {
     s.pending = pending;
     s.enemies = [];
     s.tick = 0;
+    s.edictUsed = false;
+    s.buff = { atk: 0, untilTick: 0 };
     for (const u of s.units) {
       u.alive = true;
       u.cd = 0;
@@ -328,7 +375,7 @@ export class Game {
 
   private tick(): void {
     const s = this.state;
-    const r = stepNight(s, this.reg, this.bus);
+    const r = stepNight(s, this.reg, this.bus, this.mods());
     if (r.kingDead || s.kingHp <= 0) return this.endRun('defeat');
     if (r.nightOver) this.endNight();
   }
@@ -339,7 +386,10 @@ export class Game {
     const reward = b.nightRewardBase + b.nightRewardPerNight * s.night;
     this.bus.emit({ type: 'nightWon', night: s.night, reward });
     this.addGold(reward, 'nightReward');
-    s.gateHp = Math.min(b.gateHp, s.gateHp + Math.round(b.gateHp * b.gateRepairPerDay));
+    const dawnGold = this.mods().dawnGold;
+    if (dawnGold) this.addGold(dawnGold, 'relic');
+    const gmax = this.gateMax();
+    s.gateHp = Math.min(gmax, s.gateHp + Math.round(gmax * b.gateRepairPerDay));
     s.curse = 0;
     this.bus.emit({ type: 'curseChanged', curse: 0 });
     for (const u of s.units) {
@@ -354,7 +404,30 @@ export class Game {
     s.phase = 'day';
     s.offers = rollOffers(this.rng, this.reg);
     this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });
+    s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, b.relicChoices);
+    if (s.relicChoices.length) this.bus.emit({ type: 'relicsOffered', choices: [...s.relicChoices] });
     this.bus.emit({ type: 'phaseChanged', phase: 'day', night: s.night });
+  }
+
+  private useEdict(): void {
+    const s = this.state;
+    const def = this.reg.edict(s.edict);
+    const e = def.effect;
+    s.edictUsed = true;
+    this.bus.emit({ type: 'edictUsed', edict: def.id });
+    if (e.type === 'rally') {
+      for (const u of s.units) if (u.alive && u.slot !== 'bench') u.hp = this.unitStats(u).maxHp;
+      s.buff = { atk: e.atk, untilTick: s.tick + Math.round(e.seconds * TICKS_PER_SECOND) };
+    } else if (e.type === 'oil') {
+      const gx = this.balance.zoneX.gate;
+      for (const en of s.enemies) {
+        if (en.hp > 0 && gx - en.x <= e.reach && en.x <= this.balance.zoneX.courtyard) en.hp -= e.damage;
+      }
+      collectDead(s, this.reg, this.bus);
+    } else {
+      const max = this.gateMax();
+      s.gateHp = Math.min(max, s.gateHp + Math.round(max * e.fraction));
+    }
   }
 
   private damageKing(dmg: number): void {

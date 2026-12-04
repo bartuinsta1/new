@@ -2,7 +2,7 @@
 // Every id reference (symbol → unit, night → enemy, def → sprite) is checked
 // by `validateContent` and by tests/registry.test.ts.
 
-import type { Balance, Content, EnemyDef, NightDef, SymbolDef, UnitDef } from '../types';
+import type { Balance, Content, EdictDef, EnemyDef, NightDef, RelicDef, SymbolDef, UnitDef } from '../types';
 
 export const SYMBOLS: SymbolDef[] = [
   { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', price: 3, gildable: true, sprite: 'sym.shield' },
@@ -100,6 +100,29 @@ export const NIGHTS: NightDef[] = [
   },
 ];
 
+export const RELICS: RelicDef[] = [
+  { id: 'saint_bone', name: "Aziz'in Kemiği", desc: 'Haç sembolü 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'cross', weight: 2 }], sprite: 'relic.bone' },
+  { id: 'horn', name: 'Bereket Boynuzu', desc: 'Altın sembolü 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'coin', weight: 2 }], sprite: 'relic.horn' },
+  { id: 'archer_seal', name: 'Okçu Loncası Mührü', desc: 'Surdaki birimler +%30 saldırı.', effects: [{ type: 'zoneStat', zone: 'wall', stat: 'atk', amount: 0.3 }], sprite: 'sym.bow' },
+  { id: 'spear_wall', name: 'Mızrak Ormanı', desc: 'Kapıdaki birimler +%40 can.', effects: [{ type: 'zoneStat', zone: 'gate', stat: 'hp', amount: 0.4 }], sprite: 'sym.spear' },
+  { id: 'watchtower', name: 'Gözcü Kulesi', desc: 'Kuledeki birimler +30 menzil, +%20 saldırı.', effects: [{ type: 'zoneStat', zone: 'tower', stat: 'range', amount: 30 }, { type: 'zoneStat', zone: 'tower', stat: 'atk', amount: 0.2 }], sprite: 'relic.flag' },
+  { id: 'alchemy_book', name: 'Simya Kitabı', desc: 'Alan hasarı +%50.', effects: [{ type: 'roleStat', role: 'splash', stat: 'atk', amount: 0.5 }], sprite: 'relic.book' },
+  { id: 'rosary', name: 'Şifacı Tespihi', desc: 'İyileştirme +%60.', effects: [{ type: 'roleStat', role: 'healer', stat: 'atk', amount: 0.6 }], sprite: 'relic.beads' },
+  { id: 'treasury', name: 'Kraliyet Hazinesi', desc: 'Her şafak +5 altın.', effects: [{ type: 'dawnGold', amount: 5 }], sprite: 'relic.chest' },
+  { id: 'scales', name: 'Tüccar Terazisi', desc: 'Çevirme 1 altın ucuz.', effects: [{ type: 'spinDiscount', amount: 1 }], sprite: 'relic.scales' },
+  { id: 'oracle_die', name: 'Kâhinin Zarı', desc: 'Kader Mührü 1 çevirme erken dolar.', effects: [{ type: 'sealMax', amount: -1 }], sprite: 'relic.die' },
+  { id: 'iron_hinge', name: 'Demir Menteşe', desc: 'Kapı canı +%50.', effects: [{ type: 'gateHp', amount: 0.5 }], sprite: 'relic.hinge' },
+  { id: 'throne_shield', name: 'Taht Kalkanı', desc: 'Kral +6 can.', effects: [{ type: 'kingHp', amount: 6 }], sprite: 'sym.shield' },
+  { id: 'holy_water', name: 'Kutsal Su', desc: 'Lanetin düşmana etkisi yarıya iner.', effects: [{ type: 'curseWard', amount: 0.5 }], sprite: 'sym.potion' },
+  { id: 'iron_discipline', name: 'Demir Disiplin', desc: 'Yakın dövüşçüler +%25 saldırı ve can.', effects: [{ type: 'roleStat', role: 'melee', stat: 'atk', amount: 0.25 }, { type: 'roleStat', role: 'melee', stat: 'hp', amount: 0.25 }], sprite: 'sym.sword' },
+];
+
+export const EDICTS: EdictDef[] = [
+  { id: 'rally', name: 'Seferberlik', desc: 'Tüm birimler tam iyileşir, 8 sn boyunca +%50 saldırı.', effect: { type: 'rally', atk: 0.5, seconds: 8 }, sprite: 'relic.flag' },
+  { id: 'oil', name: 'Kaynar Yağ', desc: 'Kapının önündeki tüm düşmanlara 70 hasar.', effect: { type: 'oil', damage: 70, reach: 45 }, sprite: 'relic.cauldron' },
+  { id: 'repair', name: 'Marangozlar', desc: 'Kapı canının %50’si onarılır (kırıksa yeniden kurulur).', effect: { type: 'repair', fraction: 0.5 }, sprite: 'relic.hinge' },
+];
+
 export const BALANCE: Balance = {
   startGold: 14,
   spinBaseCost: 2,
@@ -133,6 +156,7 @@ export const BALANCE: Balance = {
   forgeGildStep: 2,
   gildWeight: 2,
   minPoolSize: 6,
+  relicChoices: 3,
 };
 
 export const DEFAULT_CONTENT: Content = {
@@ -140,5 +164,7 @@ export const DEFAULT_CONTENT: Content = {
   units: UNITS,
   enemies: ENEMIES,
   nights: NIGHTS,
+  relics: RELICS,
+  edicts: EDICTS,
   balance: BALANCE,
 };

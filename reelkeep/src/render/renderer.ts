@@ -7,7 +7,7 @@ import { ZONES } from '../core/types';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import type { Fx } from './fx';
 import {
-  BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  relicCardRect, relicIconRect, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
@@ -48,6 +48,8 @@ export class Renderer {
     this.panel(ui);
     this.hud();
     if (ui.forgeOpen && this.game.state.phase === 'day') this.forge(ui);
+    if (this.game.state.relicChoices.length && this.game.state.phase === 'day') this.relicChoice(ui);
+    this.relicTooltip(ui);
     this.overlays(ui);
   }
 
@@ -213,7 +215,7 @@ export class Renderer {
     this.label('ALTIN', ix, 172, C.S!, 7);
     this.label(String(s.gold), ix, 184, C.G!, 12);
     this.label('MÜHÜR', ix, 200, C.S!, 7);
-    for (let i = 0; i < this.game.balance.sealMax; i++) {
+    for (let i = 0; i < this.game.sealMax(); i++) {
       x.fillStyle = i < s.seal ? C.G! : C.k!;
       x.fillRect(ix + i * 10, 204, 8, 6);
       x.strokeStyle = C.g!; x.strokeRect(ix + i * 10 + 0.5, 204.5, 7, 5);
@@ -236,7 +238,11 @@ export class Renderer {
     // buttons
     const day = s.phase === 'day';
     this.button(BTN_SPIN, `ÇEVİR · ${this.game.spinCost()} altın`, day && s.gold >= this.game.spinCost(), ui, C.r!);
-    this.button(BTN_NIGHT, day ? `GECEYİ BAŞLAT` : `GECE ${s.night}…`, day, ui, C.b!);
+    if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length, ui, C.b!);
+    else {
+      const edict = this.game.reg.edict(s.edict);
+      this.button(BTN_NIGHT, s.edictUsed ? `${edict.name} okundu` : `FERMAN: ${edict.name}`, s.phase === 'night' && !s.edictUsed, ui, C.g!);
+    }
     this.button(BTN_SPEED, `×${ui.speed}`, true, ui, C.p!);
     this.button(BTN_SELL, 'SAT', day && ui.selected !== null, ui, C.n!);
     this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'DEMİRCİ', day, ui, C.m!);
@@ -250,6 +256,50 @@ export class Renderer {
     x.fillRect(r.x, r.y, r.w, r.h - 1);
     x.strokeStyle = C.k!; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 2);
     this.label(text, r.x + r.w / 2, r.y + r.h / 2 + Math.round(size * 0.35), enabled ? C.w! : C.s!, size, 'center');
+  }
+
+  // ---------- Relics ----------
+
+  private relicChoice(ui: UiState) {
+    const x = this.ctx;
+    x.fillStyle = 'rgba(14,11,20,0.92)'; x.fillRect(6, 18, 468, 140);
+    this.label('ŞAFAK SÖKTÜ · BİR RÖLİK SEÇ', W / 2, 29, C.G!, 9, 'center');
+    this.game.state.relicChoices.forEach((id, j) => {
+      const def = this.game.reg.relic(id);
+      const r = relicCardRect(j);
+      const hover = inRect(r, ui.hoverX, ui.hoverY);
+      x.fillStyle = hover ? C.p! : C.d!; x.fillRect(r.x, r.y, r.w, r.h);
+      x.strokeStyle = hover ? C.G! : C.g!; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      x.drawImage(spriteCanvas(def.sprite), r.x + r.w / 2 - 12, r.y + 10, 24, 24);
+      this.label(def.name, r.x + r.w / 2, r.y + 48, C.G!, 9, 'center');
+      this.wrap(def.desc, r.x + r.w / 2, r.y + 64, r.w - 14, 10, C.w!, 8);
+      this.label('SEÇ', r.x + r.w / 2, r.y + r.h - 8, hover ? C.G! : C.S!, 8, 'center');
+    });
+  }
+
+  private relicTooltip(ui: UiState) {
+    const s = this.game.state;
+    const i = s.relics.findIndex((_, k) => inRect(relicIconRect(k), ui.hoverX, ui.hoverY));
+    if (i < 0) return;
+    const def = this.game.reg.relic(s.relics[i]!);
+    const x = this.ctx;
+    x.fillStyle = 'rgba(14,11,20,0.95)'; x.fillRect(200, 18, 200, 26);
+    this.label(def.name, 204, 28, C.G!, 8);
+    this.label(def.desc, 204, 39, C.w!, 7);
+  }
+
+  /** Centered word-wrapped text. */
+  private wrap(text: string, cx: number, y: number, maxW: number, lineH: number, color: string, size: number) {
+    const x = this.ctx;
+    x.font = `${size}px ${FONT}`;
+    const lines: string[] = [];
+    let cur = '';
+    for (const w of text.split(' ')) {
+      const t = cur ? `${cur} ${w}` : w;
+      if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+    }
+    if (cur) lines.push(cur);
+    lines.forEach((l, i) => this.label(l, cx, y + i * lineH, color, size, 'center'));
   }
 
   // ---------- Blacksmith ----------
@@ -302,14 +352,23 @@ export class Renderer {
   private hud() {
     const x = this.ctx;
     const s = this.game.state;
-    const b = this.game.balance;
     x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(0, 0, 240, 16);
     const night = this.game.reg.content.nights[Math.min(s.night, this.game.reg.content.nights.length) - 1];
     this.label(`${s.phase === 'night' ? '☾' : '☀'} ${night?.name ?? ''}`, 4, 11, C.w!, 8);
     x.drawImage(spriteCanvas('ui.heart'), 118, 4);
-    this.label(`${s.kingHp}/${b.kingHp}`, 128, 11, C.R!, 8);
+    this.label(`${s.kingHp}/${this.game.kingMax()}`, 128, 11, C.R!, 8);
     this.label('KAPI', 160, 11, C.S!, 7);
-    this.bar(184, 6, 50, s.gateHp / b.gateHp, s.gateHp > b.gateHp * 0.3 ? C.N! : C.R!, 4);
+    const gmax = this.game.gateMax();
+    this.bar(184, 6, 50, s.gateHp / gmax, s.gateHp > gmax * 0.3 ? C.N! : C.R!, 4);
+    s.relics.forEach((id, i) => {
+      const r = relicIconRect(i);
+      x.fillStyle = C.k!; x.fillRect(r.x, r.y, r.w, r.h);
+      x.drawImage(spriteCanvas(this.game.reg.relic(id).sprite), r.x + 1, r.y + 1);
+    });
+    const ed = this.game.reg.edict(s.edict);
+    x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(W - 110, 0, 110, 16);
+    x.drawImage(spriteCanvas(ed.sprite), W - 106, 4);
+    this.label(`Ferman: ${ed.name}`, W - 95, 11, s.edictUsed ? C.s! : C.G!, 7);
   }
 
   private overlays(ui: UiState) {
@@ -337,7 +396,7 @@ export class Renderer {
     // toast
     if (this.fx.toast.age < 2.5 && this.fx.toast.text) {
       x.globalAlpha = Math.min(1, 2.5 - this.fx.toast.age);
-      const ty = ui.forgeOpen && s.phase === 'day' ? 142 : 64;
+      const ty = (ui.forgeOpen || s.relicChoices.length) && s.phase === 'day' ? 142 : 64;
       x.fillStyle = 'rgba(14,11,20,0.95)'; x.fillRect(W / 2 - 110, ty, 220, 16);
       this.label(this.fx.toast.text, W / 2, ty + 11, C.w!, 8, 'center');
       x.globalAlpha = 1;

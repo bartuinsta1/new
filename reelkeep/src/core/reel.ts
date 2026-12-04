@@ -55,13 +55,18 @@ export interface Evaluation {
   counts: Record<SymbolId, number>;
 }
 
-export function evaluateGrid(grid: readonly SymbolId[], gilded: readonly boolean[] = [], gildWeight = 2): Evaluation {
+export function evaluateGrid(
+  grid: readonly SymbolId[],
+  gilded: readonly boolean[] = [],
+  gildWeight = 2,
+  baseWeight: Record<SymbolId, number> = {},
+): Evaluation {
   const lines: Evaluation['lines'] = [];
   for (const line of LINES) {
     const [a, b, c] = line.map((i) => grid[i]);
     if (a !== undefined && a === b && b === c) lines.push({ line, symbol: a });
   }
   const counts: Record<SymbolId, number> = {};
-  grid.forEach((s, i) => (counts[s] = (counts[s] ?? 0) + (gilded[i] ? gildWeight : 1)));
+  grid.forEach((s, i) => (counts[s] = (counts[s] ?? 0) + (baseWeight[s] ?? 1) * (gilded[i] ? gildWeight : 1)));
   return { lines, counts };
 }

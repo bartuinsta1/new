@@ -23,6 +23,10 @@ export const BTN_SPEED: Rect = { x: 336, y: 236, w: 44, h: 26 };
 export const BTN_SELL: Rect = { x: 382, y: 236, w: 44, h: 26 };
 export const BTN_FORGE: Rect = { x: 428, y: 236, w: 44, h: 26 };
 
+// ---- Relic choice cards and owned-relic icons
+export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 34, w: 140, h: 116 });
+export const relicIconRect = (i: number): Rect => ({ x: 244 + i * 11, y: 4, w: 10, h: 10 });
+
 // ---- Blacksmith overlay (covers the scene during the day)
 export const FORGE_PANEL: Rect = { x: 6, y: 18, w: 468, h: 140 };
 

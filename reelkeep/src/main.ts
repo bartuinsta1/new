@@ -8,7 +8,7 @@ import type { Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 
@@ -91,12 +91,18 @@ canvas.addEventListener('click', (e) => {
   const p = toLogical(e);
   const s = game.state;
   if (s.phase === 'victory' || s.phase === 'defeat') return newGame(Math.floor(Math.random() * 1e9));
+  if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
+    const j = s.relicChoices.findIndex((_, k) => inRect(relicCardRect(k), p.x, p.y));
+    if (j >= 0) game.dispatch({ type: 'chooseRelic', index: j });
+    return;
+  }
   if (inRect(BTN_SPIN, p.x, p.y)) return void game.dispatch({ type: 'spin' });
   if (inRect(BTN_FORGE, p.x, p.y)) {
     ui.selected = null;
     return void (ui.forgeOpen = s.phase === 'day' && !ui.forgeOpen);
   }
   if (ui.forgeOpen && p.y < SCENE_H) return forgeClick(p.x, p.y);
+  if (inRect(BTN_NIGHT, p.x, p.y) && s.phase === 'night') return void game.dispatch({ type: 'edict' });
   if (inRect(BTN_NIGHT, p.x, p.y)) {
     ui.selected = null;
     ui.forgeOpen = false;
@@ -134,6 +140,8 @@ function forgeClick(px: number, py: number) {
 addEventListener('keydown', (e) => {
   if (e.key === ' ') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
   else if (e.key === 'Enter') game.dispatch({ type: 'startNight' });
+  else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: 'edict' });
+  else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
   else if (e.key === 'Delete' || e.key === 's' || e.key === 'S') sellSelected();
   else if (e.key === 'Escape') { ui.selected = null; ui.forgeOpen = false; }
   else if (e.key === 'd' || e.key === 'D') ui.forgeOpen = game.state.phase === 'day' && !ui.forgeOpen;

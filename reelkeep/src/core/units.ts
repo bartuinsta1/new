@@ -1,5 +1,6 @@
 // Unit math: effective stats per tier and zone, slot occupancy, merging.
 
+import { NO_MODS, type Modifiers } from './relics';
 import type { Balance, RunState, Slot, UnitDef, UnitInstance } from './types';
 
 export interface EffectiveStats {
@@ -11,12 +12,15 @@ export interface EffectiveStats {
   active: boolean;
 }
 
-export function effectiveStats(def: UnitDef, tier: number, slot: Slot, b: Balance): EffectiveStats {
+export function effectiveStats(def: UnitDef, tier: number, slot: Slot, b: Balance, m: Modifiers = NO_MODS): EffectiveStats {
   const mult = Math.pow(b.tierMultiplier, tier - 1);
   const bonus = slot === 'bench' ? undefined : def.zoneBonus[slot];
-  const maxHp = Math.round(def.hp * mult * (1 + (bonus?.hp ?? 0)));
-  const atk = Math.round(def.atk * mult * (1 + (bonus?.atk ?? 0)));
-  const range = def.role === 'melee' ? b.meleeReach : def.range + (bonus?.range ?? 0);
+  const relicZone = slot === 'bench' ? undefined : m.zone[slot];
+  const relicRole = slot === 'bench' ? undefined : m.role[def.role];
+  const sum = (k: 'hp' | 'atk' | 'range') => (bonus?.[k] ?? 0) + (relicZone?.[k] ?? 0) + (relicRole?.[k] ?? 0);
+  const maxHp = Math.round(def.hp * mult * (1 + sum('hp')));
+  const atk = Math.round(def.atk * mult * (1 + sum('atk')));
+  const range = def.role === 'melee' ? b.meleeReach : def.range + sum('range');
   const active =
     slot !== 'bench' && (def.role !== 'melee' || slot === 'gate' || slot === 'courtyard');
   return { maxHp, atk, range, cooldown: def.cooldown, active };

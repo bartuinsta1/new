@@ -4,6 +4,7 @@
 import type { EventBus } from './events';
 import type { Registry } from './registry';
 import type { EnemyInstance, RunState, UnitInstance } from './types';
+import type { Modifiers } from './relics';
 import { effectiveStats } from './units';
 
 export const TICKS_PER_SECOND = 10;
@@ -16,14 +17,14 @@ export interface CombatResult {
   kingDead: boolean;
 }
 
-export function stepNight(s: RunState, reg: Registry, bus: EventBus): CombatResult {
+export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifiers): CombatResult {
   const b = reg.content.balance;
 
   // 1. spawns
   while (s.pending.length && s.pending[0]!.atTick <= s.tick) {
     const p = s.pending.shift()!;
     const def = reg.enemy(p.enemy);
-    const maxHp = Math.round(def.hp * (1 + b.curseHpPerStack * s.curse));
+    const maxHp = Math.round(def.hp * (1 + b.curseHpPerStack * s.curse * (1 - m.curseWard)));
     const e: EnemyInstance = { eid: s.nextUid++, def: def.id, x: b.spawnX, hp: maxHp, maxHp, cd: 0 };
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });
@@ -34,7 +35,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus): CombatResu
   for (const u of s.units) {
     if (!u.alive || u.slot === 'bench') continue;
     const def = reg.unit(u.def);
-    const st = effectiveStats(def, u.tier, u.slot, b);
+    const st = effectiveStats(def, u.tier, u.slot, b, m);
+    const atk = s.tick < s.buff.untilTick ? Math.round(st.atk * (1 + s.buff.atk)) : st.atk;
     if (!st.active) continue;
     if (u.cd > 0) u.cd--;
     if (u.cd > 0) continue;
@@ -44,11 +46,11 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus): CombatResu
     if (def.role === 'healer') {
       const target = s.units
         .filter((o) => o.alive && o.slot !== 'bench')
-        .map((o) => ({ o, max: effectiveStats(reg.unit(o.def), o.tier, o.slot, b).maxHp }))
+        .map((o) => ({ o, max: effectiveStats(reg.unit(o.def), o.tier, o.slot, b, m).maxHp }))
         .filter(({ o, max }) => o.hp < max)
         .sort((x, y) => x.o.hp / x.max - y.o.hp / y.max)[0];
       if (target) {
-        const amount = Math.min(st.atk, target.max - target.o.hp);
+        const amount = Math.min(atk, target.max - target.o.hp);
         target.o.hp += amount;
         bus.emit({ type: 'unitHealed', uid: u.uid, target: target.o.uid, amount });
         acted = true;
@@ -62,8 +64,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus): CombatResu
           ? living().filter((e) => Math.abs(e.x - target.x) <= (def.splash ?? 0))
           : [target];
         for (const e of hits) {
-          e.hp -= st.atk;
-          bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: st.atk });
+          e.hp -= atk;
+          bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: atk });
         }
         acted = true;
       }
@@ -130,7 +132,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus): CombatResu
   return { nightOver, kingDead: false };
 }
 
-function collectDead(s: RunState, reg: Registry, bus: EventBus): void {
+export function collectDead(s: RunState, reg: Registry, bus: EventBus): void {
   const dead = s.enemies.filter((e) => e.hp <= 0);
   if (!dead.length) return;
   s.enemies = s.enemies.filter((e) => e.hp > 0);

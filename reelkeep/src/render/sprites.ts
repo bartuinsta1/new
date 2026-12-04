@@ -41,6 +41,18 @@ export const SPRITES: Record<string, string[]> = {
   'enemy.ram': ['..nnnnnn..', '.nNNNNNNn.', 'nNNNNNNNNn', 'nnnnnnnnnn', 'NNNNNNNNSS', 'nnnnnnnnSS', 'NNNNNNNNSS', 'nnnnnnnnnn', '.k..kk..k.', 'kkk.kk.kkk', '.k..kk..k.', '..........'],
   'enemy.baron': ['..r.G.G.r.', '..rGGGGGr.', '..xSSSSSx.', '..xSkkkSx.', '..xSSSSSx.', 'rrrrrrrrrr', 'rRRrrrrRRS', 'rRrrGrrrSS', 'wrrrGGrrSr', '.rrrrrrrrr', '.xxx..xxx.', 'kkkk..kkkk'],
 
+  // ---- relics / edicts (8×8)
+  'relic.bone': ['......ww', '.....wSw', '....wSw.', '...wSw..', '..wSw...', '.wSw....', 'wSw.....', 'ww......'],
+  'relic.horn': ['......gG', '.....gG.', '....gGG.', '..ggGGG.', '.gGGGG..', 'gGGGg...', 'GGg.....', 'g.......'],
+  'relic.flag': ['n.......', 'nRRRRR..', 'nRGRRRR.', 'nRRRRR..', 'nRRRR...', 'n.......', 'n.......', 'n.......'],
+  'relic.book': ['.kkkkkk.', 'kbbbbbwk', 'kbGGbbwk', 'kbbGbbwk', 'kbbbbbwk', 'kbbbbbwk', '.kkkkkkk', '........'],
+  'relic.beads': ['..gggg..', '.g....g.', 'g......g', 'g......g', '.g....g.', '..g..g..', '...gg...', '..GGGG..'],
+  'relic.chest': ['........', '.nnnnnn.', 'nNNNNNNn', 'nnnggnnn', 'nNNGGNNn', 'nNNNNNNn', 'nnnnnnnn', '........'],
+  'relic.scales': ['...gg...', 'gggggggg', 'g..gg..g', 'g..gg..g', 'gg.gg.gg', 'GG.gg.GG', '...gg...', '.gggggg.'],
+  'relic.die': ['.wwwwww.', 'wkwwwwkw', 'wwwwwwww', 'wwwkkwww', 'wwwwwwww', 'wkwwwwkw', '.wwwwww.', '........'],
+  'relic.hinge': ['SSSS....', 'SkkSSSSS', 'SkkSSSSS', 'SSSS....', 'SSSS....', 'SkkSSSSS', 'SkkSSSSS', 'SSSS....'],
+  'relic.cauldron': ['.G.G.G..', '..G.G...', 'kkkkkkkk', 'ksssssSk', 'ksssssSk', '.kssssk.', '..kkkk..', '.k....k.'],
+
   // ---- props
   'ui.heart': ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'],
   'ui.coin': ['.gGg.', 'gGgGg', 'gGgGg', 'gGgGg', '.ggg.'],

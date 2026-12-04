@@ -2,7 +2,7 @@
 // link in the content graph. If a symbol points at a missing unit, or a night
 // spawns an enemy that does not exist, this reports it before the game runs.
 
-import type { Content, EnemyDef, SymbolDef, UnitDef } from './types';
+import type { Content, EdictDef, EnemyDef, RelicDef, SymbolDef, UnitDef } from './types';
 import { ZONES } from './types';
 
 export interface Registry {
@@ -10,6 +10,8 @@ export interface Registry {
   symbol(id: string): SymbolDef;
   unit(id: string): UnitDef;
   enemy(id: string): EnemyDef;
+  relic(id: string): RelicDef;
+  edict(id: string): EdictDef;
 }
 
 export function createRegistry(content: Content): Registry {
@@ -18,6 +20,8 @@ export function createRegistry(content: Content): Registry {
   const symbols = new Map(content.symbols.map((s) => [s.id, s]));
   const units = new Map(content.units.map((u) => [u.id, u]));
   const enemies = new Map(content.enemies.map((e) => [e.id, e]));
+  const relics = new Map(content.relics.map((r) => [r.id, r]));
+  const edicts = new Map(content.edicts.map((e) => [e.id, e]));
   const get = <T>(m: Map<string, T>, kind: string, id: string): T => {
     const v = m.get(id);
     if (!v) throw new Error(`Unknown ${kind}: ${id}`);
@@ -28,6 +32,8 @@ export function createRegistry(content: Content): Registry {
     symbol: (id) => get(symbols, 'symbol', id),
     unit: (id) => get(units, 'unit', id),
     enemy: (id) => get(enemies, 'enemy', id),
+    relic: (id) => get(relics, 'relic', id),
+    edict: (id) => get(edicts, 'edict', id),
   };
 }
 
@@ -75,6 +81,21 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
       if (!enemyIds.has(g.enemy)) errs.push(`night "${n.id}" → missing enemy "${g.enemy}"`);
       if (g.count <= 0 || g.every <= 0 || g.start < 0) errs.push(`night "${n.id}" group "${g.enemy}" has bad timing`);
     }
+  }
+  dup('relic', c.relics.map((r) => r.id));
+  dup('edict', c.edicts.map((e) => e.id));
+  for (const r of c.relics) {
+    if (spriteKeys && !spriteKeys.has(r.sprite)) errs.push(`relic "${r.id}" → missing sprite "${r.sprite}"`);
+    if (!r.effects.length) errs.push(`relic "${r.id}" has no effects`);
+    for (const e of r.effects) {
+      if (e.type === 'symbolWeight' && !symbolIds.has(e.symbol)) errs.push(`relic "${r.id}" → missing symbol "${e.symbol}"`);
+      if (e.type === 'zoneStat' && !(ZONES as readonly string[]).includes(e.zone)) errs.push(`relic "${r.id}" → unknown zone "${e.zone}"`);
+      if (e.type === 'roleStat' && !c.units.some((u) => u.role === e.role)) errs.push(`relic "${r.id}" → no unit has role "${e.role}"`);
+    }
+  }
+  if (c.edicts.length === 0) errs.push('no edicts defined');
+  for (const e of c.edicts) {
+    if (spriteKeys && !spriteKeys.has(e.sprite)) errs.push(`edict "${e.id}" → missing sprite "${e.sprite}"`);
   }
   const b = c.balance;
   for (const [sym, n] of Object.entries(b.startingPool)) {

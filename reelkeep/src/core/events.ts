@@ -1,7 +1,7 @@
 // The event network. Core logic emits these; the renderer, audio, analytics
 // and tests listen. Listeners never change game state — they only react.
 
-import type { EnemyId, Phase, Slot, SymbolId, UnitId } from './types';
+import type { EdictId, EnemyId, Phase, RelicId, Slot, SymbolId, UnitId } from './types';
 
 export type GameEvent =
   | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean }
@@ -29,6 +29,9 @@ export type GameEvent =
   | { type: 'forgeBought'; symbol: SymbolId; price: number }
   | { type: 'forgeRemoved'; symbol: SymbolId; cost: number }
   | { type: 'forgeGilded'; symbol: SymbolId; cost: number }
+  | { type: 'relicsOffered'; choices: RelicId[] }
+  | { type: 'relicGained'; relic: RelicId }
+  | { type: 'edictUsed'; edict: EdictId }
   | { type: 'commandRejected'; command: string; error: string };
 
 export type EventType = GameEvent['type'];

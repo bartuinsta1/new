@@ -113,6 +113,44 @@ export interface Balance {
   forgeGildStep: number;
   gildWeight: number; // a gilded symbol counts as this many for clusters and coins
   minPoolSize: number; // the reel never holds fewer symbols than this
+  relicChoices: number; // relics offered after each night
+}
+
+export type RelicId = string;
+export type EdictId = string;
+export type UnitStat = 'atk' | 'hp' | 'range';
+
+/** Relic effects are data. relics.ts folds them into one Modifiers object. */
+export type RelicEffect =
+  | { type: 'symbolWeight'; symbol: SymbolId; weight: number } // this symbol counts as `weight` for clusters/coins
+  | { type: 'zoneStat'; zone: ZoneId; stat: UnitStat; amount: number } // atk/hp: +fraction, range: +px
+  | { type: 'roleStat'; role: UnitRole; stat: UnitStat; amount: number }
+  | { type: 'dawnGold'; amount: number }
+  | { type: 'spinDiscount'; amount: number }
+  | { type: 'sealMax'; amount: number } // added to balance.sealMax (negative = faster)
+  | { type: 'gateHp'; amount: number } // +fraction of max gate hp
+  | { type: 'kingHp'; amount: number } // +max king hp
+  | { type: 'curseWard'; amount: number }; // fraction of curse hp bonus ignored (0..1)
+
+export interface RelicDef {
+  id: RelicId;
+  name: string;
+  desc: string;
+  effects: RelicEffect[];
+  sprite: SpriteKey;
+}
+
+export type EdictEffect =
+  | { type: 'rally'; atk: number; seconds: number } // full heal + atk buff
+  | { type: 'oil'; damage: number; reach: number } // damage every enemy within `reach` px of the gate
+  | { type: 'repair'; fraction: number }; // restore gate hp (also rebuilds a broken gate)
+
+export interface EdictDef {
+  id: EdictId;
+  name: string;
+  desc: string;
+  effect: EdictEffect;
+  sprite: SpriteKey;
 }
 
 export interface Content {
@@ -120,6 +158,8 @@ export interface Content {
   units: UnitDef[];
   enemies: EnemyDef[];
   nights: NightDef[];
+  relics: RelicDef[];
+  edicts: EdictDef[];
   balance: Balance;
 }
 
@@ -182,6 +222,12 @@ export interface RunState {
   offers: ForgeOffer[];
   forgeRemoves: number;
   forgeGilds: number;
+  relics: RelicId[];
+  /** Non-empty = the player must pick one before spinning, forging or starting the night. */
+  relicChoices: RelicId[];
+  edict: EdictId;
+  edictUsed: boolean;
+  buff: { atk: number; untilTick: number };
   units: UnitInstance[];
   enemies: EnemyInstance[];
   pending: PendingSpawn[];
@@ -200,6 +246,8 @@ export type Command =
   | { type: 'advance'; ticks: number }
   | { type: 'forgeBuy'; index: number }
   | { type: 'forgeRemove'; symbol: SymbolId }
-  | { type: 'forgeGild'; symbol: SymbolId };
+  | { type: 'forgeGild'; symbol: SymbolId }
+  | { type: 'chooseRelic'; index: number }
+  | { type: 'edict' };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

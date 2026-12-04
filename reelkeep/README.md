@@ -24,6 +24,8 @@ npm run build      # tip kontrolü + üretim derlemesi
 | Geceyi başlat | GECEYİ BAŞLAT | Enter |
 | Hız | ×1/×2/×4 | — |
 | Demirci | DEMİRCİ butonu | D |
+| Rölik seç | Karta tıkla | 1 / 2 / 3 |
+| Ferman (gece) | FERMAN butonu | F |
 | Bug kaydı | — | **F9** |
 
 Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçüler sadece kapıda ve avluda savaşabilir.
@@ -39,7 +41,7 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 - [x] 1. Perde: 4 gece + Yağmacı Baron
 - [x] Bug kaydı / tekrar oynatma, içerik ağı doğrulayıcı, bot simülasyonu
 - [x] Demirci: her gün 3 sembol teklifi, sembol çıkarma (gittikçe pahalı), altın varak (küme/altında ×2)
-- [ ] Rölikler ve Kraliyet Fermanı
+- [x] Rölikler (14) ve Kraliyet Fermanı (3)
 - [ ] Hanedan (varis) meta-ilerlemesi
 - [ ] Ses
 
@@ -53,6 +55,7 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 | [docs/04-yol-haritasi.md](docs/04-yol-haritasi.md) | Fazlar, pazarlama, riskler |
 | [docs/05-acik-kararlar.md](docs/05-acik-kararlar.md) | Açık kararlar |
 | [docs/06-mimari.md](docs/06-mimari.md) | **Mimari: her şeyin birbirine nasıl bağlandığı, bug yakalama akışı** |
+| [docs/ILERLEME.md](docs/ILERLEME.md) | **Güncel ilerleme notu** |
 | [docs/moodboard.html](docs/moodboard.html) | Görsel moodboard |
 
 ## Sanatı değiştirmek

@@ -28,7 +28,18 @@ function forge(g: Game): void {
   if (s.gold - g.gildCost() >= keep() * 2) g.dispatch({ type: 'forgeGild', symbol: 'bow' });
 }
 
+const RELIC_RANK = ['iron_discipline', 'archer_seal', 'treasury', 'spear_wall', 'iron_hinge', 'watchtower', 'scales', 'oracle_die'];
+
+/** Pick the highest-ranked relic on offer (else the first). */
+export function chooseRelic(g: Game): void {
+  const c = g.state.relicChoices;
+  if (!c.length) return;
+  const ranked = c.map((id, i) => ({ i, r: RELIC_RANK.indexOf(id) })).sort((a, b) => (a.r < 0 ? 99 : a.r) - (b.r < 0 ? 99 : b.r));
+  g.dispatch({ type: 'chooseRelic', index: ranked[0]!.i });
+}
+
 export function playDay(g: Game, reserve = 0, useForge = true): void {
+  chooseRelic(g);
   if (useForge) forge(g);
   for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {
     if (!g.dispatch({ type: 'spin' }).ok) break;
@@ -56,14 +67,16 @@ function tryPlace(g: Game, u: UnitInstance, z: Slot): boolean {
   return false;
 }
 
-export function playRun(seed: number, maxNightTicks = 20000, useForge = true): Game {
+export function playRun(seed: number, maxNightTicks = 20000, useForge = true, useEdict = true): Game {
   const g = new Game(seed);
   for (;;) {
     if (g.state.phase !== 'day') break;
     playDay(g, 0, useForge);
-    g.dispatch({ type: 'startNight' });
+    const started = g.dispatch({ type: 'startNight' });
+    if (!started.ok) throw new Error(`seed ${seed}: could not start night ${g.state.night}: ${started.error}`);
     let t = 0;
     while (isNight(g) && t < maxNightTicks) {
+      if (useEdict && !g.state.edictUsed && (g.state.gateHp < g.gateMax() * 0.5 || g.state.enemies.length >= 8)) g.dispatch({ type: 'edict' });
       g.dispatch({ type: 'advance', ticks: 50 });
       t += 50;
     }
