@@ -1,0 +1,328 @@
+// Game: the hub of the network. Holds RunState, validates and applies Commands,
+// emits Events, and records a command log so any run can be replayed exactly.
+//
+//   UI/input ──Command──▶ Game.dispatch ──mutates──▶ RunState
+//                               │
+//                               └──Event──▶ EventBus ──▶ renderer / audio / tests
+
+import { stepNight, TICKS_PER_SECOND } from './combat';
+import { DEFAULT_CONTENT } from './data/content';
+import { EventBus } from './events';
+import { evaluateGrid, forceLine, rollGrid } from './reel';
+import { createRegistry, type Registry } from './registry';
+import { Rng } from './rng';
+import type { Command, CommandResult, Content, PendingSpawn, RunState, Slot, UnitInstance } from './types';
+import { effectiveStats, findMerge, slotCapacity, slotCount } from './units';
+
+export const SAVE_VERSION = 1;
+
+export interface BugReport {
+  version: number;
+  seed: number;
+  log: Command[];
+}
+
+export class Game {
+  readonly bus = new EventBus();
+  readonly reg: Registry;
+  readonly log: Command[] = [];
+  state: RunState;
+  private rng: Rng;
+
+  constructor(seed: number, content: Content = DEFAULT_CONTENT) {
+    this.reg = createRegistry(content);
+    this.rng = new Rng(seed);
+    const b = content.balance;
+    const pool = { ...b.startingPool };
+    this.state = {
+      seed,
+      rngState: 0,
+      phase: 'day',
+      night: 1,
+      gold: b.startGold,
+      kingHp: b.kingHp,
+      gateHp: b.gateHp,
+      curse: 0,
+      seal: 0,
+      spinsToday: 0,
+      pool,
+      grid: rollGrid(this.rng, pool),
+      units: [],
+      enemies: [],
+      pending: [],
+      tick: 0,
+      nextUid: 1,
+      stats: { spins: 0, summons: 0, kills: 0, merges: 0 },
+    };
+    this.state.rngState = this.rng.state;
+  }
+
+  // ---------- queries ----------
+
+  get balance() {
+    return this.reg.content.balance;
+  }
+
+  spinCost(): number {
+    const b = this.balance;
+    return b.spinBaseCost + b.spinCostPerNight * (this.state.night - 1) + Math.floor(this.state.spinsToday / b.spinCostStepEvery);
+  }
+
+  unitStats(u: UnitInstance) {
+    return effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance);
+  }
+
+  unit(uid: number): UnitInstance | undefined {
+    return this.state.units.find((u) => u.uid === uid);
+  }
+
+  nightDef() {
+    return this.reg.content.nights[this.state.night - 1];
+  }
+
+  bugReport(): BugReport {
+    return { version: SAVE_VERSION, seed: this.state.seed, log: this.log.map((c) => ({ ...c })) };
+  }
+
+  /** Rebuild a game from a seed and command log (bug reports, tests, save files). */
+  static replay(report: BugReport, content: Content = DEFAULT_CONTENT): Game {
+    const g = new Game(report.seed, content);
+    for (const cmd of report.log) {
+      const r = g.dispatch(cmd);
+      if (!r.ok) throw new Error(`Replay diverged at ${JSON.stringify(cmd)}: ${r.error}`);
+    }
+    return g;
+  }
+
+  // ---------- commands ----------
+
+  dispatch(cmd: Command): CommandResult {
+    const r = this.apply(cmd);
+    if (r.ok) {
+      const last = this.log[this.log.length - 1];
+      if (cmd.type === 'advance' && last?.type === 'advance') last.ticks += cmd.ticks;
+      else this.log.push({ ...cmd });
+    } else {
+      this.bus.emit({ type: 'commandRejected', command: cmd.type, error: r.error });
+    }
+    this.state.rngState = this.rng.state;
+    return r;
+  }
+
+  private apply(cmd: Command): CommandResult {
+    const s = this.state;
+    switch (cmd.type) {
+      case 'spin':
+        if (s.phase !== 'day') return fail('Sadece gündüz çevrilebilir.');
+        if (s.gold < this.spinCost()) return fail('Yeterli altın yok.');
+        this.spin();
+        return OK;
+      case 'place':
+        return this.place(cmd.uid, cmd.slot);
+      case 'sell': {
+        if (s.phase !== 'day') return fail('Sadece gündüz satılabilir.');
+        const u = this.unit(cmd.uid);
+        if (!u) return fail('Birim bulunamadı.');
+        const gold = this.balance.sellValue[u.tier] ?? 0;
+        s.units = s.units.filter((x) => x !== u);
+        this.addGold(gold, 'sell');
+        this.bus.emit({ type: 'unitSold', uid: u.uid, gold });
+        return OK;
+      }
+      case 'startNight':
+        if (s.phase !== 'day') return fail('Gece zaten başladı.');
+        this.startNight();
+        return OK;
+      case 'advance':
+        if (s.phase !== 'night') return fail('Gece değil.');
+        if (!Number.isInteger(cmd.ticks) || cmd.ticks <= 0) return fail('Geçersiz tick sayısı.');
+        for (let i = 0; i < cmd.ticks && s.phase === 'night'; i++) this.tick();
+        return OK;
+    }
+  }
+
+  private spin(): void {
+    const s = this.state;
+    const b = this.balance;
+    const cost = this.spinCost();
+    this.addGold(-cost, 'spin');
+    s.stats.spins++;
+    s.spinsToday++;
+
+    const grid = rollGrid(this.rng, s.pool);
+    const forced = s.seal >= b.sealMax;
+    if (forced) forceLine(this.rng, grid, s.pool, this.reg);
+    s.grid = grid;
+    this.bus.emit({ type: 'spun', grid: [...grid], cost, forced });
+
+    const ev = evaluateGrid(grid);
+    let summoned = 0;
+
+    for (const { line, symbol } of ev.lines) {
+      this.bus.emit({ type: 'lineWon', line: [...line], symbol });
+      const sym = this.reg.symbol(symbol);
+      if (sym.kind === 'gold') this.addGold(b.coinLineGold, 'coinLine');
+      else if (sym.lineUnit) summoned += this.summon(sym.lineUnit, 1, 'line');
+      else if (sym.unit) summoned += this.summon(sym.unit, b.lineTier, 'line');
+    }
+
+    for (const [symbol, count] of Object.entries(ev.counts)) {
+      const sym = this.reg.symbol(symbol);
+      if (sym.kind === 'gold') this.addGold(b.coinGold * count, 'coins');
+      if (sym.kind === 'curse') {
+        s.curse += count;
+        this.bus.emit({ type: 'curseChanged', curse: s.curse });
+      }
+      if (sym.kind === 'unit' && sym.unit && count >= b.clusterSize) {
+        this.bus.emit({ type: 'clusterWon', symbol, count });
+        for (let i = 0; i < Math.floor(count / b.clusterSize); i++) summoned += this.summon(sym.unit, 1, 'cluster');
+      }
+    }
+
+    s.seal = summoned > 0 || forced ? 0 : Math.min(b.sealMax, s.seal + 1);
+    this.bus.emit({ type: 'sealChanged', seal: s.seal, max: b.sealMax });
+  }
+
+  /** Adds a unit to the bench, merges, and auto-sells if the bench overflows. Returns 1 if a unit was gained. */
+  private summon(defId: string, tier: number, source: 'line' | 'cluster'): number {
+    const s = this.state;
+    const def = this.reg.unit(defId);
+    const u: UnitInstance = {
+      uid: s.nextUid++,
+      def: def.id,
+      tier,
+      slot: 'bench',
+      hp: 0,
+      cd: 0,
+      alive: true,
+    };
+    u.hp = this.unitStats(u).maxHp;
+    s.units.push(u);
+    s.stats.summons++;
+    this.bus.emit({ type: 'unitSummoned', uid: u.uid, def: u.def, tier, source });
+    this.resolveMerges();
+
+    if (slotCount(s, 'bench') > this.balance.benchSize) {
+      // still overflowing after merges: sell the newest bench unit
+      const newest = s.units.filter((x) => x.slot === 'bench').sort((a, c) => c.uid - a.uid)[0]!;
+      // overflow is lost (no gold), otherwise a full bench turns spinning into a money printer
+      s.units = s.units.filter((x) => x !== newest);
+      this.bus.emit({ type: 'unitAutoSold', def: newest.def, tier: newest.tier, gold: 0 });
+      return 0;
+    }
+    return 1;
+  }
+
+  private resolveMerges(): void {
+    const s = this.state;
+    for (let m = findMerge(s.units, this.balance.maxTier); m; m = findMerge(s.units, this.balance.maxTier)) {
+      const consumed = new Set(m.consume);
+      s.units = s.units.filter((u) => !consumed.has(u));
+      m.keep.tier++;
+      m.keep.hp = this.unitStats(m.keep).maxHp;
+      s.stats.merges++;
+      this.bus.emit({
+        type: 'unitMerged',
+        uid: m.keep.uid,
+        def: m.keep.def,
+        tier: m.keep.tier,
+        consumed: m.consume.map((u) => u.uid),
+      });
+    }
+  }
+
+  private place(uid: number, slot: Slot): CommandResult {
+    const s = this.state;
+    if (s.phase !== 'day') return fail('Birimler sadece gündüz yerleştirilir.');
+    const u = this.unit(uid);
+    if (!u) return fail('Birim bulunamadı.');
+    if (u.slot === slot) return OK;
+    if (slotCount(s, slot) >= slotCapacity(slot, this.balance)) return fail('Bu bölge dolu.');
+    const from = u.slot;
+    u.slot = slot;
+    u.hp = this.unitStats(u).maxHp;
+    this.bus.emit({ type: 'unitPlaced', uid, from, to: slot });
+    return OK;
+  }
+
+  private startNight(): void {
+    const s = this.state;
+    const night = this.nightDef();
+    if (!night) throw new Error(`No night ${s.night}`);
+    const pending: PendingSpawn[] = [];
+    for (const g of night.groups) {
+      for (let i = 0; i < g.count; i++) {
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND) });
+      }
+    }
+    pending.sort((a, c) => a.atTick - c.atTick);
+    s.pending = pending;
+    s.enemies = [];
+    s.tick = 0;
+    for (const u of s.units) {
+      u.alive = true;
+      u.cd = 0;
+      u.hp = this.unitStats(u).maxHp;
+    }
+    s.phase = 'night';
+    this.bus.emit({ type: 'phaseChanged', phase: 'night', night: s.night });
+
+    // curse upkeep: cursed units drain the king at nightfall
+    const upkeep = s.units
+      .filter((u) => u.slot !== 'bench')
+      .reduce((sum, u) => sum + (this.reg.unit(u.def).upkeepKingDamage ?? 0), 0);
+    if (upkeep > 0) this.damageKing(upkeep);
+  }
+
+  private tick(): void {
+    const s = this.state;
+    const r = stepNight(s, this.reg, this.bus);
+    if (r.kingDead || s.kingHp <= 0) return this.endRun('defeat');
+    if (r.nightOver) this.endNight();
+  }
+
+  private endNight(): void {
+    const s = this.state;
+    const b = this.balance;
+    const reward = b.nightRewardBase + b.nightRewardPerNight * s.night;
+    this.bus.emit({ type: 'nightWon', night: s.night, reward });
+    this.addGold(reward, 'nightReward');
+    s.gateHp = Math.min(b.gateHp, s.gateHp + Math.round(b.gateHp * b.gateRepairPerDay));
+    s.curse = 0;
+    this.bus.emit({ type: 'curseChanged', curse: 0 });
+    for (const u of s.units) {
+      u.alive = true;
+      u.hp = this.unitStats(u).maxHp;
+    }
+    s.pending = [];
+    s.enemies = [];
+    s.night++;
+    s.spinsToday = 0;
+    if (s.night > this.reg.content.nights.length) return this.endRun('victory');
+    s.phase = 'day';
+    this.bus.emit({ type: 'phaseChanged', phase: 'day', night: s.night });
+  }
+
+  private damageKing(dmg: number): void {
+    const s = this.state;
+    s.kingHp = Math.max(0, s.kingHp - dmg);
+    this.bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: dmg });
+    if (s.kingHp === 0) this.endRun('defeat');
+  }
+
+  private endRun(phase: 'victory' | 'defeat'): void {
+    this.state.phase = phase;
+    this.bus.emit({ type: 'phaseChanged', phase, night: this.state.night });
+  }
+
+  private addGold(delta: number, reason: string): void {
+    if (delta === 0) return;
+    this.state.gold += delta;
+    this.bus.emit({ type: 'goldChanged', gold: this.state.gold, delta, reason });
+  }
+}
+
+const OK: CommandResult = { ok: true };
+function fail(error: string): CommandResult {
+  return { ok: false, error };
+}

@@ -1,0 +1,69 @@
+# 06 · Mimari — "Ağ"
+
+Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığında nereden geldiği belli olsun ve birebir tekrar üretilebilsin. Sanat ise oyunun kurallarına dokunmadan değiştirilebilsin.
+
+```
+                ┌──────────────────────── içerik (data) ────────────────────────┐
+                │ src/core/data/content.ts  semboller · birimler · düşmanlar ·   │
+                │                           geceler · denge sayıları             │
+                └───────────────┬────────────────────────────────────────────────┘
+                                │ validateContent()  ← her id bağlantısını kontrol eder
+                                ▼
+ Giriş (fare/klavye) ──Command──▶  Game.dispatch  ──değiştirir──▶  RunState (düz JSON)
+ src/main.ts                      src/core/game.ts                     │
+                                       │  │                            │ her kare okunur
+                         komut kaydı ◀─┘  └──Event──▶ EventBus ──┬─▶ Fx (efektler)
+                         (seed + log)                            ├─▶ (ileride) ses
+                                                                 └─▶ testler
+                                                                       │
+ Renderer (src/render/renderer.ts) ◀── layout.ts (konumlar) ◀── sprites.ts (SANAT)
+```
+
+## Kurallar
+
+1. **Durum sadece komutla değişir.** UI asla `state`'e yazmaz; `game.dispatch({type:'spin'})` gibi komut gönderir. Komutlar: `spin`, `place`, `sell`, `startNight`, `advance`.
+2. **Tüm rastgelelik seed'li.** `Rng` (mulberry32) dışında `Math.random` oyun mantığında yasak. Aynı seed + aynı komut kaydı = birebir aynı oyun.
+3. **Olaylar sadece bildirir.** `EventBus` dinleyicileri (efekt, ses, analitik) durumu değiştirmez.
+4. **İçerik veridir.** Yeni birim, düşman veya gece eklemek için `content.ts`'e satır eklenir; mantık dosyalarına dokunulmaz.
+5. **Sanat tek noktadan.** Her tanım bir `sprite` anahtarı taşır (`unit.archer`). Çizimler `src/render/sprites.ts`'de. Sanat değişince sadece bu dosya (ya da aynı anahtarları veren bir PNG atlas yükleyici) değişir.
+6. **Konumlar tek noktadan.** Çizim ve tıklama aynı `layout.ts` dikdörtgenlerini kullanır; "tıkladığım yer başka çıktı" bug'ı olamaz.
+
+## Dosya haritası
+
+| Dosya | Görev | DOM bilir mi? |
+|-------|-------|---------------|
+| `src/core/types.ts` | Tüm tipler: tanımlar, durum, komutlar | Hayır |
+| `src/core/rng.ts` | Seed'li rastgelelik | Hayır |
+| `src/core/events.ts` | Olay tipleri + EventBus | Hayır |
+| `src/core/data/content.ts` | Tüm içerik ve denge sayıları | Hayır |
+| `src/core/registry.ts` | id → tanım arama + bağlantı doğrulayıcı | Hayır |
+| `src/core/reel.ts` | Çark: çekiliş, 8 hat, Kader Mührü | Hayır |
+| `src/core/units.ts` | Kademe/bölge statları, birleştirme | Hayır |
+| `src/core/combat.ts` | Gece savaşı, tick tabanlı | Hayır |
+| `src/core/game.ts` | Merkez: komut → durum → olay, kayıt/tekrar | Hayır |
+| `src/render/sprites.ts` | **Sanat** (geçici piksel çizimler) | Evet |
+| `src/render/layout.ts` | Ekran konumları | Hayır |
+| `src/render/fx.ts` | Olaylardan efekt | Evet |
+| `src/render/renderer.ts` | Çizim | Evet |
+| `src/main.ts` | Bağlantılar, giriş, oyun döngüsü, debug | Evet |
+
+## Bug yakalama akışı
+
+1. Oyunda bug görürsen **F9**'a bas. Seed ve komut kaydı panoya kopyalanır (konsola da yazılır, tekrar oynatma linkiyle birlikte).
+2. Bana o JSON'u gönder.
+3. Ben `tests/` altına bir test olarak koyarım: `Game.replay(rapor)` aynı anı birebir üretir. Bug'ı düzeltirim, test bir daha bozulmasını engeller.
+4. `?replay=<base64>` linki aynı oyunu tarayıcıda yeniden oynatır. `?seed=123` ise belirli bir seed'le başlatır. Konsolda `__game` ile durumu inceleyebilirsin.
+
+## Testler (`npm test`)
+
+| Test | Neyi korur |
+|------|-----------|
+| `registry.test.ts` | İçerik ağı: sembol→birim, gece→düşman, tanım→sprite, renkler |
+| `reel.test.ts` | Hatlar, kümeler, Kader Mührü, altın/lanet |
+| `units.test.ts` | Bölge bonusları, kademe, birleştirme, kapasite, satış |
+| `combat.test.ts` | Gece savaşı, koçbaşı davranışı, gece ödülleri, faz kuralları |
+| `sim.test.ts` | Bot 200 tam oyun oynar: çökme yok, NaN yok, her gece biter + **denge raporu** + tekrar oynatma birebir aynı |
+
+## Neden Godot değil de TypeScript?
+
+Godot'u bu bulut ortamında çalıştırmak için izin çıkmadı. TypeScript ise burada kendim çalıştırabildiğim, test edebildiğim ve ekran görüntüsüyle kontrol edebildiğim bir yığın. "Bug çıkınca dönüp kolayca düzeltebilmek" isteğine en iyi o uyuyor. Steam'e masaüstü sürüm Electron (veya Tauri) ile paketlenir; Vampire Survivors da bu yolla (web teknolojisi + Electron) çıkmıştı. Çekirdek motor bağımsız olduğu için ileride başka bir motora geçmek gerekirse kurallar olduğu gibi taşınabilir.

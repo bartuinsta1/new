@@ -1,0 +1,73 @@
+// ART SWAP POINT. Every sprite the game draws is looked up here by key.
+// Content defs reference these keys (e.g. unit.archer → 'unit.archer').
+// To change the art later, replace the entries (or swap this module for a PNG
+// atlas loader that exposes the same keys); no game logic changes.
+// tests/registry.test.ts fails if a content def points at a missing key.
+
+export const PALETTE: Record<string, string> = {
+  k: '#0e0b14', d: '#1f1a2e', p: '#2a2340', P: '#4a3d63', s: '#5a5470', S: '#8b8599',
+  w: '#e8dcc0', g: '#c9a227', G: '#f2d45c', r: '#8e2b2b', R: '#c94a3a',
+  b: '#2b4a6e', B: '#5f8fb8', n: '#6b4a2f', N: '#a07444', m: '#3d5a3a', M: '#7aa35a',
+  x: '#3a2a2a', y: '#5c3b3b',
+};
+
+/** Pixel rows; '.' is transparent, every other char is a PALETTE key. */
+export const SPRITES: Record<string, string[]> = {
+  // ---- reel symbols (8×8)
+  'sym.shield': ['.kkkkkk.', 'kBBgBBBk', 'kBBgBBBk', 'kggggggk', 'kBBgBBBk', '.kBgBBk.', '..kBBk..', '...kk...'],
+  'sym.spear': ['......SS', '.....SwS', '....nSS.', '...n....', '..n.....', '.n......', 'n.......', '........'],
+  'sym.bow': ['..Nn....', '.N..w...', 'N....w..', 'NSSSSSSG', 'N....w..', '.N..w...', '..Nn....', '........'],
+  'sym.sword': ['......kS', '.....kSw', '....kSw.', '...kSw..', 'g.kSw...', '.gSw....', '.ng.....', 'n..g....'],
+  'sym.cross': ['...gg...', '...GG...', 'gGGGGGGg', 'gggGGggg', '...GG...', '...GG...', '...gg...', '...gg...'],
+  'sym.potion': ['...nn...', '...kk...', '...ww...', '..kMMk..', '.kMMMMk.', '.kMGMMk.', '.kMMMMk.', '..kkkk..'],
+  'sym.crown': ['........', 'G..G..G.', 'GG.G.GG.', 'GGGGGGG.', 'GRGBGRG.', 'GGGGGGG.', 'ggggggg.', '........'],
+  'sym.skull': ['..wwww..', '.wwwwww.', 'wwwwwwww', 'wkkwwkkw', 'wkkwwkkw', 'wwwkkwww', '.wwwwww.', '..wkwk..'],
+  'sym.coin': ['..gggg..', '.gGGGGg.', 'gGGgGGGg', 'gGgGGGGg', 'gGGgGGGg', 'gGGGgGGg', '.gGGGGg.', '..gggg..'],
+
+  // ---- units (12×15)
+  'unit.shieldbearer': ['....SSSS....', '...SSSSSS...', '...SwwwwS...', '...wkwwkw...', '...wwwwww...', '....wwww....', 'kk.bbbbbbb..', 'kBkbBBBBBb..', 'kBgkBBBBBb..', 'kggkBBBBBw..', 'kBgkBBBBb...', '.kk.bbbbbb..', '...ss..ss...', '...ss..ss...', '..kkk..kkk..'],
+  'unit.spearman': ['...........S', '...SSSS...SS', '..SSSSSS..n.', '..SwwwwS..n.', '..wkwwkw..n.', '...wwww...n.', '..BBBBBBBBn.', '.BbBBBBBBbn.', '.BbBBgBBBbn.', '.wbBBBBBBwn.', '..bBBBBBBb..', '..bbbbbbbb..', '...ss..ss...', '...ss..ss...', '..kkk..kkk..'],
+  'unit.archer': ['....mmmm....', '...mMMMMm...', '..mMwwwwMm..', '...wkwwkw.N.', '...wwwwww..N', '....wwww...N', '..mmmmmmmm.N', '.mMMMMMMMmwN', '.mMMMMMMMm.N', '.wmMMMMMMm.N', '..mMMMMMMmN.', '..mmmmmmmm..', '...nn..nn...', '...nn..nn...', '..kkk..kkk..'],
+  'unit.knight': ['....SSSS....', '...SSSSSS...', '...SkkkkS...', '...SSSSSS...', '....SSSS....', '.g..SSSS....', '.gSSSSSSSSBB', '.gSSSSSSSBBB', 'gGgSSSSSSBgB', '.wSSSSSSSBBB', '..SSSSSSS.B.', '..ssssssss..', '...ss..ss...', '...ss..ss...', '..kkk..kkk..'],
+  'unit.priest': ['....wwww....', '...wwwwww...', '...wkwwkw...', '...wwwwww...', '....wwww....', '..gwwwwwwg..', '.wwwwgwwwww.', '.wwwgggwwww.', '.wwwwgwwwww.', '.wwwwgwwwww.', '.wwwwwwwwww.', '.wwwwwwwwww.', '.wwwwwwwwww.', '..wwwwwwww..', '..kkk..kkk..'],
+  'unit.alchemist': ['.....PP.....', '....PPPP....', '...PPPPPP...', '..PPPPPPPP..', '...wkwwkw...', '...wwwwww...', '..PPPPPPPP..', '.PpPPPPPPPM.', '.PPPPPPPPMM.', '.wPPPPPPP.M.', '..PPPPPPPP..', '..PPPPPPPP..', '...PP..PP...', '...PP..PP...', '..kkk..kkk..'],
+  'unit.paladin': ['...G.G.G....', '...GGGGG....', '...GSSSG....', '...SkkkS....', '...SSSSS....', '.G..SSS..ww.', '.GGGGGGGGwgw', '.GwwwgwwwwGw', 'GGGwgggwwwgw', '.GwwwgwwwGw.', '..wwwgwwww..', '..GGGGGGGG..', '...SS..SS...', '...SS..SS...', '..kkk..kkk..'],
+  'unit.revenant': ['....kkkk....', '...kpppk....', '...kRkRk....', '...kpppk....', '....kkk.....', '.r..ppp.....', '.rkpppppkk..', '.rkpPpppkpk.', 'rRrpppppkpk.', '.wkpppppkk..', '..kppppp....', '..kkkkkkk...', '...pp..pp...', '...pp..pp...', '..kkk..kkk..'],
+
+  // ---- enemies (10×12, facing right)
+  'enemy.raider': ['...xxxx...', '..xyyyyx..', '..xwkwky..', '...wwww...', '..rrrrrr.S', '.rRrrrrrS.', '.rrrrrrS..', '.wrrrrrr..', '..rrrrrr..', '..xx..xx..', '..xx..xx..', '.kkk.kkk..'],
+  'enemy.runner': ['..........', '...yyyy...', '..ywkwky..', '...wwww...', '...rrrr..S', '..rRrrr.S.', '.rrrrrrS..', 'w.rrrr....', '..rrrr....', '.xx...xx..', 'xx.....xx.', 'kk.....kk.'],
+  'enemy.brute': ['..SSSSSS..', '.SSkkkkSS.', '.SSSSSSSS.', 'xSSSSSSSSx', 'xrrrrrrrrx', 'rRrrrrrrrr', 'rrrrrrrrrr', 'wrrrrrrrrw', '.rrrrrrrr.', '.xxx..xxx.', '.xxx..xxx.', 'kkkk..kkkk'],
+  'enemy.ram': ['..nnnnnn..', '.nNNNNNNn.', 'nNNNNNNNNn', 'nnnnnnnnnn', 'NNNNNNNNSS', 'nnnnnnnnSS', 'NNNNNNNNSS', 'nnnnnnnnnn', '.k..kk..k.', 'kkk.kk.kkk', '.k..kk..k.', '..........'],
+  'enemy.baron': ['..r.G.G.r.', '..rGGGGGr.', '..xSSSSSx.', '..xSkkkSx.', '..xSSSSSx.', 'rrrrrrrrrr', 'rRRrrrrRRS', 'rRrrGrrrSS', 'wrrrGGrrSr', '.rrrrrrrrr', '.xxx..xxx.', 'kkkk..kkkk'],
+
+  // ---- props
+  'ui.heart': ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'],
+  'ui.coin': ['.gGg.', 'gGgGg', 'gGgGg', 'gGgGg', '.ggg.'],
+  'ui.skull': ['.www.', 'wkwkw', 'wwwww', '.wkw.'],
+};
+
+const cache = new Map<string, HTMLCanvasElement>();
+
+/** Returns a cached canvas for the sprite at 1× scale (draw with imageSmoothing off). */
+export function spriteCanvas(key: string): HTMLCanvasElement {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const rows = SPRITES[key] ?? SPRITES['ui.skull']!;
+  const w = Math.max(...rows.map((r) => r.length));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = rows.length;
+  const x = c.getContext('2d')!;
+  rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const col = PALETTE[row[i]!];
+      if (col) {
+        x.fillStyle = col;
+        x.fillRect(i, j, 1, 1);
+      }
+    }
+  });
+  cache.set(key, c);
+  return c;
+}

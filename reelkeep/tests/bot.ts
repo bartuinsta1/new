@@ -1,0 +1,62 @@
+// A simple greedy player used by the simulation and replay tests.
+// Spins while it can afford to keep a reserve, places units where their
+// zone bonus is, then fights the night.
+import { Game } from '../src/core/game';
+import type { Slot, UnitInstance, ZoneId } from '../src/core/types';
+import { slotCapacity, slotCount } from '../src/core/units';
+
+const PREFERRED: Record<string, ZoneId[]> = {
+  shieldbearer: ['gate', 'courtyard'],
+  spearman: ['gate', 'courtyard'],
+  knight: ['gate', 'courtyard'],
+  paladin: ['gate', 'courtyard'],
+  revenant: ['gate', 'courtyard'],
+  archer: ['wall', 'tower', 'courtyard'],
+  alchemist: ['tower', 'wall', 'courtyard'],
+  priest: ['courtyard', 'wall', 'tower'],
+};
+
+export function playDay(g: Game, reserve = 0): void {
+  for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {
+    if (!g.dispatch({ type: 'spin' }).ok) break;
+  }
+  placeAll(g);
+}
+
+function placeAll(g: Game): void {
+  const bench = () => g.state.units.filter((u) => u.slot === 'bench').sort((a, b) => b.tier - a.tier);
+  for (const u of bench()) {
+    for (const z of PREFERRED[u.def] ?? ['courtyard']) {
+      if (tryPlace(g, u, z)) break;
+    }
+  }
+}
+
+function tryPlace(g: Game, u: UnitInstance, z: Slot): boolean {
+  if (slotCount(g.state, z) < slotCapacity(z, g.balance)) return g.dispatch({ type: 'place', uid: u.uid, slot: z }).ok;
+  // zone full: swap out the weakest unit there if this one is stronger
+  const weakest = g.state.units.filter((x) => x.slot === z).sort((a, b) => a.tier - b.tier)[0];
+  if (weakest && weakest.tier < u.tier) {
+    g.dispatch({ type: 'place', uid: weakest.uid, slot: 'bench' });
+    return g.dispatch({ type: 'place', uid: u.uid, slot: z }).ok;
+  }
+  return false;
+}
+
+export function playRun(seed: number, maxNightTicks = 20000): Game {
+  const g = new Game(seed);
+  for (;;) {
+    if (g.state.phase !== 'day') break;
+    playDay(g);
+    g.dispatch({ type: 'startNight' });
+    let t = 0;
+    while (isNight(g) && t < maxNightTicks) {
+      g.dispatch({ type: 'advance', ticks: 50 });
+      t += 50;
+    }
+    if (isNight(g)) throw new Error(`seed ${seed}: night ${g.state.night} never ended`);
+  }
+  return g;
+}
+
+const isNight = (g: Game) => g.state.phase === 'night';

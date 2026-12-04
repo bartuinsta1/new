@@ -1,0 +1,180 @@
+// Shared types for the whole game. Core logic, data, renderer and tests all
+// speak in these shapes. Nothing here knows about the DOM or about art.
+
+export type SymbolId = string;
+export type UnitId = string;
+export type EnemyId = string;
+export type SpriteKey = string;
+
+export const ZONES = ['wall', 'gate', 'courtyard', 'tower'] as const;
+export type ZoneId = (typeof ZONES)[number];
+/** Where a unit can be: one of the castle zones, or the bench (reserve). */
+export type Slot = ZoneId | 'bench';
+
+export type SymbolKind = 'unit' | 'gold' | 'curse';
+
+export interface SymbolDef {
+  id: SymbolId;
+  name: string;
+  kind: SymbolKind;
+  /** For kind 'unit': which unit a match summons. */
+  unit?: UnitId;
+  /** Unit summoned by a full line of this symbol, if different from `unit` (e.g. skull → revenant). */
+  lineUnit?: UnitId;
+  sprite: SpriteKey;
+}
+
+export type UnitRole = 'melee' | 'ranged' | 'healer' | 'splash';
+
+export interface ZoneBonus {
+  hp?: number; // multiplier added, 0.5 = +50%
+  atk?: number;
+  range?: number; // flat px added
+}
+
+export interface UnitDef {
+  id: UnitId;
+  name: string;
+  role: UnitRole;
+  hp: number;
+  atk: number; // damage, or heal amount for healers
+  range: number; // px; melee units use balance.meleeReach
+  cooldown: number; // ticks between actions
+  splash?: number; // px radius for splash role
+  hero?: boolean;
+  /** King damage taken at the start of every night while this unit is alive (curse cost). */
+  upkeepKingDamage?: number;
+  zoneBonus: Partial<Record<ZoneId, ZoneBonus>>;
+  sprite: SpriteKey;
+}
+
+export interface EnemyDef {
+  id: EnemyId;
+  name: string;
+  hp: number;
+  atk: number;
+  speed: number; // px per second
+  cooldown: number; // ticks
+  bounty: number; // gold on kill
+  kingDamage: number; // king hp lost per hit on the king
+  /** Siege enemies hit the gate even when defenders stand in front of it. */
+  siege?: boolean;
+  boss?: boolean;
+  sprite: SpriteKey;
+}
+
+export interface SpawnGroup {
+  enemy: EnemyId;
+  count: number;
+  start: number; // seconds after night start
+  every: number; // seconds between spawns
+}
+
+export interface NightDef {
+  id: string;
+  name: string;
+  groups: SpawnGroup[];
+}
+
+export interface Balance {
+  startGold: number;
+  spinBaseCost: number;
+  spinCostPerNight: number;
+  spinCostStepEvery: number; // cost +1 after this many spins in the same day
+  nightRewardBase: number;
+  nightRewardPerNight: number;
+  kingHp: number;
+  gateHp: number;
+  gateRepairPerDay: number; // fraction of max hp repaired each day
+  sealMax: number;
+  benchSize: number;
+  zoneCapacity: Record<ZoneId, number>;
+  zoneX: Record<ZoneId, number>; // castle layout along the 1D battle line
+  kingX: number;
+  spawnX: number;
+  meleeReach: number;
+  tierMultiplier: number; // hp/atk multiplier per tier above 1
+  maxTier: number;
+  sellValue: number[]; // index = tier
+  coinGold: number; // gold per coin symbol on the grid
+  coinLineGold: number;
+  curseHpPerStack: number; // enemy hp multiplier added per curse stack
+  clusterSize: number; // this many of a symbol anywhere = 1 tier-1 unit
+  lineTier: number; // tier of the unit a full line summons
+  startingPool: Record<SymbolId, number>;
+}
+
+export interface Content {
+  symbols: SymbolDef[];
+  units: UnitDef[];
+  enemies: EnemyDef[];
+  nights: NightDef[];
+  balance: Balance;
+}
+
+// ---------- runtime state ----------
+
+export type Phase = 'day' | 'night' | 'victory' | 'defeat';
+
+export interface UnitInstance {
+  uid: number;
+  def: UnitId;
+  tier: number;
+  slot: Slot;
+  hp: number;
+  cd: number; // ticks until next action
+  alive: boolean; // false = fell this night; revives at dawn
+}
+
+export interface EnemyInstance {
+  eid: number;
+  def: EnemyId;
+  x: number;
+  hp: number;
+  maxHp: number;
+  cd: number;
+}
+
+export interface PendingSpawn {
+  enemy: EnemyId;
+  atTick: number;
+}
+
+export interface RunStats {
+  spins: number;
+  summons: number;
+  kills: number;
+  merges: number;
+}
+
+export interface RunState {
+  seed: number;
+  rngState: number;
+  phase: Phase;
+  night: number; // 1-based index into content.nights
+  gold: number;
+  kingHp: number;
+  gateHp: number;
+  curse: number;
+  seal: number;
+  spinsToday: number;
+  pool: Record<SymbolId, number>;
+  grid: SymbolId[]; // 9 cells, row-major
+  units: UnitInstance[];
+  enemies: EnemyInstance[];
+  pending: PendingSpawn[];
+  tick: number; // ticks elapsed in the current night
+  nextUid: number;
+  stats: RunStats;
+}
+
+// ---------- commands (the only way to change state) ----------
+
+export type Command =
+  | { type: 'spin' }
+  | { type: 'place'; uid: number; slot: Slot }
+  | { type: 'sell'; uid: number }
+  | { type: 'startNight' }
+  | { type: 'advance'; ticks: number };
+
+export type CommandResult = { ok: true } | { ok: false; error: string };

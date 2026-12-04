@@ -1,0 +1,56 @@
+// The event network. Core logic emits these; the renderer, audio, analytics
+// and tests listen. Listeners never change game state — they only react.
+
+import type { EnemyId, Phase, Slot, SymbolId, UnitId } from './types';
+
+export type GameEvent =
+  | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean }
+  | { type: 'lineWon'; line: number[]; symbol: SymbolId }
+  | { type: 'clusterWon'; symbol: SymbolId; count: number }
+  | { type: 'unitSummoned'; uid: number; def: UnitId; tier: number; source: 'line' | 'cluster' }
+  | { type: 'unitAutoSold'; def: UnitId; tier: number; gold: number }
+  | { type: 'unitMerged'; uid: number; def: UnitId; tier: number; consumed: number[] }
+  | { type: 'unitPlaced'; uid: number; from: Slot; to: Slot }
+  | { type: 'unitSold'; uid: number; gold: number }
+  | { type: 'goldChanged'; gold: number; delta: number; reason: string }
+  | { type: 'curseChanged'; curse: number }
+  | { type: 'sealChanged'; seal: number; max: number }
+  | { type: 'phaseChanged'; phase: Phase; night: number }
+  | { type: 'enemySpawned'; eid: number; def: EnemyId }
+  | { type: 'unitAttacked'; uid: number; eid: number; damage: number }
+  | { type: 'unitHealed'; uid: number; target: number; amount: number }
+  | { type: 'enemyAttacked'; eid: number; target: 'unit' | 'gate' | 'king'; uid?: number; damage: number }
+  | { type: 'unitFell'; uid: number }
+  | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number }
+  | { type: 'gateBroken' }
+  | { type: 'kingDamaged'; hp: number; damage: number }
+  | { type: 'nightWon'; night: number; reward: number }
+  | { type: 'commandRejected'; command: string; error: string };
+
+export type EventType = GameEvent['type'];
+type Listener<T extends EventType> = (e: Extract<GameEvent, { type: T }>) => void;
+type AnyListener = (e: GameEvent) => void;
+
+export class EventBus {
+  private listeners = new Map<string, Set<AnyListener>>();
+
+  on<T extends EventType>(type: T, fn: Listener<T>): () => void {
+    return this.add(type, fn as AnyListener);
+  }
+
+  onAny(fn: AnyListener): () => void {
+    return this.add('*', fn);
+  }
+
+  emit(e: GameEvent): void {
+    this.listeners.get(e.type)?.forEach((fn) => fn(e));
+    this.listeners.get('*')?.forEach((fn) => fn(e));
+  }
+
+  private add(key: string, fn: AnyListener): () => void {
+    let set = this.listeners.get(key);
+    if (!set) this.listeners.set(key, (set = new Set()));
+    set.add(fn);
+    return () => set!.delete(fn);
+  }
+}

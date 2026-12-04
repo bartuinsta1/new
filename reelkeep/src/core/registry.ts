@@ -1,0 +1,84 @@
+// Content registry: id → definition lookups plus a validator that checks every
+// link in the content graph. If a symbol points at a missing unit, or a night
+// spawns an enemy that does not exist, this reports it before the game runs.
+
+import type { Content, EnemyDef, SymbolDef, UnitDef } from './types';
+import { ZONES } from './types';
+
+export interface Registry {
+  content: Content;
+  symbol(id: string): SymbolDef;
+  unit(id: string): UnitDef;
+  enemy(id: string): EnemyDef;
+}
+
+export function createRegistry(content: Content): Registry {
+  const errors = validateContent(content);
+  if (errors.length) throw new Error('Invalid content:\n- ' + errors.join('\n- '));
+  const symbols = new Map(content.symbols.map((s) => [s.id, s]));
+  const units = new Map(content.units.map((u) => [u.id, u]));
+  const enemies = new Map(content.enemies.map((e) => [e.id, e]));
+  const get = <T>(m: Map<string, T>, kind: string, id: string): T => {
+    const v = m.get(id);
+    if (!v) throw new Error(`Unknown ${kind}: ${id}`);
+    return v;
+  };
+  return {
+    content,
+    symbol: (id) => get(symbols, 'symbol', id),
+    unit: (id) => get(units, 'unit', id),
+    enemy: (id) => get(enemies, 'enemy', id),
+  };
+}
+
+/** Returns a list of human-readable problems; empty means the content graph is consistent. */
+export function validateContent(c: Content, spriteKeys?: Set<string>): string[] {
+  const errs: string[] = [];
+  const dup = (kind: string, ids: string[]) => {
+    const seen = new Set<string>();
+    for (const id of ids) {
+      if (seen.has(id)) errs.push(`duplicate ${kind} id "${id}"`);
+      seen.add(id);
+    }
+    return seen;
+  };
+  const symbolIds = dup('symbol', c.symbols.map((s) => s.id));
+  const unitIds = dup('unit', c.units.map((u) => u.id));
+  const enemyIds = dup('enemy', c.enemies.map((e) => e.id));
+  dup('night', c.nights.map((n) => n.id));
+
+  for (const s of c.symbols) {
+    if (s.kind === 'unit' && !s.unit) errs.push(`symbol "${s.id}" is kind unit but has no unit`);
+    if (s.unit && !unitIds.has(s.unit)) errs.push(`symbol "${s.id}" → missing unit "${s.unit}"`);
+    if (s.lineUnit && !unitIds.has(s.lineUnit)) errs.push(`symbol "${s.id}" → missing lineUnit "${s.lineUnit}"`);
+    if (spriteKeys && !spriteKeys.has(s.sprite)) errs.push(`symbol "${s.id}" → missing sprite "${s.sprite}"`);
+  }
+  for (const u of c.units) {
+    if (u.hp <= 0 || u.cooldown <= 0) errs.push(`unit "${u.id}" needs hp > 0 and cooldown > 0`);
+    if (u.role === 'splash' && !u.splash) errs.push(`unit "${u.id}" is splash but has no splash radius`);
+    for (const z of Object.keys(u.zoneBonus)) {
+      if (!(ZONES as readonly string[]).includes(z)) errs.push(`unit "${u.id}" bonus for unknown zone "${z}"`);
+    }
+    if (spriteKeys && !spriteKeys.has(u.sprite)) errs.push(`unit "${u.id}" → missing sprite "${u.sprite}"`);
+  }
+  for (const e of c.enemies) {
+    if (e.hp <= 0 || e.speed <= 0 || e.cooldown <= 0) errs.push(`enemy "${e.id}" needs positive hp/speed/cooldown`);
+    if (spriteKeys && !spriteKeys.has(e.sprite)) errs.push(`enemy "${e.id}" → missing sprite "${e.sprite}"`);
+  }
+  if (c.nights.length === 0) errs.push('no nights defined');
+  for (const n of c.nights) {
+    if (n.groups.length === 0) errs.push(`night "${n.id}" has no spawn groups`);
+    for (const g of n.groups) {
+      if (!enemyIds.has(g.enemy)) errs.push(`night "${n.id}" → missing enemy "${g.enemy}"`);
+      if (g.count <= 0 || g.every <= 0 || g.start < 0) errs.push(`night "${n.id}" group "${g.enemy}" has bad timing`);
+    }
+  }
+  const b = c.balance;
+  for (const [sym, n] of Object.entries(b.startingPool)) {
+    if (!symbolIds.has(sym)) errs.push(`startingPool → missing symbol "${sym}"`);
+    if (n < 0) errs.push(`startingPool "${sym}" is negative`);
+  }
+  if (b.sellValue.length <= b.maxTier) errs.push('balance.sellValue needs an entry for every tier');
+  if (b.lineTier > b.maxTier) errs.push('balance.lineTier is above maxTier');
+  return errs;
+}

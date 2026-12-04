@@ -1,0 +1,745 @@
+<title>Reelkeep Moodboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+12&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Silkscreen&display=swap">
+<style>
+/* Layout: a single night-lit castle page — reel machine hero, then a moodboard wall of tiles, then the plan as a ledger. */
+:root {
+  --night: #0e0b14;
+  --dusk: #1f1a2e;
+  --dusk-2: #2a2340;
+  --stone: #5a5470;
+  --stone-lt: #8b8599;
+  --parch: #e8dcc0;
+  --parch-dim: #b9ad93;
+  --gold: #c9a227;
+  --gold-lt: #f2d45c;
+  --blood: #8e2b2b;
+  --ember: #c94a3a;
+  --royal: #2b4a6e;
+  --royal-lt: #5f8fb8;
+  --wood: #6b4a2f;
+  --wood-lt: #a07444;
+  --moss: #3d5a3a;
+  --moss-lt: #7aa35a;
+  --display: "Jacquard 12", "UnifrakturCook", Georgia, serif;
+  --body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "Silkscreen", ui-monospace, "Courier New", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--night);
+  color: var(--parch);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; max-width: 100%; }
+a { color: var(--gold-lt); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-lt); outline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; font-weight: 400; }
+.label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+/* HERO */
+.hero {
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 3rem);
+  padding-bottom: 3rem;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(242,212,92,.14), transparent 22%),
+    linear-gradient(180deg, var(--dusk) 0%, var(--night) 100%);
+  border-bottom: 4px solid var(--dusk-2);
+}
+.hero .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: center;
+}
+.hero h1 {
+  font-family: var(--display);
+  font-size: clamp(4.2rem, 11vw, 8.5rem);
+  line-height: .85;
+  color: var(--gold-lt);
+  text-shadow: 4px 4px 0 var(--blood);
+}
+.hero .tr-name { font-family: var(--display); font-size: 2rem; color: var(--parch-dim); margin-top: .4rem; }
+.hero p.pitch { font-size: 1.3rem; max-width: 30ch; margin: 1.2rem 0 1rem; }
+.hero .meta { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  padding: .35rem .6rem;
+  border: 2px solid var(--stone);
+  color: var(--parch-dim);
+  background: var(--dusk);
+}
+
+/* REEL MACHINE */
+.machine {
+  justify-self: center;
+  width: 100%;
+  max-width: 400px;
+  background: var(--wood);
+  border: 4px solid var(--night);
+  box-shadow: 0 0 0 4px var(--wood-lt), 8px 8px 0 4px var(--night);
+  padding: 18px;
+  position: relative;
+}
+.machine .plate {
+  font-family: var(--mono);
+  text-align: center;
+  font-size: 12px;
+  color: var(--night);
+  background: var(--gold);
+  border: 2px solid var(--night);
+  padding: 4px;
+  margin-bottom: 14px;
+  letter-spacing: .1em;
+}
+.reels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--night);
+  padding: 6px;
+  border: 3px solid var(--gold);
+}
+.cell {
+  background: var(--parch);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  transition: background .2s;
+}
+.cell canvas { width: 72%; height: auto; }
+.cell.win { background: var(--gold-lt); box-shadow: inset 0 0 0 3px var(--ember); }
+.cell.cursed { background: #d9b3a8; }
+.machine-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.spin {
+  font-family: var(--mono);
+  font-size: 14px;
+  letter-spacing: .08em;
+  background: var(--blood);
+  color: var(--parch);
+  border: 3px solid var(--night);
+  box-shadow: 0 4px 0 var(--night);
+  padding: .7rem 1.1rem;
+  cursor: pointer;
+}
+.spin:hover { background: var(--ember); }
+.spin:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--night); }
+.spin:disabled { opacity: .6; cursor: wait; }
+.readout { font-family: var(--mono); font-size: 11px; color: var(--parch); min-height: 2.6em; flex: 1; min-width: 0; line-height: 1.4; }
+.seal { display: flex; gap: 3px; margin-top: 10px; align-items: center; }
+.seal span.pip { width: 14px; height: 8px; background: var(--night); border: 1px solid var(--gold); }
+.seal span.pip.on { background: var(--gold-lt); }
+.seal .label { color: var(--parch); margin-right: 6px; font-size: 10px; }
+
+/* SECTIONS */
+section { padding-block: 3.5rem; }
+section + section { border-top: 2px dashed var(--dusk-2); }
+.sec-head { display: grid; gap: .4rem; margin-bottom: 1.8rem; max-width: 62ch; }
+.sec-head h2 { font-family: var(--display); font-size: clamp(2.6rem, 6vw, 3.6rem); line-height: 1; color: var(--parch); }
+.sec-head p { margin: 0; color: var(--parch-dim); }
+
+/* MOODBOARD WALL */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+.tile {
+  background: var(--dusk);
+  border: 3px solid var(--dusk-2);
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .8rem;
+  min-width: 0;
+}
+.tile h3 { font-family: var(--body); font-weight: 700; font-size: 1.05rem; color: var(--parch); }
+.tile p { margin: 0; color: var(--parch-dim); font-size: .95rem; }
+.span-6 { grid-column: span 6; }
+.span-4 { grid-column: span 4; }
+.span-3 { grid-column: span 3; }
+.span-2 { grid-column: span 2; }
+
+.scene { padding: 0; overflow: hidden; }
+.scene canvas { width: 100%; height: auto; }
+.scene .cap { padding: .9rem 1.1rem 1.1rem; display: grid; gap: .3rem; }
+
+.palette { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.sw { aspect-ratio: 1; border: 2px solid var(--night); position: relative; }
+.sw-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .25rem .8rem; font-family: var(--mono); font-size: 10px; color: var(--parch-dim); }
+.sw-legend b { color: var(--parch); font-weight: 400; }
+
+.type-specimen .disp { font-family: var(--display); font-size: 3rem; line-height: 1; color: var(--gold-lt); }
+.type-specimen .bod { font-family: var(--body); font-size: 1.05rem; }
+.type-specimen .mon { font-family: var(--mono); font-size: 13px; color: var(--royal-lt); }
+.type-row { display: grid; gap: .15rem; padding-bottom: .7rem; border-bottom: 1px solid var(--dusk-2); }
+.type-row:last-child { border-bottom: 0; padding-bottom: 0; }
+
+.words { display: flex; flex-wrap: wrap; gap: .45rem; }
+.words span { font-family: var(--display); font-size: 1.6rem; line-height: 1; padding: .2rem .55rem .35rem; background: var(--night); border: 2px solid var(--stone); color: var(--parch); }
+.words span.hot { border-color: var(--gold); color: var(--gold-lt); }
+.words span.no { border-color: var(--blood); color: var(--stone-lt); text-decoration: line-through; }
+
+.symbols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sym { background: var(--parch); padding: 8px; display: grid; justify-items: center; gap: 4px; }
+.sym canvas { width: 48px; height: 48px; }
+.sym small { font-family: var(--mono); font-size: 9px; color: var(--night); letter-spacing: .04em; text-align: center; }
+
+.roster { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.unit { display: grid; justify-items: center; gap: 6px; background: var(--night); border: 2px solid var(--dusk-2); padding: 10px 4px; }
+.unit canvas { width: 48px; height: 60px; }
+.unit small { font-family: var(--mono); font-size: 9px; color: var(--parch-dim); text-align: center; }
+
+.sound ul, .light ul { margin: 0; padding-left: 1.1rem; color: var(--parch-dim); font-size: .95rem; display: grid; gap: .3rem; }
+
+/* REFERENCES */
+.refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.ref { background: var(--dusk); border-left: 4px solid var(--stone); padding: .9rem 1rem; display: grid; gap: .35rem; align-content: start; }
+.ref.key { border-left-color: var(--gold); }
+.ref h3 { font-weight: 700; font-size: 1.05rem; }
+.ref .num { font-family: var(--mono); font-size: 10px; color: var(--gold); letter-spacing: .05em; }
+.ref p { margin: 0; color: var(--parch-dim); font-size: .93rem; }
+.ref .take { color: var(--parch); }
+
+/* LOOP */
+.loop { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; counter-reset: step; }
+.step { background: var(--dusk); padding: 1rem; display: grid; gap: .4rem; align-content: start; border-top: 4px solid var(--royal); }
+.step.ours { border-top-color: var(--gold); }
+.step h3 { font-weight: 700; font-size: 1.05rem; }
+.step p { margin: 0; color: var(--parch-dim); font-size: .93rem; }
+.step .label { color: var(--royal-lt); }
+.step.ours .label { color: var(--gold); }
+
+/* TABLES */
+.tbl-wrap { overflow-x: auto; border: 2px solid var(--dusk-2); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: .95rem; }
+th, td { text-align: left; padding: .65rem .8rem; border-bottom: 1px solid var(--dusk-2); vertical-align: top; }
+th { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); background: var(--dusk); font-weight: 400; }
+td { color: var(--parch-dim); }
+td:first-child { color: var(--parch); font-weight: 500; white-space: nowrap; }
+td.num { font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--parch); white-space: nowrap; }
+.conf { font-family: var(--mono); font-size: 9px; padding: 2px 6px; border: 1px solid; white-space: nowrap; }
+.conf.k { color: var(--moss-lt); border-color: var(--moss-lt); }
+.conf.y { color: var(--gold-lt); border-color: var(--gold); }
+.conf.o { color: var(--stone-lt); border-color: var(--stone); }
+
+.foot { padding-block: 2.5rem 3.5rem; color: var(--stone-lt); font-size: .9rem; }
+.foot ul { padding-left: 1.1rem; display: grid; gap: .2rem; }
+
+@media (max-width: 880px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); }
+  .span-4, .span-3, .span-2 { grid-column: span 6; }
+  .loop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .loop { grid-template-columns: minmax(0, 1fr); }
+  .palette { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="label">Proje taslağı · Moodboard v0.1 · 3 Aralık 2026</div>
+      <h1>Reelkeep</h1>
+      <div class="tr-name">Kader Kalesi</div>
+      <p class="pitch">Lanetli kalenin Kader Çarkı'nı çevir, ortaçağ ordunu çağır, kuşatma gecelerinde surları tut.</p>
+      <div class="meta">
+        <span class="chip">2D PİKSEL</span>
+        <span class="chip">ORTAÇAĞ</span>
+        <span class="chip">SLOT + AUTO-BATTLER</span>
+        <span class="chip">ROGUELITE</span>
+        <span class="chip">9,99 $ HEDEF</span>
+        <span class="chip">30–40 DK RUN</span>
+      </div>
+    </div>
+
+    <div class="machine" aria-label="Kader Çarkı örneği">
+      <div class="plate">KADER ÇARKI · 3×3 · 8 HAT</div>
+      <div class="reels" id="reels"></div>
+      <div class="seal" aria-label="Kader Mührü göstergesi">
+        <span class="label">Kader Mührü</span>
+        <span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span>
+      </div>
+      <div class="machine-foot">
+        <button class="spin" id="spin" type="button">ÇARKI ÇEVİR</button>
+        <div class="readout" id="readout" aria-live="polite">Gündüz. 3 altın = 1 çevirme.</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Moodboard</span>
+        <h2>Gece, taş ve altın varak</h2>
+        <p>Karanlık bir kuşatma gecesi; içinde tek sıcak ışık kaynağı olarak Kader Çarkı. Tezhipli el yazmalarının altını, sur taşının morumsu grisi ve meşalenin kırmızısı.</p>
+      </div>
+
+      <div class="wall">
+        <div class="tile scene span-6">
+          <canvas id="scene" width="320" height="120" aria-label="Kale kesiti sahne taslağı: gece, surlar, kule, kapı ve yaklaşan düşmanlar"></canvas>
+          <div class="cap">
+            <span class="label">Sahne taslağı · yandan kale kesiti · 480×270 iç çözünürlük</span>
+            <p>Hendek → sur → kapı → avlu → kule. Okçular surda, mızrakçılar kapıda, rahipler avluda. Düşman soldan gelir; Çark kulenin içinde, sahnenin tek sıcak ışığıdır.</p>
+          </div>
+        </div>
+
+        <div class="tile span-3">
+          <span class="label">Palet · 16 renk</span>
+          <div class="palette" id="palette"></div>
+          <div class="sw-legend">
+            <div><b>Gece</b> arka plan</div>
+            <div><b>Taş</b> sur, kule</div>
+            <div><b>Parşömen</b> UI zemini</div>
+            <div><b>Altın</b> Çark, ödül, jackpot</div>
+            <div><b>Kan / Kor</b> tehlike, lanet</div>
+            <div><b>Kraliyet mavisi</b> dost birlik</div>
+            <div><b>Ahşap</b> kapı, makine</div>
+            <div><b>Yosun</b> iksir, iyileşme</div>
+          </div>
+        </div>
+
+        <div class="tile type-specimen span-3">
+          <span class="label">Tipografi</span>
+          <div class="type-row">
+            <span class="disp">Kuşatma Gecesi III</span>
+            <span class="label" style="color:var(--stone-lt)">Başlık · piksel gotik (Jacquard 12)</span>
+          </div>
+          <div class="type-row">
+            <span class="bod">Okçular surda %25 daha uzağa atış yapar. Kapı düşerse düşman avluya girer.</span>
+            <span class="label" style="color:var(--stone-lt)">Metin · Alegreya Sans</span>
+          </div>
+          <div class="type-row">
+            <span class="mon">ALTIN 124 · GECE 3/4 · HAT ×2</span>
+            <span class="label" style="color:var(--stone-lt)">Sayılar, HUD · Silkscreen</span>
+          </div>
+        </div>
+
+        <div class="tile span-4">
+          <span class="label">Çark sembolleri · 8×8 taslak</span>
+          <div class="symbols" id="symbols"></div>
+        </div>
+
+        <div class="tile span-2">
+          <span class="label">Anahtar kelimeler</span>
+          <div class="words">
+            <span class="hot">kuşatma</span><span>meşale</span><span class="hot">kader</span><span>zincir</span><span>dişli</span><span class="hot">hanedan</span><span>tezhip</span><span>lanet</span><span>çan</span><span>sur</span>
+            <span class="no">neon</span><span class="no">sevimli</span><span class="no">parlak plastik</span>
+          </div>
+        </div>
+
+        <div class="tile span-6">
+          <span class="label">Birim kadrosu · 6 sınıf · 12×15 taslak siluet</span>
+          <div class="roster" id="roster"></div>
+        </div>
+
+        <div class="tile light span-3">
+          <span class="label">Işık ve atmosfer</span>
+          <ul>
+            <li>Sahne soğuk ve karanlık; sıcak ışık yalnızca Çark, meşaleler ve büyülerde.</li>
+            <li>Jackpot: ekran altına boyanır, kısa sarsıntı, toz ve kıvılcım parçacıkları.</li>
+            <li>Lanet: kafatası sembolünden yayılan kırmızı nabız, renk doygunluğu düşer.</li>
+            <li>Gündüz hazırlık ekranı daha sıcak, parşömen ağırlıklı; gece kuşatma mor/mavi.</li>
+          </ul>
+        </div>
+
+        <div class="tile sound span-3">
+          <span class="label">Ses kimliği</span>
+          <ul>
+            <li>Çevirme: ağır dişli ve zincir tıkırtısı, her makara durduğunda tok bir "tak".</li>
+            <li>Hat eşleşmesi: küçük çan; Taç üçlüsü: kale çanları.</li>
+            <li>Müzik: tambur, lavta, alçak koro; gece temposu kuşatma ilerledikçe hızlanır.</li>
+            <li>Kapı kırılması: ahşap çatırtısı + sessizlik anı (gerilim).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Çekirdek döngü</span>
+        <h2>Gündüz kur, gece savun</h2>
+        <p>Mavi çizgili adımlar Slotbound'un kanıtlanmış döngüsü. Altın çizgililer bizi ayıran üç sistem.</p>
+      </div>
+      <div class="loop">
+        <div class="step"><span class="label">1 · Çevir</span><h3>Altın harca, Çarkı çevir</h3><p>3×3, 8 hat. Eşleşen her hat bir birim çağırır. Çoklu hat combo verir.</p></div>
+        <div class="step ours"><span class="label">2 · Yerleştir</span><h3>Kale kesitinde konum</h3><p>Birimleri sur, kapı, avlu, kuleye yerleştir. Konum sinerjisi stratejinin yarısı.</p></div>
+        <div class="step ours"><span class="label">3 · Dök</span><h3>Demirci: sembol dövme</h3><p>Makaraya sembol ekle, çıkar, altın varakla. Şansı adım adım sen bükersin. Kader Mührü dolunca garanti hat.</p></div>
+        <div class="step"><span class="label">4 · Savun</span><h3>Gece kuşatması</h3><p>Savaş otomatik. Gece başına tek Kraliyet Fermanı. Her Perde sonunda bir Kuşatma Lordu.</p></div>
+      </div>
+      <div class="loop" style="margin-top:12px">
+        <div class="step ours" style="grid-column: 1 / -1"><span class="label">Meta · Hanedan</span><h3>Kral düşer, varis tahta çıkar</h3><p>Her run bir hükümdar. Ölünce varis bir özellik ve bir sembol miras alır. Soy ağacı, kalıcı açılımlar ve Balatro'daki gibi tırmanan "Lanet" zorluk kademeleri.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Referans oyunlar</span>
+        <h2>Kimden ne alıyoruz</h2>
+        <p>Son 30 günde 10.000 $'ı geçen 20 oyunun en ilgili sekizi. Tam liste ve güven seviyeleri aşağıdaki tabloda.</p>
+      </div>
+      <div class="refs">
+        <div class="ref key"><span class="num">12 KAS 2026 · İLK HAFTA ~1,33M $</span><h3>Slotbound</h3><p class="take">Slotu ordu üretim makinesi yapmak; tek cümlelik kanca.</p><p>Eleştiri: en iyi birimler çok nadir, denge sallantılı, Çince yorumlar %70.</p></div>
+        <div class="ref key"><span class="num">~176K KOPYA · ~1,2M $</span><h3>Slots &amp; Daggers</h3><p class="take">Ortaçağ + slot temasının tuttuğunun kanıtı.</p><p>"Medieval Gameboy" sunumu övüldü; içerik erken tükeniyor.</p></div>
+        <div class="ref key"><span class="num">~1,9M KOPYA · ~15M $</span><h3>CloverPit</h3><p class="take">Slot gerginliği, kota baskısı, atmosfer.</p><p>Karanlık, klostrofobik sunum şans oyununa ağırlık katıyor.</p></div>
+        <div class="ref"><span class="num">5–6,5M KOPYA</span><h3>Balatro</h3><p class="take">Sayıların patladığı jackpot anı, stake kademeleri.</p><p>Şansı joker kombinasyonlarıyla bükmek.</p></div>
+        <div class="ref"><span class="num">SLOT DECKBUILDER</span><h3>Luck be a Landlord</h3><p class="take">Sembol ekleme/çıkarma ile slotu deste gibi kurmak.</p><p>Demirci sistemimizin doğrudan atası.</p></div>
+        <div class="ref"><span class="num">ORTAÇAĞ SAVUNMA</span><h3>Thronefall</h3><p class="take">Gündüz kur, gece savun ritmi; sade ve okunaklı ortaçağ.</p></div>
+        <div class="ref"><span class="num">2D PİKSEL ORTAÇAĞ</span><h3>Kingdom Two Crowns</h3><p class="take">Yandan kale kesiti, atmosfer, hanedan hissi.</p></div>
+        <div class="ref"><span class="num">1M+ İLK HAFTA</span><h3>Mewgenics</h3><p class="take">Nesiller arası kalıtım meta-ilerlemesi.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Pazar araştırması</span>
+        <h2>20 oyun, son 30 gün</h2>
+        <p>Steam satış verisi yayınlamaz; rakamlar üçüncü taraf tahminleri ve geliştirici açıklamaları. "Orta" satırlar SteamDB/Gamalytic'ten elle doğrulanmalı.</p>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Oyun</th><th>Tür</th><th>Kanıt</th><th>Güven</th><th>Ders</th></tr></thead>
+          <tbody>
+            <tr><td>Slotbound</td><td>Slot + auto-battler</td><td class="num">1,33M $ / 1. hafta</td><td><span class="conf k">KESİN</span></td><td>Referans oyun</td></tr>
+            <tr><td>Slay the Spire 2</td><td>Deckbuilder</td><td class="num">7M kopya / 3 ay</td><td><span class="conf k">KESİN</span></td><td>Okunaklı sinerji</td></tr>
+            <tr><td>Balatro</td><td>Poker roguelike</td><td class="num">5–6,5M kopya</td><td><span class="conf k">KESİN</span></td><td>Jackpot anı</td></tr>
+            <tr><td>Mewgenics</td><td>Taktik + soy</td><td class="num">1M+ / 1. hafta</td><td><span class="conf k">KESİN</span></td><td>Kalıtım meta</td></tr>
+            <tr><td>Hades II</td><td>Aksiyon roguelike</td><td class="num">~82M $</td><td><span class="conf k">KESİN</span></td><td>Run'a yayılan hikâye</td></tr>
+            <tr><td>Megabonk</td><td>Survivors</td><td class="num">22–30M $</td><td><span class="conf k">KESİN</span></td><td>Yayıncı anları</td></tr>
+            <tr><td>CloverPit</td><td>Slot roguelite</td><td class="num">~15M $ · ~1K CCU</td><td><span class="conf y">YÜKSEK</span></td><td>Slot gerginliği</td></tr>
+            <tr><td>Backpack Battles</td><td>Envanter auto-battler</td><td class="num">~5,5M $ · ~1K CCU</td><td><span class="conf y">YÜKSEK</span></td><td>Izgara = strateji</td></tr>
+            <tr><td>Vampire Survivors</td><td>Survivors</td><td class="num">sürekli satış</td><td><span class="conf y">YÜKSEK</span></td><td>Ucuz + çok içerik</td></tr>
+            <tr><td>Brotato</td><td>Arena survivors</td><td class="num">sürekli satış</td><td><span class="conf y">YÜKSEK</span></td><td>Kısa run</td></tr>
+            <tr><td>Slots &amp; Daggers</td><td>Slot + RPG</td><td class="num">~1,2M $ (Tem.)</td><td><span class="conf y">YÜKSEK</span></td><td>Ortaçağ + slot</td></tr>
+            <tr><td>Ball x Pit</td><td>Breakout roguelite</td><td class="num">sürekli satış</td><td><span class="conf o">ORTA</span></td><td>Basit + derin</td></tr>
+            <tr><td>Lootbound</td><td>Zar/loot RPG</td><td class="num">0,63–1,4M $</td><td><span class="conf o">ORTA</span></td><td>Zarı büken eşyalar</td></tr>
+            <tr><td>Slice &amp; Dice</td><td>Zar roguelike</td><td class="num">sürekli satış</td><td><span class="conf o">ORTA</span></td><td>Adil RNG</td></tr>
+            <tr><td>Thronefall</td><td>Ortaçağ savunma</td><td class="num">sürekli satış</td><td><span class="conf o">ORTA</span></td><td>Gündüz/gece ritmi</td></tr>
+            <tr><td>Kingdom Two Crowns</td><td>2D piksel ortaçağ</td><td class="num">uzun kuyruk</td><td><span class="conf o">ORTA</span></td><td>Atmosfer</td></tr>
+            <tr><td>Going Medieval</td><td>Koloni sim</td><td class="num">1.0 Mart 2026</td><td><span class="conf o">ORTA</span></td><td>Tema kitlesi</td></tr>
+            <tr><td>Luck be a Landlord</td><td>Slot deckbuilder</td><td class="num">~150 CCU</td><td><span class="conf o">SINIRDA</span></td><td>Sembol destesi</td></tr>
+            <tr><td>Peglin</td><td>Pachinko roguelike</td><td class="num">sürekli satış</td><td><span class="conf o">ORTA</span></td><td>İzlenen şans</td></tr>
+            <tr><td>Loop Hero</td><td>Auto-battle + kart</td><td class="num">uzun kuyruk</td><td><span class="conf o">ORTA</span></td><td>Pasif savaş, aktif plan</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Yol haritası</span>
+        <h2>Çıkışa 6–8 ay</h2>
+        <p>Slotbound ilk koddan demoya 8 ay, demodan çıkışa 4 ay sürdü. Biz Steam sayfasını daha erken açıyoruz.</p>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Faz</th><th>Süre</th><th>Çıktı</th><th>Başarı ölçütü</th></tr></thead>
+          <tbody>
+            <tr><td>0 · Konsept</td><td class="num">1 hafta</td><td>Araştırma, konsept, moodboard, plan</td><td>Konsepte "okey"</td></tr>
+            <tr><td>1 · Gri kutu prototip</td><td class="num">2–3 hafta</td><td>Çark, 3 birim, 1 sur, 5 gece</td><td>10 kişiden 7'si "bir tur daha"</td></tr>
+            <tr><td>2 · Dikey kesit</td><td class="num">4–6 hafta</td><td>1 Perde, 6 sınıf, Demirci, 1 Lord, nihai stil</td><td>Paylaşılabilir GIF'ler</td></tr>
+            <tr><td>3 · Steam sayfası + demo</td><td class="num">2–3 hafta</td><td>Sayfa, fragman, ücretsiz demo</td><td>3 ayda 7.000+ wishlist</td></tr>
+            <tr><td>4 · Alfa</td><td class="num">8–10 hafta</td><td>3 Perde, Hanedan, 5 Lord, Sonsuz mod</td><td>Kapalı test denge verisi</td></tr>
+            <tr><td>5 · Beta + yerelleştirme</td><td class="num">4–6 hafta</td><td>EN, TR, ZH-CN, JA, KO, DE; Deck doğrulama</td><td>Festival vitrini</td></tr>
+            <tr><td>6 · Çıkış 1.0</td><td class="num">—</td><td>9,99 $</td><td>İlk hafta 10K+ kopya</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Açık kararlar</span>
+        <h2>Birlikte seçeceklerimiz</h2>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Karar</th><th>Seçenekler</th><th>Önerim</th></tr></thead>
+          <tbody>
+            <tr><td>Ad</td><td>Reelkeep · Kader Kalesi · Crown &amp; Reel · Fortune's Keep</td><td>Reelkeep</td></tr>
+            <tr><td>Kamera</td><td>Yandan kale kesiti · üstten şerit · izometrik</td><td>Yandan kale kesiti</td></tr>
+            <tr><td>Sanat yönü</td><td>Karanlık gotik · sıcak masal/tezhip · 1-bit</td><td>Karanlık piksel + altın tezhip</td></tr>
+            <tr><td>Sprite boyutu</td><td>16 · 24 · 32 px</td><td>24 px birim, 32 px kahraman</td></tr>
+            <tr><td>Birleştirme</td><td>3 aynı = terfi · serbest emme</td><td>3 aynı = terfi</td></tr>
+            <tr><td>Lanet mekaniği</td><td>Var · yok · sonra</td><td>Var</td></tr>
+            <tr><td>Motor</td><td>Godot 4 · Unity · Phaser (web)</td><td>Godot 4</td></tr>
+            <tr><td>Üretken AI</td><td>Hiç · sadece kod · görsellerde de</td><td>Kodda evet, son görsellerde hayır</td></tr>
+            <tr><td>Fiyat</td><td>6,99 · 7,99 · 9,99 $</td><td>9,99 $</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span class="label">Kaynaklar</span>
+    <ul>
+      <li><a href="https://www.gamesradar.com/games/roguelike/a-solo-developers-first-game-made-usd1-3-million-on-steam-in-a-week-despite-gen-ai-use/">GamesRadar — Slotbound ilk hafta</a></li>
+      <li><a href="https://www.invenglobal.com/articles/29038/slotbound-sells-200000-copies-created-solo-by-first-time-developer">Inven Global — Slotbound geliştirici röportajı</a></li>
+      <li><a href="https://www.gamemeca.com/en/view.php?gid=1783506">Gamemeca — Slotbound</a></li>
+      <li><a href="https://cixgaming.com/articles/slotbound-first-look/">cixgaming — Slotbound first look</a></li>
+      <li><a href="https://gamalytic.com/game/3314790">Gamalytic — CloverPit</a></li>
+      <li><a href="https://raijin.gg/app/3631290/Slots_Daggers">Raijin — Slots &amp; Daggers</a></li>
+      <li><a href="https://icon-era.com/statistics/roguelike-sales">Icon Era — Roguelike satış istatistikleri 2026</a></li>
+      <li><a href="https://www.steampageanalyzer.com/games/3091140">Steam Page Analyzer — Lootbound</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var C = {
+    k: '#0e0b14', d: '#1f1a2e', p: '#2a2340', s: '#5a5470', S: '#8b8599',
+    w: '#e8dcc0', g: '#c9a227', G: '#f2d45c', r: '#8e2b2b', R: '#c94a3a',
+    b: '#2b4a6e', B: '#5f8fb8', n: '#6b4a2f', N: '#a07444', m: '#3d5a3a', M: '#7aa35a'
+  };
+
+  var SYM = {
+    kalkan: ['.kkkkkk.','kBBgBBBk','kBBgBBBk','kggggggk','kBBgBBBk','.kBgBBk.','..kBBk..','...kk...'],
+    mizrak: ['......SS','.....SwS','....nSS.','...n....','..n.....','.n......','n.......','........'],
+    yay:    ['..Nn....','.N..w...','N....w..','NSSSSSSG','N....w..','.N..w...','..Nn....','........'],
+    kilic:  ['......kS','.....kSw','....kSw.','...kSw..','g.kSw...','.gSw....','.ng.....','n..g....'],
+    hac:    ['...gg...','...GG...','gGGGGGGg','gggGGggg','...GG...','...GG...','...gg...','...gg...'],
+    sise:   ['...nn...','...kk...','...ww...','..kMMk..','.kMMMMk.','.kMGMMk.','.kMMMMk.','..kkkk..'],
+    tac:    ['........','G..G..G.','GG.G.GG.','GGGGGGG.','GRGBGRG.','GGGGGGG.','ggggggg.','........'],
+    kafatasi:['..wwww..','.wwwwww.','wwwwwwww','wkkwwkkw','wkkwwkkw','wwwkkwww','.wwwwww.','..wkwk..'],
+    altin:  ['..gggg..','.gGGGGg.','gGGgGGGg','gGgGGGGg','gGGgGGGg','gGGGgGGg','.gGGGGg.','..gggg..']
+  };
+  var NAMES = { kalkan:'Kalkan', mizrak:'Mızrak', yay:'Yay', kilic:'Kılıç', hac:'Haç', sise:'Şişe', tac:'Taç', kafatasi:'Kafatası', altin:'Altın' };
+  var UNIT_OF = { kalkan:'Kalkanlı', mizrak:'Mızrakçı', yay:'Okçu', kilic:'Şövalye', hac:'Rahip', sise:'Simyacı', tac:'KAHRAMAN', kafatasi:'Lanetli birim', altin:'+altın' };
+
+  function drawGrid(cv, rows, scale) {
+    var w = rows[0].length, h = rows.length;
+    cv.width = w * scale; cv.height = h * scale;
+    var x = cv.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+      var ch = rows[j][i];
+      if (ch !== '.' && C[ch]) { x.fillStyle = C[ch]; x.fillRect(i * scale, j * scale, scale, scale); }
+    }
+    return cv;
+  }
+
+  // Palette swatches
+  var pal = document.getElementById('palette');
+  'k d p s S w g G r R b B n N m M'.split(' ').forEach(function (key) {
+    var d = document.createElement('div');
+    d.className = 'sw'; d.style.background = C[key]; d.title = C[key];
+    pal.appendChild(d);
+  });
+
+  // Symbol sheet
+  var symWrap = document.getElementById('symbols');
+  Object.keys(SYM).forEach(function (k) {
+    var box = document.createElement('div'); box.className = 'sym';
+    var cv = drawGrid(document.createElement('canvas'), SYM[k], 6);
+    cv.setAttribute('aria-hidden', 'true');
+    var s = document.createElement('small'); s.textContent = NAMES[k] + ' → ' + UNIT_OF[k];
+    box.appendChild(cv); box.appendChild(s); symWrap.appendChild(box);
+  });
+
+  // Unit roster (12x15 silhouettes)
+  var UNITS = [
+    ['Köylü · tırmık', ['....nnnn....','...nNNNNn...','...nwwwwn...','...wkwwkw...','...wwwwww...','....wwww....','..nnnnnnnn.S','.nNNNNNNNnS.','.nNNNNNNNS..','.wnNNNNNSn..','..nNNNNNNn..','..nnnnnnnn..','...nn..nn...','...nn..nn...','..kkk..kkk..']],
+    ['Mızrakçı', ['...........S','...SSSS...SS','..SSSSSS..n.','..SwwwwS..n.','..wkwwkw..n.','...wwww...n.','..BBBBBBBBn.','.BbBBBBBBbn.','.BbBBgBBBbn.','.wbBBBBBBwn.','..bBBBBBBb..','..bbbbbbbb..','...ss..ss...','...ss..ss...','..kkk..kkk..']],
+    ['Okçu', ['....mmmm....','...mMMMMm...','..mMwwwwMm..','...wkwwkw.N.','...wwwwww..N','....wwww...N','..mmmmmmmm.N','.mMMMMMMMmwN','.mMMMMMMMm.N','.wmMMMMMMm.N','..mMMMMMMmN.','..mmmmmmmm..','...nn..nn...','...nn..nn...','..kkk..kkk..']],
+    ['Şövalye', ['....SSSS....','...SSSSSS...','...SkkkkS...','...SSSSSS...','....SSSS....','.g..SSSS....','.gSSSSSSSSBB','.gSSSSSSSBBB','gGgSSSSSSBgB','.wSSSSSSSBBB','..SSSSSSS.B.','..ssssssss..','...ss..ss...','...ss..ss...','..kkk..kkk..']],
+    ['Rahip', ['....wwww....','...wwwwww...','...wkwwkw...','...wwwwww...','....wwww....','..gwwwwwwg..','.wwwwgwwwww.','.wwwgggwwww.','.wwwwgwwwww.','.wwwwgwwwww.','.wwwwwwwwww.','.wwwwwwwwww.','.wwwwwwwwww.','..wwwwwwww..','..kkk..kkk..']],
+    ['Simyacı', ['.....pp.....','....pppp....','...pppppp...','..pppppppp..','...wkwwkw...','...wwwwww...','..pppppppp..','.pPpppppppM.','.ppppppppMM.','.wppppppp.M.','..pppppppp..','..pppppppp..','...pp..pp...','...pp..pp...','..kkk..kkk..']]
+  ];
+  C.P = '#4a3d63';
+  var roster = document.getElementById('roster');
+  UNITS.forEach(function (u) {
+    var box = document.createElement('div'); box.className = 'unit';
+    var cv = drawGrid(document.createElement('canvas'), u[1], 4);
+    cv.setAttribute('aria-hidden', 'true');
+    var s = document.createElement('small'); s.textContent = u[0];
+    box.appendChild(cv); box.appendChild(s); roster.appendChild(box);
+  });
+
+  // Castle scene
+  (function scene() {
+    var cv = document.getElementById('scene'), x = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    x.imageSmoothingEnabled = false;
+    // sky bands
+    var bands = ['#0e0b14', '#141020', '#1a1529', '#1f1a2e', '#251f38'];
+    for (var i = 0; i < bands.length; i++) { x.fillStyle = bands[i]; x.fillRect(0, i * 16, W, 16); }
+    x.fillStyle = '#2a2340'; x.fillRect(0, 80, W, 40);
+    // stars (deterministic)
+    var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    x.fillStyle = C.S;
+    for (i = 0; i < 60; i++) x.fillRect((rnd() * W) | 0, (rnd() * 60) | 0, 1, 1);
+    // moon
+    x.fillStyle = C.G; x.fillRect(268, 12, 14, 14); x.fillRect(266, 14, 18, 10);
+    x.fillStyle = '#14101f'; x.fillRect(274, 12, 10, 10); x.fillRect(272, 14, 12, 6);
+    // distant hills
+    x.fillStyle = '#1b1628';
+    for (i = 0; i < W; i++) { var hh = 70 + Math.round(Math.sin(i / 23) * 5 + Math.sin(i / 9) * 2); x.fillRect(i, hh, 1, 120 - hh); }
+    // ground
+    x.fillStyle = '#1a2418'; x.fillRect(0, 100, W, 20);
+    x.fillStyle = C.m; for (i = 0; i < W; i += 3) x.fillRect(i, 100, 2, 1);
+    // moat
+    x.fillStyle = C.b; x.fillRect(118, 100, 26, 6);
+    x.fillStyle = C.B; for (i = 120; i < 142; i += 5) x.fillRect(i, 101, 2, 1);
+    // castle wall
+    function stone(px, py, w, h) {
+      x.fillStyle = C.s; x.fillRect(px, py, w, h);
+      x.fillStyle = '#4a4560';
+      for (var yy = py + 3; yy < py + h; yy += 4) for (var xx = px + ((yy / 4) % 2 ? 0 : 3); xx < px + w; xx += 6) x.fillRect(xx, yy, 1, 1);
+      x.fillStyle = C.S; x.fillRect(px, py, w, 1);
+    }
+    stone(144, 62, 120, 38);              // curtain wall
+    for (i = 144; i < 264; i += 8) { x.fillStyle = C.s; x.fillRect(i, 58, 5, 4); x.fillStyle = C.S; x.fillRect(i, 58, 5, 1); }
+    stone(140, 44, 16, 56);              // gate tower
+    for (i = 140; i < 156; i += 5) { x.fillStyle = C.s; x.fillRect(i, 40, 3, 4); }
+    stone(250, 26, 30, 74);              // keep tower (houses the reel)
+    for (i = 250; i < 280; i += 6) { x.fillStyle = C.s; x.fillRect(i, 22, 4, 4); }
+    // roof flag
+    x.fillStyle = C.n; x.fillRect(264, 8, 1, 14);
+    x.fillStyle = C.r; x.fillRect(265, 8, 8, 5); x.fillStyle = C.G; x.fillRect(268, 10, 2, 1);
+    // gate
+    x.fillStyle = C.n; x.fillRect(144, 80, 10, 20); x.fillStyle = C.N; for (i = 145; i < 154; i += 3) x.fillRect(i, 81, 1, 19);
+    x.fillStyle = C.k; x.fillRect(144, 80, 10, 1);
+    // reel window glow in keep
+    x.fillStyle = 'rgba(242,212,92,0.18)'; x.fillRect(254, 40, 22, 22);
+    x.fillStyle = C.k; x.fillRect(258, 44, 14, 14);
+    x.fillStyle = C.G; for (var a = 0; a < 3; a++) for (var b2 = 0; b2 < 3; b2++) x.fillRect(259 + a * 5, 45 + b2 * 5, 3, 3);
+    // torches
+    [[160, 66], [200, 66], [240, 66]].forEach(function (t) {
+      x.fillStyle = C.n; x.fillRect(t[0], t[1], 1, 4);
+      x.fillStyle = C.R; x.fillRect(t[0] - 1, t[1] - 2, 3, 2); x.fillStyle = C.G; x.fillRect(t[0], t[1] - 3, 1, 2);
+      x.fillStyle = 'rgba(201,74,58,0.12)'; x.fillRect(t[0] - 6, t[1] - 6, 13, 12);
+    });
+    // defenders on wall (archers green, spearmen blue)
+    function man(px, py, body, head) { x.fillStyle = head; x.fillRect(px, py, 2, 2); x.fillStyle = body; x.fillRect(px, py + 2, 2, 3); }
+    for (i = 166; i < 246; i += 14) man(i, 53, C.M, C.w);
+    man(156, 93, C.B, C.S); man(160, 93, C.B, C.S); man(164, 93, C.B, C.S);
+    x.fillStyle = C.S; x.fillRect(157, 90, 1, 3); x.fillRect(161, 90, 1, 3); x.fillRect(165, 90, 1, 3);
+    // courtyard priest
+    man(210, 93, C.w, C.w); x.fillStyle = C.G; x.fillRect(213, 92, 1, 3);
+    // arrows in flight
+    x.fillStyle = C.w; [[120, 44], [98, 50], [76, 40]].forEach(function (p) { x.fillRect(p[0], p[1], 4, 1); });
+    // enemies approaching from left
+    for (i = 0; i < 9; i++) {
+      var ex = 18 + i * 10 + ((i % 2) * 3), ey = 93 - (i % 3);
+      man(ex, ey, C.r, '#3a2a2a');
+      x.fillStyle = C.S; x.fillRect(ex + 2, ey + 1, 2, 1);
+    }
+    // siege ram
+    x.fillStyle = C.n; x.fillRect(96, 92, 18, 6); x.fillStyle = C.N; x.fillRect(96, 92, 18, 1);
+    x.fillStyle = C.S; x.fillRect(114, 94, 4, 2);
+    x.fillStyle = C.k; x.fillRect(99, 98, 3, 2); x.fillRect(108, 98, 3, 2);
+    // enemy torches
+    x.fillStyle = C.R; x.fillRect(30, 88, 1, 2); x.fillRect(62, 87, 1, 2);
+  })();
+
+  // Reel machine
+  var keys = Object.keys(SYM);
+  var weights = { kalkan: 14, mizrak: 14, yay: 14, kilic: 10, hac: 10, sise: 9, tac: 4, kafatasi: 8, altin: 12 };
+  var bag = []; keys.forEach(function (k) { for (var i = 0; i < weights[k]; i++) bag.push(k); });
+  var reelsEl = document.getElementById('reels');
+  var cells = [], state = [];
+  for (var i = 0; i < 9; i++) {
+    var c = document.createElement('div'); c.className = 'cell';
+    var cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+    c.appendChild(cv); reelsEl.appendChild(c); cells.push({ el: c, cv: cv });
+  }
+  function setCell(i, k) { state[i] = k; drawGrid(cells[i].cv, SYM[k], 8); }
+  var start = ['kalkan', 'tac', 'yay', 'mizrak', 'tac', 'kilic', 'hac', 'tac', 'altin'];
+  start.forEach(function (k, i) { setCell(i, k); });
+  cells[1].el.classList.add('win'); cells[4].el.classList.add('win'); cells[7].el.classList.add('win');
+
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  var seal = 0, pips = document.querySelectorAll('.seal .pip');
+  function drawSeal() { pips.forEach(function (p, i) { p.classList.toggle('on', i < seal); }); }
+  var btn = document.getElementById('spin'), out = document.getElementById('readout');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function pick() { return bag[(Math.random() * bag.length) | 0]; }
+
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    cells.forEach(function (c) { c.el.classList.remove('win', 'cursed'); });
+    var final = [];
+    for (var i = 0; i < 9; i++) final.push(pick());
+    if (seal >= 5) { var L = LINES[(Math.random() * 6) | 0], k = ['kalkan','mizrak','yay','kilic','hac','sise'][(Math.random() * 6) | 0]; L.forEach(function (ix) { final[ix] = k; }); }
+    var cols = [0, 1, 2], t0 = performance.now();
+    var stopAt = reduce ? [0, 0, 0] : [520, 820, 1120];
+    function frame(now) {
+      var el = now - t0, done = true;
+      cols.forEach(function (col) {
+        for (var r = 0; r < 3; r++) {
+          var ix = r * 3 + col;
+          if (el < stopAt[col]) { done = false; if (((el / 70) | 0) % 1 === 0) setCell(ix, pick()); }
+          else if (state[ix] !== final[ix]) setCell(ix, final[ix]);
+        }
+      });
+      if (!done) requestAnimationFrame(frame); else settle(final);
+    }
+    requestAnimationFrame(frame);
+  });
+
+  function settle(f) {
+    var wins = [], curses = 0;
+    LINES.forEach(function (L) { if (f[L[0]] === f[L[1]] && f[L[1]] === f[L[2]]) wins.push(L); });
+    f.forEach(function (k, i) { if (k === 'kafatasi') { curses++; cells[i].el.classList.add('cursed'); } });
+    wins.forEach(function (L) { L.forEach(function (ix) { cells[ix].el.classList.add('win'); }); });
+    var msg;
+    if (wins.length) {
+      var names = wins.map(function (L) { return UNIT_OF[f[L[0]]]; });
+      msg = (seal >= 5 ? 'KADER MÜHRÜ! ' : '') + wins.length + ' hat → ' + names.join(', ') + ' çağrıldı.';
+      if (names.indexOf('KAHRAMAN') > -1) msg = 'TAÇ ÜÇLÜSÜ! Kale çanları çalıyor. ' + msg;
+      seal = 0;
+    } else {
+      seal = Math.min(5, seal + 1);
+      msg = 'Eşleşme yok. Kader Mührü ' + seal + '/5' + (seal >= 5 ? ': sonraki çevirme garanti.' : '.');
+    }
+    if (curses >= 2) msg += ' ' + curses + ' kafatası: lanet yayılıyor.';
+    out.textContent = msg;
+    drawSeal();
+    btn.disabled = false;
+  }
+  drawSeal();
+})();
+</script>

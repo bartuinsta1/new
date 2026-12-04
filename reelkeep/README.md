@@ -1,0 +1,59 @@
+# Reelkeep (çalışma adı) — Kader Kalesi
+
+Ortaçağ temalı, 2D piksel bir slot + auto-battler + kale savunması roguelite. Referans oyun: **Slotbound**.
+
+> Lanetli kalenin Kader Çarkı'nı çevir, ortaçağ ordunu çağır, kuşatma gecelerinde surları tut.
+
+## Çalıştırma
+
+```bash
+npm install
+npm run dev        # http://localhost:5173  (?seed=123 ile sabit seed)
+npm test           # tüm testler + 200 oyunluk bot simülasyonu ve denge raporu
+npm run build      # tip kontrolü + üretim derlemesi
+```
+
+## Kontroller
+
+| Eylem | Fare | Klavye |
+|-------|------|--------|
+| Çarkı çevir | ÇEVİR butonu | Boşluk |
+| Birimi seç | Birime tıkla | — |
+| Yerleştir | Seçiliyken boş bir yuvaya tıkla (sur / kapı / avlu / kule / yedek) | — |
+| Sat | SAT butonu ya da sağ tık | S / Delete |
+| Geceyi başlat | GECEYİ BAŞLAT | Enter |
+| Hız | HIZ ×1/×2/×4 | — |
+| Bug kaydı | — | **F9** |
+
+Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçüler sadece kapıda ve avluda savaşabilir.
+
+## Faz 1 · Gri kutu prototip — mevcut durum
+
+- [x] Kader Çarkı: 3×3 ızgara, 8 hat, sembol havuzu, küme (3+) ödülü, hat ödülü (★2 birim)
+- [x] Kader Mührü (pity): 4 boş çevirmede bir garanti hat
+- [x] Altın ve kafatası (lanet) sembolleri, Lanetli Şövalye
+- [x] 8 birim, 3 kademe, otomatik birleştirme (3 aynı = terfi)
+- [x] Kale kesiti: sur, kapı, avlu, kule + bölge bonusları
+- [x] Gece savaşı: 5 düşman tipi, koçbaşı, kapı kırılması, kral canı
+- [x] 1. Perde: 4 gece + Yağmacı Baron
+- [x] Bug kaydı / tekrar oynatma, içerik ağı doğrulayıcı, bot simülasyonu
+- [ ] Demirci: sembol dövme (havuz düzenleme)
+- [ ] Rölikler ve Kraliyet Fermanı
+- [ ] Hanedan (varis) meta-ilerlemesi
+- [ ] Ses
+
+## Dokümanlar
+
+| Doküman | İçerik |
+|---------|--------|
+| [docs/01-pazar-arastirmasi.md](docs/01-pazar-arastirmasi.md) | Son 30 günde ≥10K $ yapan 20 Steam oyunu |
+| [docs/02-slotbound-analizi.md](docs/02-slotbound-analizi.md) | Slotbound analizi |
+| [docs/03-oyun-konsepti.md](docs/03-oyun-konsepti.md) | Oyun konsepti v0.1 |
+| [docs/04-yol-haritasi.md](docs/04-yol-haritasi.md) | Fazlar, pazarlama, riskler |
+| [docs/05-acik-kararlar.md](docs/05-acik-kararlar.md) | Açık kararlar |
+| [docs/06-mimari.md](docs/06-mimari.md) | **Mimari: her şeyin birbirine nasıl bağlandığı, bug yakalama akışı** |
+| [docs/moodboard.html](docs/moodboard.html) | Görsel moodboard |
+
+## Sanatı değiştirmek
+
+Bütün çizimler `src/render/sprites.ts` dosyasında, anahtarla (`unit.archer`, `enemy.ram`, `sym.crown`…) tutuluyor. Sanat yönü değişince yalnızca bu dosya değişir. Eksik ya da hatalı bir sprite anahtarını testler hemen yakalar.
