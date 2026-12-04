@@ -15,7 +15,7 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 | 5 | Ses: 30 efekt, olaylardan anında üretiliyor (dosya yok), M ile aç/kapa | ✅ | +2 |
 | 6 | Başlangıç ekranı (Hanedan ekranı) ✅ · ipuçları ⏳ | ◐ | |
 | 7 | 2. ve 3. Perde (15 gece), 5 yeni düşman (arbaletçi, şaman, zırhlı, Veba Anası, Kara Şövalye), Sonsuz mod, öfke sayacı | ✅ | +7 |
-| 8 | Denge turu (bot şu an %80,5 kazanıyor; ölümler 13-14. gecede yoğun) | ⏳ | |
+| 8 | Denge turu 1: bot %80,5 → %62; ölümler 9. ve 13-15. gecelere yayıldı, ilk gece yumuşatıldı | ✅ | |
 
 ## Notlar ve bulgular
 
@@ -29,6 +29,9 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 - **Sonsuz mod:** Zafer ekranındaki SONSUZ MODA DEVAM, son perdenin gecelerini her seferinde %15 daha güçlü düşmanlarla tekrar eder.
 
 - **Hanedan:** Her gece 1 şan, her biten perde +5, zafer +10, sonsuz gecelerde gece başına +2. Şanla aile hazinesine sırayla rölik açılır (8, 12, 16… şan) ya da hazine büyütülür (3 seviye, her biri +3 başlangıç altını). Yeni hükümdar hazineden seçtiği bir rölikle başlar. Miras ve bonus bug kaydına yazılır, tekrar oynatma birebir aynı kalır.
+
+- **Denge bulgusu:** Demirci'yi hiç kullanmayan bot artık %3,5 kazanıyor, kullanan %62. Demirci oyunun omurgası oldu. Bu bilinçli bir tercih olabilir, ama oyuncuya erken öğretilmesi şart (ipucu sisteminde var).
+- **Denge bulgusu:** 2. Perde'de bot sadece 9. gecede ölüyor; Veba Anası boss'u fazla kolay. Bir sonraki denge turunda boss'a özel bir mekanik (ör. ölünce zehir bulutu) eklenebilir.
 
 ## Kontroller (özet)
 

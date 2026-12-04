@@ -74,7 +74,7 @@ export const ENEMIES: EnemyDef[] = [
 
 export const NIGHTS: NightDef[] = [
   // ---- Perde I · Yağmacılar
-  { id: 'n1', name: 'Birinci Gece', act: 1, groups: [{ enemy: 'raider', count: 6, start: 2, every: 2.2 }] },
+  { id: 'n1', name: 'Birinci Gece', act: 1, groups: [{ enemy: 'raider', count: 5, start: 3, every: 2.4 }] },
   { id: 'n2', name: 'İkinci Gece', act: 1, groups: [
     { enemy: 'raider', count: 12, start: 1, every: 1.4 },
     { enemy: 'runner', count: 6, start: 5, every: 2 },
@@ -97,25 +97,25 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'baron', count: 1, start: 12, every: 1 },
   ] },
   // ---- Perde II · Veba
-  { id: 'n6', name: 'Hastalıklı Sis', act: 2, hpMult: 1.4, groups: [
+  { id: 'n6', name: 'Hastalıklı Sis', act: 2, hpMult: 2.0, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1.1 },
     { enemy: 'crossbow', count: 4, start: 6, every: 3 },
     { enemy: 'runner', count: 6, start: 3, every: 1.5 },
   ] },
-  { id: 'n7', name: 'Çan Susmaz', act: 2, hpMult: 1.4, groups: [
+  { id: 'n7', name: 'Çan Susmaz', act: 2, hpMult: 2.2, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1.1 },
     { enemy: 'man_at_arms', count: 4, start: 5, every: 3 },
     { enemy: 'crossbow', count: 4, start: 8, every: 3 },
     { enemy: 'shaman', count: 1, start: 10, every: 1 },
   ] },
-  { id: 'n8', name: 'Ölü Arabaları', act: 2, hpMult: 1.5, groups: [
+  { id: 'n8', name: 'Ölü Arabaları', act: 2, hpMult: 2.4, groups: [
     { enemy: 'raider', count: 16, start: 1, every: 1 },
     { enemy: 'man_at_arms', count: 6, start: 4, every: 2.5 },
     { enemy: 'crossbow', count: 6, start: 7, every: 2.5 },
     { enemy: 'shaman', count: 2, start: 9, every: 6 },
     { enemy: 'ram', count: 1, start: 16, every: 1 },
   ] },
-  { id: 'n9', name: 'Kara Ateşler', act: 2, hpMult: 1.6, groups: [
+  { id: 'n9', name: 'Kara Ateşler', act: 2, hpMult: 2.5, groups: [
     { enemy: 'raider', count: 18, start: 1, every: 0.9 },
     { enemy: 'man_at_arms', count: 8, start: 4, every: 2 },
     { enemy: 'crossbow', count: 6, start: 6, every: 2.5 },
@@ -123,40 +123,40 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'brute', count: 4, start: 10, every: 3 },
     { enemy: 'ram', count: 2, start: 14, every: 8 },
   ] },
-  { id: 'n10', name: 'Kuşatma: Veba Anası', act: 2, hpMult: 1.6, groups: [
+  { id: 'n10', name: 'Kuşatma: Veba Anası', act: 2, hpMult: 3.0, groups: [
     { enemy: 'raider', count: 16, start: 1, every: 1 },
     { enemy: 'shaman', count: 3, start: 5, every: 5 },
     { enemy: 'man_at_arms', count: 4, start: 6, every: 3 },
     { enemy: 'plague_mother', count: 1, start: 14, every: 1 },
   ] },
   // ---- Perde III · Kara Şövalye
-  { id: 'n11', name: 'Sancaklar Kararıyor', act: 3, hpMult: 2.0, groups: [
+  { id: 'n11', name: 'Sancaklar Kararıyor', act: 3, hpMult: 2.7, groups: [
     { enemy: 'raider', count: 18, start: 1, every: 0.9 },
     { enemy: 'man_at_arms', count: 8, start: 4, every: 2 },
     { enemy: 'crossbow', count: 8, start: 6, every: 2 },
     { enemy: 'runner', count: 10, start: 2, every: 1.2 },
   ] },
-  { id: 'n12', name: 'Demir Yürüyüş', act: 3, hpMult: 2.1, groups: [
+  { id: 'n12', name: 'Demir Yürüyüş', act: 3, hpMult: 3.0, groups: [
     { enemy: 'brute', count: 8, start: 2, every: 2.5 },
     { enemy: 'man_at_arms', count: 8, start: 4, every: 2 },
     { enemy: 'shaman', count: 3, start: 8, every: 5 },
     { enemy: 'crossbow', count: 8, start: 6, every: 2 },
   ] },
-  { id: 'n13', name: 'Yanan Köprü', act: 3, hpMult: 2.2, groups: [
+  { id: 'n13', name: 'Yanan Köprü', act: 3, hpMult: 2.8, groups: [
     { enemy: 'raider', count: 22, start: 1, every: 0.8 },
     { enemy: 'brute', count: 8, start: 5, every: 2.5 },
     { enemy: 'ram', count: 3, start: 10, every: 7 },
     { enemy: 'crossbow', count: 8, start: 6, every: 2 },
     { enemy: 'shaman', count: 3, start: 9, every: 5 },
   ] },
-  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 2.3, groups: [
+  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 2.5, groups: [
     { enemy: 'man_at_arms', count: 14, start: 2, every: 1.5 },
     { enemy: 'brute', count: 10, start: 5, every: 2 },
     { enemy: 'crossbow', count: 10, start: 6, every: 1.8 },
     { enemy: 'shaman', count: 4, start: 9, every: 4 },
     { enemy: 'ram', count: 3, start: 12, every: 6 },
   ] },
-  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 2.3, groups: [
+  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 3.1, groups: [
     { enemy: 'man_at_arms', count: 10, start: 2, every: 2 },
     { enemy: 'crossbow', count: 8, start: 5, every: 2 },
     { enemy: 'shaman', count: 3, start: 8, every: 5 },
