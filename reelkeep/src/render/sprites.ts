@@ -53,6 +53,12 @@ export const SPRITES: Record<string, string[]> = {
   'relic.hinge': ['SSSS....', 'SkkSSSSS', 'SkkSSSSS', 'SSSS....', 'SSSS....', 'SkkSSSSS', 'SkkSSSSS', 'SSSS....'],
   'relic.cauldron': ['.G.G.G..', '..G.G...', 'kkkkkkkk', 'ksssssSk', 'ksssssSk', '.kssssk.', '..kkkk..', '.k....k.'],
 
+  'enemy.crossbow': ['...nnnn...', '..nNNNNn..', '..nwkwkn..', '...wwww...', 'SSnnnnnn..', '.Snnnnnnw.', 'SSnnnnnn..', '..nnnnnn..', '..nnnnnn..', '..xx..xx..', '..xx..xx..', '.kkk.kkk..'],
+  'enemy.shaman': ['....mm....', '...mmmm...', '..mmMMmm..', '..mRkRkm..', '..mmmmmm.g', '.mmmmmmmmg', '.mMmmmmm.g', 'mmmmmmmm.g', '.mmmmmmm.g', '.mmmmmmm..', '.mm...mm..', 'kkk...kkk.'],
+  'enemy.man_at_arms': ['...SSSS...', '..SSSSSS..', '..SkkkkS..', '..SSSSSS..', '.SSSSSSSS.', 'SSSrrrSSSS', 'SSSrrrSSS.', 'wSSSSSSSS.', '.SSSSSSSS.', '.ss....ss.', '.ss....ss.', 'kkk....kkk'],
+  'enemy.plague_mother': ['...mmmm...', '..mmmmmm..', '.mmMRRMmm.', '.mmRkRkmm.', '..mmmmmm.G', '.mmmmmmmmg', 'mmMmmmmMmg', 'mmmmMmmmmg', 'mmmmmmmmmg', 'mmmmmmmmm.', '.mmm..mmm.', 'kkkk..kkkk'],
+  'enemy.black_knight': ['..k.kk.k..', '..kkkkkk..', '..kpppPk..', '..kRkkRk..', '..kkkkkk..', 'kpppppppkS', 'kpPpppppkS', 'kpppRpppSS', 'wppppppppS', '.pppppppp.', '.ppp..ppp.', 'kkkk..kkkk'],
+
   // ---- props
   'ui.heart': ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'],
   'ui.coin': ['.gGg.', 'gGgGg', 'gGgGg', 'gGgGg', '.ggg.'],

@@ -21,7 +21,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 
 ## Kurallar
 
-1. **Durum sadece komutla değişir.** UI asla `state`'e yazmaz; `game.dispatch({type:'spin'})` gibi komut gönderir. Komutlar: `spin`, `place`, `sell`, `startNight`, `advance`, `forgeBuy`, `forgeRemove`, `forgeGild`, `chooseRelic`, `edict`.
+1. **Durum sadece komutla değişir.** UI asla `state`'e yazmaz; `game.dispatch({type:'spin'})` gibi komut gönderir. Komutlar: `spin`, `place`, `sell`, `startNight`, `advance`, `forgeBuy`, `forgeRemove`, `forgeGild`, `chooseRelic`, `edict`, `continueEndless`.
 2. **Tüm rastgelelik seed'li.** `Rng` (mulberry32) dışında `Math.random` oyun mantığında yasak. Aynı seed + aynı komut kaydı = birebir aynı oyun.
 3. **Olaylar sadece bildirir.** `EventBus` dinleyicileri (efekt, ses, analitik) durumu değiştirmez.
 4. **İçerik veridir.** Yeni birim, düşman veya gece eklemek için `content.ts`'e satır eklenir; mantık dosyalarına dokunulmaz.
@@ -63,8 +63,9 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `registry.test.ts` | İçerik ağı: sembol→birim, gece→düşman, tanım→sprite, renkler |
 | `reel.test.ts` | Hatlar, kümeler, Kader Mührü, altın/lanet |
 | `units.test.ts` | Bölge bonusları, kademe, birleştirme, kapasite, satış |
-| `combat.test.ts` | Gece savaşı, koçbaşı davranışı, gece ödülleri, faz kuralları |
+| `combat.test.ts` | Gece savaşı, koçbaşı davranışı, gece ödülleri, faz kuralları, arbaletçi menzili, öfke sayacı, seed 95 kilit regresyonu |
 | `forge.test.ts` | Teklifler, alma, çıkarma sınırı ve artan fiyat, varak kuralları, şafakta yeni teklif |
+| `acts.test.ts` | 3 perde/boss yapısı, zırh, şaman iyileştirmesi, Sonsuz mod zorlaşması |
 | `relics.test.ts` | Her rölik etki tipi, seçim zorunluluğu, tekrar teklif edilmeme, 3 fermanın davranışı |
 | `sim.test.ts` | Bot 200 tam oyun oynar: çökme yok, NaN yok, her gece biter + **denge raporu** + Demirci'nin etkisi (kullanan bot kullanmayandan iyi mi?) + tekrar oynatma birebir aynı |
 

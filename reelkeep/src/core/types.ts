@@ -64,6 +64,12 @@ export interface EnemyDef {
   /** Siege enemies hit the gate even when defenders stand in front of it. */
   siege?: boolean;
   boss?: boolean;
+  /** Shoots from this many px before the gate, targeting wall then tower defenders. */
+  ranged?: number;
+  /** Heals nearby enemies by this much on every pulse. */
+  heal?: number;
+  /** Flat damage removed from every defender hit (min 1 damage). */
+  armor?: number;
   sprite: SpriteKey;
 }
 
@@ -77,13 +83,17 @@ export interface SpawnGroup {
 export interface NightDef {
   id: string;
   name: string;
+  /** Act number (default 1). */
+  act?: number;
+  /** Enemy hp multiplier for this night (default 1). */
+  hpMult?: number;
   groups: SpawnGroup[];
 }
 
 export interface Balance {
   startGold: number;
   spinBaseCost: number;
-  spinCostPerNight: number;
+  spinCostPerNight: number; // added per night (floored), e.g. 0.5 = +1 every two nights
   spinCostStepEvery: number; // cost +1 after this many spins in the same day
   nightRewardBase: number;
   nightRewardPerNight: number;
@@ -114,6 +124,11 @@ export interface Balance {
   gildWeight: number; // a gilded symbol counts as this many for clusters and coins
   minPoolSize: number; // the reel never holds fewer symbols than this
   relicChoices: number; // relics offered after each night
+  endlessGrowth: number; // extra enemy hp per endless night
+  healRadius: number; // px around a healer enemy
+  /** Anti-stall: after this many seconds enemies grow stronger every second, so no night lasts forever. */
+  enrageAfter: number;
+  enragePerSecond: number; // extra enemy damage fraction per second past enrageAfter
 }
 
 export type RelicId = string;
@@ -189,6 +204,7 @@ export interface EnemyInstance {
 export interface PendingSpawn {
   enemy: EnemyId;
   atTick: number;
+  hpMult: number;
 }
 
 export interface ForgeOffer {
@@ -228,6 +244,8 @@ export interface RunState {
   edict: EdictId;
   edictUsed: boolean;
   buff: { atk: number; untilTick: number };
+  /** After the last act is won the player may keep going; nights beyond content are generated. */
+  endless: boolean;
   units: UnitInstance[];
   enemies: EnemyInstance[];
   pending: PendingSpawn[];
@@ -248,6 +266,7 @@ export type Command =
   | { type: 'forgeRemove'; symbol: SymbolId }
   | { type: 'forgeGild'; symbol: SymbolId }
   | { type: 'chooseRelic'; index: number }
-  | { type: 'edict' };
+  | { type: 'edict' }
+  | { type: 'continueEndless' };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

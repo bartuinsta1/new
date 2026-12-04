@@ -78,3 +78,6 @@ export function reelCellRect(i: number): Rect {
   const c = i % 3, r = Math.floor(i / 3);
   return { x: REEL.x + c * (REEL.cell + REEL.gap), y: REEL.y + r * (REEL.cell + REEL.gap), w: REEL.cell, h: REEL.cell };
 }
+
+/** victory screen: continue into endless mode */
+export const BTN_ENDLESS: Rect = { x: W / 2 - 60, y: 160, w: 120, h: 20 };

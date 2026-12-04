@@ -24,7 +24,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   while (s.pending.length && s.pending[0]!.atTick <= s.tick) {
     const p = s.pending.shift()!;
     const def = reg.enemy(p.enemy);
-    const maxHp = Math.round(def.hp * (1 + b.curseHpPerStack * s.curse * (1 - m.curseWard)));
+    const maxHp = Math.round(def.hp * p.hpMult * (1 + b.curseHpPerStack * s.curse * (1 - m.curseWard)));
     const e: EnemyInstance = { eid: s.nextUid++, def: def.id, x: b.spawnX, hp: maxHp, maxHp, cd: 0 };
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });
@@ -64,8 +64,9 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
           ? living().filter((e) => Math.abs(e.x - target.x) <= (def.splash ?? 0))
           : [target];
         for (const e of hits) {
-          e.hp -= atk;
-          bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: atk });
+          const dmg = Math.max(1, atk - (reg.enemy(e.def).armor ?? 0));
+          e.hp -= dmg;
+          bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg });
         }
         acted = true;
       }
@@ -75,15 +76,30 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   collectDead(s, reg, bus);
 
   // 3. enemies move / attack
+  const enrageTick = b.enrageAfter * TICKS_PER_SECOND;
+  if (s.tick === enrageTick && s.enemies.length) bus.emit({ type: 'enemiesEnraged' });
+  const fury = s.tick > enrageTick ? 1 + (b.enragePerSecond * (s.tick - enrageTick)) / TICKS_PER_SECOND : 1;
   for (const e of s.enemies) {
     const def = reg.enemy(e.def);
     const gateUp = s.gateHp > 0;
-    const aliveIn = (slot: 'gate' | 'courtyard'): UnitInstance | undefined =>
+    const aliveIn = (slot: 'wall' | 'tower' | 'gate' | 'courtyard'): UnitInstance | undefined =>
       s.units.filter((u) => u.alive && u.slot === slot).sort((a, c) => a.uid - c.uid)[0];
+
+    // healers pulse on a fixed rhythm whether walking or fighting
+    if (def.heal && s.tick % (def.cooldown * 2) === 0) {
+      for (const o of s.enemies) {
+        if (o.hp > 0 && o.hp < o.maxHp && Math.abs(o.x - e.x) <= b.healRadius) o.hp = Math.min(o.maxHp, o.hp + def.heal);
+      }
+    }
 
     let stopX: number;
     let target: { kind: 'unit'; unit: UnitInstance } | { kind: 'gate' } | { kind: 'king' };
-    if (gateUp) {
+    const sniperMark = gateUp && def.ranged ? aliveIn('wall') ?? aliveIn('tower') : undefined;
+    if (sniperMark && def.ranged) {
+      // shoot wall/tower defenders from range; with nobody up there, walk in like everyone else
+      stopX = b.zoneX.gate - def.ranged;
+      target = { kind: 'unit', unit: sniperMark };
+    } else if (gateUp) {
       stopX = b.zoneX.gate - STOP_OFFSET;
       const guard = def.siege ? undefined : aliveIn('gate');
       target = guard ? { kind: 'unit', unit: guard } : { kind: 'gate' };
@@ -108,16 +124,18 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
 
     if (target.kind === 'unit') {
       const u = target.unit;
-      u.hp -= def.atk;
-      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: def.atk });
+      const dmg = Math.round(def.atk * fury);
+      u.hp -= dmg;
+      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
       if (u.hp <= 0) {
         u.hp = 0;
         u.alive = false;
         bus.emit({ type: 'unitFell', uid: u.uid });
       }
     } else if (target.kind === 'gate') {
-      s.gateHp = Math.max(0, s.gateHp - def.atk);
-      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: def.atk });
+      const dmg = Math.round(def.atk * fury);
+      s.gateHp = Math.max(0, s.gateHp - dmg);
+      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: dmg });
       if (s.gateHp === 0) bus.emit({ type: 'gateBroken' });
     } else {
       s.kingHp = Math.max(0, s.kingHp - def.kingDamage);

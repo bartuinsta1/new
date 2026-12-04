@@ -38,10 +38,11 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 - [x] 8 birim, 3 kademe, otomatik birleştirme (3 aynı = terfi)
 - [x] Kale kesiti: sur, kapı, avlu, kule + bölge bonusları
 - [x] Gece savaşı: 5 düşman tipi, koçbaşı, kapı kırılması, kral canı
-- [x] 1. Perde: 4 gece + Yağmacı Baron
+- [x] 1. Perde: 5 gece + Yağmacı Baron
 - [x] Bug kaydı / tekrar oynatma, içerik ağı doğrulayıcı, bot simülasyonu
 - [x] Demirci: her gün 3 sembol teklifi, sembol çıkarma (gittikçe pahalı), altın varak (küme/altında ×2)
 - [x] Rölikler (14) ve Kraliyet Fermanı (3)
+- [x] 2. ve 3. Perde (15 gece, 3 boss), arbaletçi/şaman/zırhlı düşmanlar, Sonsuz mod
 - [ ] Hanedan (varis) meta-ilerlemesi
 - [ ] Ses
 

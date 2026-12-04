@@ -23,6 +23,7 @@ export type GameEvent =
   | { type: 'unitFell'; uid: number }
   | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number }
   | { type: 'gateBroken' }
+  | { type: 'enemiesEnraged' }
   | { type: 'kingDamaged'; hp: number; damage: number }
   | { type: 'nightWon'; night: number; reward: number }
   | { type: 'offersRolled'; offers: { symbol: SymbolId; price: number }[] }

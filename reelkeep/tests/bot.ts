@@ -80,7 +80,15 @@ export function playRun(seed: number, maxNightTicks = 20000, useForge = true, us
       g.dispatch({ type: 'advance', ticks: 50 });
       t += 50;
     }
-    if (isNight(g)) throw new Error(`seed ${seed}: night ${g.state.night} never ended`);
+    if (isNight(g)) {
+      const st = g.state;
+      const dump = {
+        enemies: st.enemies.map((e) => `${e.def}@${Math.round(e.x)} ${e.hp}/${e.maxHp}`),
+        units: st.units.filter((u) => u.slot !== 'bench').map((u) => `${u.def}${u.tier}@${u.slot} ${u.alive ? u.hp : 'dead'}`),
+        gate: st.gateHp, king: st.kingHp, pending: st.pending.length,
+      };
+      throw new Error(`seed ${seed}: night ${st.night} never ended ${JSON.stringify(dump)}`);
+    }
   }
   return g;
 }

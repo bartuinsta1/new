@@ -7,7 +7,7 @@ import { ZONES } from '../core/types';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import type { Fx } from './fx';
 import {
-  relicCardRect, relicIconRect, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
@@ -353,8 +353,9 @@ export class Renderer {
     const x = this.ctx;
     const s = this.game.state;
     x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(0, 0, 240, 16);
-    const night = this.game.reg.content.nights[Math.min(s.night, this.game.reg.content.nights.length) - 1];
-    this.label(`${s.phase === 'night' ? '☾' : '☀'} ${night?.name ?? ''}`, 4, 11, C.w!, 8);
+    const night = this.game.nightDef() ?? this.game.reg.content.nights[this.game.totalNights() - 1];
+    const act = s.endless ? '∞' : ['I', 'II', 'III', 'IV'][(night?.act ?? 1) - 1] ?? '';
+    this.label(`${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}`, 4, 11, s.endless ? C.G! : C.w!, 8);
     x.drawImage(spriteCanvas('ui.heart'), 118, 4);
     this.label(`${s.kingHp}/${this.game.kingMax()}`, 128, 11, C.R!, 8);
     this.label('KAPI', 160, 11, C.S!, 7);
@@ -405,8 +406,12 @@ export class Renderer {
       x.fillStyle = 'rgba(14,11,20,0.85)'; x.fillRect(0, 0, W, H);
       const win = s.phase === 'victory';
       this.label(win ? 'KALE AYAKTA!' : 'KRAL DÜŞTÜ', W / 2, 110, win ? C.G! : C.R!, 24, 'center');
-      this.label(`Gece ${Math.min(s.night, this.game.reg.content.nights.length)} · ${s.stats.kills} düşman · ${s.stats.spins} çevirme · ${s.stats.merges} birleşme`, W / 2, 134, C.w!, 8, 'center');
-      this.label('Yeni bir hükümdarla başlamak için tıkla', W / 2, 156, C.S!, 8, 'center');
+      const reached = s.endless ? s.night : Math.min(s.night, this.game.totalNights());
+      this.label(`Gece ${reached} · ${s.stats.kills} düşman · ${s.stats.spins} çevirme · ${s.stats.merges} birleşme`, W / 2, 134, C.w!, 8, 'center');
+      if (win) {
+        this.button(BTN_ENDLESS, 'SONSUZ MODA DEVAM', true, ui, C.g!);
+        this.label('ya da yeni bir hükümdarla başlamak için başka yere tıkla', W / 2, 196, C.S!, 7, 'center');
+      } else this.label('Yeni bir hükümdarla başlamak için tıkla', W / 2, 156, C.S!, 8, 'center');
     }
   }
 

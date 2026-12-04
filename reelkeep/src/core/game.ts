@@ -13,7 +13,7 @@ import { evaluateGrid, forceLine, rollGrid } from './reel';
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
-import type { Command, CommandResult, Content, PendingSpawn, RunState, Slot, UnitInstance } from './types';
+import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, Slot, UnitInstance } from './types';
 import { effectiveStats, findMerge, slotCapacity, slotCount } from './units';
 
 export const SAVE_VERSION = 1;
@@ -60,6 +60,7 @@ export class Game {
       edict: '',
       edictUsed: false,
       buff: { atk: 0, untilTick: 0 },
+      endless: false,
       units: [],
       enemies: [],
       pending: [],
@@ -80,7 +81,7 @@ export class Game {
 
   spinCost(): number {
     const b = this.balance;
-    const raw = b.spinBaseCost + b.spinCostPerNight * (this.state.night - 1) + Math.floor(this.state.spinsToday / b.spinCostStepEvery);
+    const raw = b.spinBaseCost + Math.floor(b.spinCostPerNight * (this.state.night - 1)) + Math.floor(this.state.spinsToday / b.spinCostStepEvery);
     return Math.max(1, raw - this.mods().spinDiscount);
   }
 
@@ -117,8 +118,28 @@ export class Game {
     return this.state.units.find((u) => u.uid === uid);
   }
 
-  nightDef() {
-    return this.reg.content.nights[this.state.night - 1];
+  /** The current night: from content, or generated once the run goes endless. */
+  nightDef(): NightDef | undefined {
+    const nights = this.reg.content.nights;
+    const s = this.state;
+    if (s.night <= nights.length) return nights[s.night - 1];
+    if (!s.endless) return undefined;
+    // endless: replay the last act's nights in a loop, getting tougher every night
+    const lastAct = nights[nights.length - 1]!.act ?? 1;
+    const pool = nights.filter((n) => (n.act ?? 1) === lastAct);
+    const k = s.night - nights.length; // 1, 2, 3...
+    const base = pool[(k - 1) % pool.length]!;
+    return {
+      ...base,
+      id: `endless-${k}`,
+      name: `Sonsuz Gece ${k}`,
+      act: lastAct + 1,
+      hpMult: (base.hpMult ?? 1) * (1 + this.balance.endlessGrowth * k),
+    };
+  }
+
+  totalNights(): number {
+    return this.reg.content.nights.length;
   }
 
   bugReport(): BugReport {
@@ -168,6 +189,11 @@ export class Game {
         this.bus.emit({ type: 'relicGained', relic: id });
         return OK;
       }
+      case 'continueEndless':
+        if (s.phase !== 'victory') return fail('Sonsuz mod sadece zaferden sonra açılır.');
+        s.endless = true;
+        this.beginDay();
+        return OK;
       case 'edict':
         if (s.phase !== 'night') return fail('Ferman sadece gece okunur.');
         if (s.edictUsed) return fail('Bu gecenin fermanı okundu.');
@@ -349,7 +375,7 @@ export class Game {
     const pending: PendingSpawn[] = [];
     for (const g of night.groups) {
       for (let i = 0; i < g.count; i++) {
-        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND) });
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: night.hpMult ?? 1 });
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);
@@ -400,7 +426,13 @@ export class Game {
     s.enemies = [];
     s.night++;
     s.spinsToday = 0;
-    if (s.night > this.reg.content.nights.length) return this.endRun('victory');
+    if (s.night > this.totalNights() && !s.endless) return this.endRun('victory');
+    this.beginDay();
+  }
+
+  private beginDay(): void {
+    const s = this.state;
+    const b = this.balance;
     s.phase = 'day';
     s.offers = rollOffers(this.rng, this.reg);
     this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });

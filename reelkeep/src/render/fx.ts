@@ -59,6 +59,7 @@ export class Fx {
       this.shake = 0.25;
       this.say(`Kral yaralandı: ${e.hp} can kaldı.`);
     });
+    bus.on('enemiesEnraged', () => this.flashScreen('#c94a3a', 'Düşman öfkelendi: saldırıları güçleniyor!'));
     bus.on('nightWon', (e) => this.say(`Gece atlatıldı! +${e.reward} altın`));
     bus.on('forgeBought', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarka eklendi.`));
     bus.on('forgeRemoved', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarktan söküldü.`));

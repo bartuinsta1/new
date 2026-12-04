@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/core/game';
 import type { NightDef } from '../src/core/types';
+import { playRun } from './bot';
 import { contentWith } from './helpers';
 
 const oneRaider: NightDef[] = [{ id: 't', name: 't', groups: [{ enemy: 'raider', count: 1, start: 0, every: 1 }] }];
@@ -70,5 +71,41 @@ describe('night combat', () => {
     g.dispatch({ type: 'startNight' });
     expect(g.dispatch({ type: 'spin' }).ok).toBe(false);
     expect(g.dispatch({ type: 'startNight' }).ok).toBe(false);
+  });
+
+  it('crossbows shoot wall defenders from range, and walk to the gate when the walls are empty', () => {
+    const night = [{ id: 'c', name: 'c', groups: [{ enemy: 'crossbow', count: 1, start: 0, every: 1 }] }];
+    const g = new Game(1, contentWith({}, { nights: night }));
+    g.state.units.push({ uid: 900, def: 'knight', tier: 1, slot: 'wall', hp: 1, cd: 0, alive: true });
+    g.dispatch({ type: 'startNight' });
+    g.unit(900)!.hp = 1; // startNight heals to full; make it fragile
+    let shotFrom = -1;
+    g.bus.on('enemyAttacked', (e) => { if (e.target === 'unit' && shotFrom < 0) shotFrom = g.state.enemies[0]!.x; });
+    g.dispatch({ type: 'advance', ticks: 300 });
+    expect(shotFrom).toBeGreaterThan(0);
+    expect(shotFrom).toBeLessThan(g.balance.zoneX.gate - 50); // shot from range
+    expect(g.unit(900)!.alive).toBe(false);
+    g.dispatch({ type: 'advance', ticks: 150 });
+    expect(g.state.enemies[0]!.x).toBeGreaterThan(g.balance.zoneX.gate - 10); // walked in
+  });
+
+  it('regression: crossbows + healers can no longer stall a night forever (seed 95)', () => {
+    const g = playRun(95, 20000, false);
+    expect(['victory', 'defeat']).toContain(g.state.phase);
+  }, 60000);
+
+  it('enemies enrage after the time limit so every night ends', () => {
+    const night = [{ id: 'e', name: 'e', groups: [{ enemy: 'raider', count: 1, start: 0, every: 1 }] }];
+    const g = new Game(1, contentWith({ enrageAfter: 5 }, { nights: night }));
+    // an unkillable wall of healed shieldbearers would stall forever without enrage
+    g.state.units.push({ uid: 901, def: 'shieldbearer', tier: 3, slot: 'gate', hp: 1, cd: 0, alive: true });
+    g.state.units.push({ uid: 902, def: 'priest', tier: 3, slot: 'courtyard', hp: 1, cd: 0, alive: true });
+    g.state.units.push({ uid: 903, def: 'priest', tier: 3, slot: 'courtyard', hp: 1, cd: 0, alive: true });
+    let enraged = false;
+    g.bus.on('enemiesEnraged', () => (enraged = true));
+    g.dispatch({ type: 'startNight' });
+    for (let i = 0; i < 500 && g.state.phase === 'night'; i++) g.dispatch({ type: 'advance', ticks: 50 });
+    expect(enraged).toBe(true);
+    expect(g.state.phase).not.toBe('night');
   });
 });

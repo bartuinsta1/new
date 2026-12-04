@@ -5,6 +5,7 @@ import { Game } from '../src/core/game';
 import { playRun } from './bot';
 
 const RUNS = 200;
+const LONG = 120_000;
 
 describe('simulation', () => {
   it(`${RUNS} bot runs finish with sane state`, () => {
@@ -33,7 +34,7 @@ describe('simulation', () => {
     // the greedy bot is a weak player: the game should be beatable but not trivial for it
     expect(winRate).toBeGreaterThan(0.15);
     expect(winRate).toBeLessThan(0.95);
-  });
+  }, LONG);
 
   it('the Blacksmith helps: forging bot beats the plain bot', () => {
     let plain = 0, forged = 0;
@@ -43,7 +44,7 @@ describe('simulation', () => {
     }
     console.log(`\nFORGE IMPACT: plain ${(plain / RUNS * 100).toFixed(1)}% → forging ${(forged / RUNS * 100).toFixed(1)}%`);
     expect(forged).toBeGreaterThanOrEqual(plain);
-  });
+  }, LONG);
 
   it('replaying a bug report reproduces the exact same state', () => {
     for (const seed of [7, 99, 1234]) {
@@ -51,5 +52,5 @@ describe('simulation', () => {
       const copy = Game.replay(JSON.parse(JSON.stringify(g.bugReport())));
       expect(copy.state).toEqual(g.state);
     }
-  });
+  }, LONG);
 });
