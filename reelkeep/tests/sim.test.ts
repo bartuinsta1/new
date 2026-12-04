@@ -35,6 +35,16 @@ describe('simulation', () => {
     expect(winRate).toBeLessThan(0.95);
   });
 
+  it('the Blacksmith helps: forging bot beats the plain bot', () => {
+    let plain = 0, forged = 0;
+    for (let seed = 1; seed <= RUNS; seed++) {
+      if (playRun(seed, 20000, false).state.phase === 'victory') plain++;
+      if (playRun(seed, 20000, true).state.phase === 'victory') forged++;
+    }
+    console.log(`\nFORGE IMPACT: plain ${(plain / RUNS * 100).toFixed(1)}% → forging ${(forged / RUNS * 100).toFixed(1)}%`);
+    expect(forged).toBeGreaterThanOrEqual(plain);
+  });
+
   it('replaying a bug report reproduces the exact same state', () => {
     for (const seed of [7, 99, 1234]) {
       const g = playRun(seed);

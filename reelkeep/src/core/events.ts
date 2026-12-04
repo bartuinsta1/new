@@ -25,6 +25,10 @@ export type GameEvent =
   | { type: 'gateBroken' }
   | { type: 'kingDamaged'; hp: number; damage: number }
   | { type: 'nightWon'; night: number; reward: number }
+  | { type: 'offersRolled'; offers: { symbol: SymbolId; price: number }[] }
+  | { type: 'forgeBought'; symbol: SymbolId; price: number }
+  | { type: 'forgeRemoved'; symbol: SymbolId; cost: number }
+  | { type: 'forgeGilded'; symbol: SymbolId; cost: number }
   | { type: 'commandRejected'; command: string; error: string };
 
 export type EventType = GameEvent['type'];

@@ -16,7 +16,20 @@ const PREFERRED: Record<string, ZoneId[]> = {
   priest: ['courtyard', 'wall', 'tower'],
 };
 
-export function playDay(g: Game, reserve = 0): void {
+/** Blacksmith habits: strip skulls, buy cheap fighters, gild bows when rich. */
+function forge(g: Game): void {
+  const s = g.state;
+  if (s.night < 2) return; // night 1 needs every coin for fighters
+  const keep = () => g.spinCost() * 3;
+  if ((s.pool.skull ?? 0) > 0 && s.gold - g.removeCost() >= keep()) g.dispatch({ type: 'forgeRemove', symbol: 'skull' });
+  s.offers.forEach((o, i) => {
+    if (o.symbol !== 'coin' && o.price <= 5 && s.gold - o.price >= keep()) g.dispatch({ type: 'forgeBuy', index: i });
+  });
+  if (s.gold - g.gildCost() >= keep() * 2) g.dispatch({ type: 'forgeGild', symbol: 'bow' });
+}
+
+export function playDay(g: Game, reserve = 0, useForge = true): void {
+  if (useForge) forge(g);
   for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {
     if (!g.dispatch({ type: 'spin' }).ok) break;
   }
@@ -43,11 +56,11 @@ function tryPlace(g: Game, u: UnitInstance, z: Slot): boolean {
   return false;
 }
 
-export function playRun(seed: number, maxNightTicks = 20000): Game {
+export function playRun(seed: number, maxNightTicks = 20000, useForge = true): Game {
   const g = new Game(seed);
   for (;;) {
     if (g.state.phase !== 'day') break;
-    playDay(g);
+    playDay(g, 0, useForge);
     g.dispatch({ type: 'startNight' });
     let t = 0;
     while (isNight(g) && t < maxNightTicks) {

@@ -60,6 +60,10 @@ export class Fx {
       this.say(`Kral yaralandı: ${e.hp} can kaldı.`);
     });
     bus.on('nightWon', (e) => this.say(`Gece atlatıldı! +${e.reward} altın`));
+    bus.on('forgeBought', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarka eklendi.`));
+    bus.on('forgeRemoved', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarktan söküldü.`));
+    bus.on('forgeGilded', (e) => this.say(`${game.reg.symbol(e.symbol).name} altın varaklandı: küme sayısı ×2.`));
+    bus.on('offersRolled', () => this.say('Demirci yeni semboller getirdi.'));
     bus.on('commandRejected', (e) => this.say(e.error));
   }
 

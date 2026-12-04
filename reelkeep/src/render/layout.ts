@@ -19,8 +19,28 @@ export const INFO = { x: 108, y: 166, w: 66, h: 96 };
 export const BENCH = { x: 180, y: 170, cols: 4, w: 36, h: 44 };
 export const BTN_SPIN: Rect = { x: 336, y: 168, w: 136, h: 30 };
 export const BTN_NIGHT: Rect = { x: 336, y: 202, w: 136, h: 30 };
-export const BTN_SPEED: Rect = { x: 336, y: 236, w: 66, h: 26 };
-export const BTN_SELL: Rect = { x: 406, y: 236, w: 66, h: 26 };
+export const BTN_SPEED: Rect = { x: 336, y: 236, w: 44, h: 26 };
+export const BTN_SELL: Rect = { x: 382, y: 236, w: 44, h: 26 };
+export const BTN_FORGE: Rect = { x: 428, y: 236, w: 44, h: 26 };
+
+// ---- Blacksmith overlay (covers the scene during the day)
+export const FORGE_PANEL: Rect = { x: 6, y: 18, w: 468, h: 140 };
+
+/** Pool cell i (0..8, content.symbols order) and its two buttons. */
+export function forgePoolRects(i: number) {
+  const x = 12 + (i % 3) * 100, y = 40 + Math.floor(i / 3) * 38;
+  return {
+    cell: { x, y, w: 96, h: 34 },
+    remove: { x: x + 56, y: y + 3, w: 38, h: 13 },
+    gild: { x: x + 56, y: y + 18, w: 38, h: 13 },
+  };
+}
+
+/** Offer card j and its buy button. */
+export function forgeOfferRects(j: number) {
+  const x = 318, y = 40 + j * 38;
+  return { card: { x, y, w: 150, h: 34 }, buy: { x: x + 104, y: y + 9, w: 42, h: 16 } };
+}
 
 const UNIT_W = 14;
 const UNIT_H = 20;

@@ -5,15 +5,15 @@
 import type { Balance, Content, EnemyDef, NightDef, SymbolDef, UnitDef } from '../types';
 
 export const SYMBOLS: SymbolDef[] = [
-  { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', sprite: 'sym.shield' },
-  { id: 'spear', name: 'Mızrak', kind: 'unit', unit: 'spearman', sprite: 'sym.spear' },
-  { id: 'bow', name: 'Yay', kind: 'unit', unit: 'archer', sprite: 'sym.bow' },
-  { id: 'sword', name: 'Kılıç', kind: 'unit', unit: 'knight', sprite: 'sym.sword' },
-  { id: 'cross', name: 'Haç', kind: 'unit', unit: 'priest', sprite: 'sym.cross' },
-  { id: 'potion', name: 'Şişe', kind: 'unit', unit: 'alchemist', sprite: 'sym.potion' },
-  { id: 'crown', name: 'Taç', kind: 'unit', unit: 'paladin', sprite: 'sym.crown' },
+  { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', price: 3, gildable: true, sprite: 'sym.shield' },
+  { id: 'spear', name: 'Mızrak', kind: 'unit', unit: 'spearman', price: 3, gildable: true, sprite: 'sym.spear' },
+  { id: 'bow', name: 'Yay', kind: 'unit', unit: 'archer', price: 3, gildable: true, sprite: 'sym.bow' },
+  { id: 'sword', name: 'Kılıç', kind: 'unit', unit: 'knight', price: 5, gildable: true, sprite: 'sym.sword' },
+  { id: 'cross', name: 'Haç', kind: 'unit', unit: 'priest', price: 5, gildable: true, sprite: 'sym.cross' },
+  { id: 'potion', name: 'Şişe', kind: 'unit', unit: 'alchemist', price: 5, gildable: true, sprite: 'sym.potion' },
+  { id: 'crown', name: 'Taç', kind: 'unit', unit: 'paladin', price: 14, gildable: true, sprite: 'sym.crown' },
   { id: 'skull', name: 'Kafatası', kind: 'curse', lineUnit: 'revenant', sprite: 'sym.skull' },
-  { id: 'coin', name: 'Altın', kind: 'gold', sprite: 'sym.coin' },
+  { id: 'coin', name: 'Altın', kind: 'gold', price: 4, gildable: true, sprite: 'sym.coin' },
 ];
 
 export const UNITS: UnitDef[] = [
@@ -68,7 +68,7 @@ export const ENEMIES: EnemyDef[] = [
 ];
 
 export const NIGHTS: NightDef[] = [
-  { id: 'n1', name: 'Birinci Gece', groups: [{ enemy: 'raider', count: 8, start: 1, every: 1.8 }] },
+  { id: 'n1', name: 'Birinci Gece', groups: [{ enemy: 'raider', count: 6, start: 2, every: 2.2 }] },
   {
     id: 'n2', name: 'İkinci Gece', groups: [
       { enemy: 'raider', count: 12, start: 1, every: 1.4 },
@@ -126,6 +126,13 @@ export const BALANCE: Balance = {
   clusterSize: 3,
   lineTier: 2,
   startingPool: { shield: 4, spear: 4, bow: 4, sword: 2, cross: 2, potion: 2, crown: 1, skull: 2, coin: 3 },
+  forgeOffers: 3,
+  forgeRemoveBase: 3,
+  forgeRemoveStep: 1,
+  forgeGildBase: 6,
+  forgeGildStep: 2,
+  gildWeight: 2,
+  minPoolSize: 6,
 };
 
 export const DEFAULT_CONTENT: Content = {

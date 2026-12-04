@@ -4,9 +4,10 @@
 import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
+import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import type { Fx } from './fx';
 import {
-  BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
@@ -19,6 +20,7 @@ export interface UiState {
   hoverY: number;
   speed: 1 | 2 | 4;
   time: number;
+  forgeOpen: boolean;
 }
 
 export class Renderer {
@@ -45,6 +47,7 @@ export class Renderer {
     x.restore();
     this.panel(ui);
     this.hud();
+    if (ui.forgeOpen && this.game.state.phase === 'day') this.forge(ui);
     this.overlays(ui);
   }
 
@@ -197,6 +200,12 @@ export class Renderer {
         ? this.game.reg.content.symbols[Math.floor(ui.time * 30 + i * 3) % this.game.reg.content.symbols.length]!.id
         : s.grid[i]!;
       x.drawImage(spriteCanvas(this.game.reg.symbol(sym).sprite), r.x + 3, r.y + 3, 24, 24);
+      if (!stillSpinning && s.gridGilded[i]) {
+        x.strokeStyle = C.g!;
+        x.lineWidth = 2;
+        x.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+        x.lineWidth = 1;
+      }
     }
 
     // info column
@@ -228,18 +237,64 @@ export class Renderer {
     const day = s.phase === 'day';
     this.button(BTN_SPIN, `ÇEVİR · ${this.game.spinCost()} altın`, day && s.gold >= this.game.spinCost(), ui, C.r!);
     this.button(BTN_NIGHT, day ? `GECEYİ BAŞLAT` : `GECE ${s.night}…`, day, ui, C.b!);
-    this.button(BTN_SPEED, `HIZ ×${ui.speed}`, true, ui, C.p!);
+    this.button(BTN_SPEED, `×${ui.speed}`, true, ui, C.p!);
     this.button(BTN_SELL, 'SAT', day && ui.selected !== null, ui, C.n!);
+    this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'DEMİRCİ', day, ui, C.m!);
   }
 
-  private button(r: Rect, text: string, enabled: boolean, ui: UiState, color: string) {
+  private button(r: Rect, text: string, enabled: boolean, ui: UiState, color: string, size = 8) {
     const x = this.ctx;
     const hover = enabled && inRect(r, ui.hoverX, ui.hoverY);
     x.fillStyle = C.k!; x.fillRect(r.x, r.y + 2, r.w, r.h);
     x.fillStyle = enabled ? (hover ? C.R! : color) : '#2a2535';
     x.fillRect(r.x, r.y, r.w, r.h - 1);
     x.strokeStyle = C.k!; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 2);
-    this.label(text, r.x + r.w / 2, r.y + r.h / 2 + 3, enabled ? C.w! : C.s!, 8, 'center');
+    this.label(text, r.x + r.w / 2, r.y + r.h / 2 + Math.round(size * 0.35), enabled ? C.w! : C.s!, size, 'center');
+  }
+
+  // ---------- Blacksmith ----------
+
+  private forge(ui: UiState) {
+    const x = this.ctx;
+    const g = this.game;
+    const s = g.state;
+    const b = g.balance;
+    const p = FORGE_PANEL;
+    x.fillStyle = 'rgba(14,11,20,0.94)'; x.fillRect(p.x, p.y, p.w, p.h);
+    x.strokeStyle = C.g!; x.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+    this.label('DEMİRCİ', p.x + 6, p.y + 12, C.G!, 10);
+    this.label(`Çarkında ${poolSize(s.pool)} sembol · Çıkarma ${g.removeCost()} altın · Varak ${g.gildCost()} altın`, p.x + 70, p.y + 12, C.w!, 7);
+
+    g.reg.content.symbols.forEach((sym, i) => {
+      if (i > 8) return;
+      const r = forgePoolRects(i);
+      const count = s.pool[sym.id] ?? 0;
+      const gilded = s.gilded[sym.id] ?? 0;
+      x.fillStyle = C.d!; x.fillRect(r.cell.x, r.cell.y, r.cell.w, r.cell.h);
+      if (gilded) { x.strokeStyle = C.g!; x.strokeRect(r.cell.x + 0.5, r.cell.y + 0.5, r.cell.w - 1, r.cell.h - 1); }
+      x.globalAlpha = count ? 1 : 0.35;
+      x.drawImage(spriteCanvas(sym.sprite), r.cell.x + 4, r.cell.y + 5, 16, 16);
+      x.globalAlpha = 1;
+      this.label(`×${count}`, r.cell.x + 24, r.cell.y + 14, count ? C.w! : C.s!, 9);
+      if (gilded) this.label(`★${gilded}`, r.cell.x + 24, r.cell.y + 27, C.G!, 7);
+      else this.label(sym.name, r.cell.x + 4, r.cell.y + 31, C.S!, 6);
+      this.button(r.remove, 'ÇIKAR', !removeBlocker(s, b, sym.id), ui, C.r!, 6);
+      if (sym.gildable) this.button(r.gild, 'VARAK', count > 0 && !gildBlocker(s, b, g.reg, sym.id), ui, C.n!, 6);
+    });
+
+    this.label('BUGÜNÜN TEKLİFLERİ', 318, 34, C.S!, 7);
+    if (!s.offers.length) this.label('Bugünlük her şey satıldı.', 318, 52, C.S!, 7);
+    s.offers.forEach((o, j) => {
+      const r = forgeOfferRects(j);
+      const sym = g.reg.symbol(o.symbol);
+      x.fillStyle = C.d!; x.fillRect(r.card.x, r.card.y, r.card.w, r.card.h);
+      x.drawImage(spriteCanvas(sym.sprite), r.card.x + 4, r.card.y + 5, 16, 16);
+      this.label(sym.name, r.card.x + 24, r.card.y + 14, C.w!, 8);
+      const unit = sym.unit ? g.reg.unit(sym.unit).name : sym.kind === 'gold' ? 'altın getirir' : '';
+      this.label(unit, r.card.x + 24, r.card.y + 26, C.S!, 6);
+      this.button(r.buy, `AL ${o.price}`, s.gold >= o.price, ui, C.m!, 7);
+    });
+    this.label('Varaklı sembol kümelerde ve altında 2 sayılır.', p.x + 6, p.y + p.h - 6, C.S!, 6);
   }
 
   // ---------- HUD + overlays ----------
@@ -282,8 +337,9 @@ export class Renderer {
     // toast
     if (this.fx.toast.age < 2.5 && this.fx.toast.text) {
       x.globalAlpha = Math.min(1, 2.5 - this.fx.toast.age);
-      x.fillStyle = 'rgba(14,11,20,0.85)'; x.fillRect(W / 2 - 110, 64, 220, 16);
-      this.label(this.fx.toast.text, W / 2, 75, C.w!, 8, 'center');
+      const ty = ui.forgeOpen && s.phase === 'day' ? 142 : 64;
+      x.fillStyle = 'rgba(14,11,20,0.95)'; x.fillRect(W / 2 - 110, ty, 220, 16);
+      this.label(this.fx.toast.text, W / 2, ty + 11, C.w!, 8, 'center');
       x.globalAlpha = 1;
     }
     if (s.phase === 'victory' || s.phase === 'defeat') {

@@ -8,6 +8,7 @@
 import { stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
 import { EventBus } from './events';
+import { gildBlocker, gildCost, removeBlocker, removeCost, rollOffers } from './forge';
 import { evaluateGrid, forceLine, rollGrid } from './reel';
 import { createRegistry, type Registry } from './registry';
 import { Rng } from './rng';
@@ -34,6 +35,7 @@ export class Game {
     this.rng = new Rng(seed);
     const b = content.balance;
     const pool = { ...b.startingPool };
+    const first = rollGrid(this.rng, pool);
     this.state = {
       seed,
       rngState: 0,
@@ -46,7 +48,12 @@ export class Game {
       seal: 0,
       spinsToday: 0,
       pool,
-      grid: rollGrid(this.rng, pool),
+      gilded: {},
+      grid: first.grid,
+      gridGilded: first.gilded,
+      offers: [],
+      forgeRemoves: 0,
+      forgeGilds: 0,
       units: [],
       enemies: [],
       pending: [],
@@ -54,6 +61,7 @@ export class Game {
       nextUid: 1,
       stats: { spins: 0, summons: 0, kills: 0, merges: 0 },
     };
+    this.state.offers = rollOffers(this.rng, this.reg);
     this.state.rngState = this.rng.state;
   }
 
@@ -70,6 +78,14 @@ export class Game {
 
   unitStats(u: UnitInstance) {
     return effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance);
+  }
+
+  removeCost(): number {
+    return removeCost(this.state, this.balance);
+  }
+
+  gildCost(): number {
+    return gildCost(this.state, this.balance);
   }
 
   unit(uid: number): UnitInstance | undefined {
@@ -133,6 +149,41 @@ export class Game {
         if (s.phase !== 'day') return fail('Gece zaten başladı.');
         this.startNight();
         return OK;
+      case 'forgeBuy': {
+        if (s.phase !== 'day') return fail('Demirci sadece gündüz çalışır.');
+        const offer = s.offers[cmd.index];
+        if (!offer) return fail('Bu teklif artık yok.');
+        if (s.gold < offer.price) return fail('Yeterli altın yok.');
+        this.addGold(-offer.price, 'forge');
+        s.pool[offer.symbol] = (s.pool[offer.symbol] ?? 0) + 1;
+        s.offers = s.offers.filter((_, i) => i !== cmd.index);
+        this.bus.emit({ type: 'forgeBought', symbol: offer.symbol, price: offer.price });
+        return OK;
+      }
+      case 'forgeRemove': {
+        if (s.phase !== 'day') return fail('Demirci sadece gündüz çalışır.');
+        const why = removeBlocker(s, this.balance, cmd.symbol);
+        if (why) return fail(why);
+        const cost = this.removeCost();
+        this.addGold(-cost, 'forge');
+        s.pool[cmd.symbol]! -= 1;
+        if (s.gilded[cmd.symbol] !== undefined) s.gilded[cmd.symbol] = Math.min(s.gilded[cmd.symbol]!, s.pool[cmd.symbol]!);
+        s.forgeRemoves++;
+        this.bus.emit({ type: 'forgeRemoved', symbol: cmd.symbol, cost });
+        return OK;
+      }
+      case 'forgeGild': {
+        if (s.phase !== 'day') return fail('Demirci sadece gündüz çalışır.');
+        if (!s.pool[cmd.symbol]) return fail('Çarkta bu sembol yok.');
+        const why = gildBlocker(s, this.balance, this.reg, cmd.symbol);
+        if (why) return fail(why);
+        const cost = this.gildCost();
+        this.addGold(-cost, 'forge');
+        s.gilded[cmd.symbol] = (s.gilded[cmd.symbol] ?? 0) + 1;
+        s.forgeGilds++;
+        this.bus.emit({ type: 'forgeGilded', symbol: cmd.symbol, cost });
+        return OK;
+      }
       case 'advance':
         if (s.phase !== 'night') return fail('Gece değil.');
         if (!Number.isInteger(cmd.ticks) || cmd.ticks <= 0) return fail('Geçersiz tick sayısı.');
@@ -149,13 +200,14 @@ export class Game {
     s.stats.spins++;
     s.spinsToday++;
 
-    const grid = rollGrid(this.rng, s.pool);
+    const roll = rollGrid(this.rng, s.pool, s.gilded);
     const forced = s.seal >= b.sealMax;
-    if (forced) forceLine(this.rng, grid, s.pool, this.reg);
-    s.grid = grid;
-    this.bus.emit({ type: 'spun', grid: [...grid], cost, forced });
+    if (forced) forceLine(this.rng, roll, s.pool, this.reg);
+    s.grid = roll.grid;
+    s.gridGilded = roll.gilded;
+    this.bus.emit({ type: 'spun', grid: [...roll.grid], cost, forced });
 
-    const ev = evaluateGrid(grid);
+    const ev = evaluateGrid(roll.grid, roll.gilded, b.gildWeight);
     let summoned = 0;
 
     for (const { line, symbol } of ev.lines) {
@@ -300,6 +352,8 @@ export class Game {
     s.spinsToday = 0;
     if (s.night > this.reg.content.nights.length) return this.endRun('victory');
     s.phase = 'day';
+    s.offers = rollOffers(this.rng, this.reg);
+    this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });
     this.bus.emit({ type: 'phaseChanged', phase: 'day', night: s.night });
   }
 

@@ -52,7 +52,10 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
     if (s.unit && !unitIds.has(s.unit)) errs.push(`symbol "${s.id}" → missing unit "${s.unit}"`);
     if (s.lineUnit && !unitIds.has(s.lineUnit)) errs.push(`symbol "${s.id}" → missing lineUnit "${s.lineUnit}"`);
     if (spriteKeys && !spriteKeys.has(s.sprite)) errs.push(`symbol "${s.id}" → missing sprite "${s.sprite}"`);
+    if (s.price !== undefined && s.price <= 0) errs.push(`symbol "${s.id}" has a non-positive price`);
+    if (s.kind === 'curse' && s.gildable) errs.push(`curse symbol "${s.id}" must not be gildable`);
   }
+  if (!c.symbols.some((s) => s.price !== undefined)) errs.push('Blacksmith has nothing to sell (no symbol has a price)');
   for (const u of c.units) {
     if (u.hp <= 0 || u.cooldown <= 0) errs.push(`unit "${u.id}" needs hp > 0 and cooldown > 0`);
     if (u.role === 'splash' && !u.splash) errs.push(`unit "${u.id}" is splash but has no splash radius`);
@@ -79,6 +82,8 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
     if (n < 0) errs.push(`startingPool "${sym}" is negative`);
   }
   if (b.sellValue.length <= b.maxTier) errs.push('balance.sellValue needs an entry for every tier');
+  const poolSize = Object.values(b.startingPool).reduce((a, n) => a + n, 0);
+  if (poolSize < b.minPoolSize) errs.push(`startingPool has ${poolSize} symbols, below minPoolSize ${b.minPoolSize}`);
   if (b.lineTier > b.maxTier) errs.push('balance.lineTier is above maxTier');
   return errs;
 }

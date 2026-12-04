@@ -21,6 +21,10 @@ export interface SymbolDef {
   unit?: UnitId;
   /** Unit summoned by a full line of this symbol, if different from `unit` (e.g. skull → revenant). */
   lineUnit?: UnitId;
+  /** Blacksmith price. Symbols without a price are never offered. */
+  price?: number;
+  /** Whether the Blacksmith may gild this symbol. */
+  gildable?: boolean;
   sprite: SpriteKey;
 }
 
@@ -102,6 +106,13 @@ export interface Balance {
   clusterSize: number; // this many of a symbol anywhere = 1 tier-1 unit
   lineTier: number; // tier of the unit a full line summons
   startingPool: Record<SymbolId, number>;
+  forgeOffers: number; // symbols offered by the Blacksmith each day
+  forgeRemoveBase: number;
+  forgeRemoveStep: number; // removal gets this much pricier every time
+  forgeGildBase: number;
+  forgeGildStep: number;
+  gildWeight: number; // a gilded symbol counts as this many for clusters and coins
+  minPoolSize: number; // the reel never holds fewer symbols than this
 }
 
 export interface Content {
@@ -140,6 +151,11 @@ export interface PendingSpawn {
   atTick: number;
 }
 
+export interface ForgeOffer {
+  symbol: SymbolId;
+  price: number;
+}
+
 export interface RunStats {
   spins: number;
   summons: number;
@@ -159,7 +175,13 @@ export interface RunState {
   seal: number;
   spinsToday: number;
   pool: Record<SymbolId, number>;
+  /** How many of each pool symbol are gilded (always <= pool count). */
+  gilded: Record<SymbolId, number>;
   grid: SymbolId[]; // 9 cells, row-major
+  gridGilded: boolean[];
+  offers: ForgeOffer[];
+  forgeRemoves: number;
+  forgeGilds: number;
   units: UnitInstance[];
   enemies: EnemyInstance[];
   pending: PendingSpawn[];
@@ -175,6 +197,9 @@ export type Command =
   | { type: 'place'; uid: number; slot: Slot }
   | { type: 'sell'; uid: number }
   | { type: 'startNight' }
-  | { type: 'advance'; ticks: number };
+  | { type: 'advance'; ticks: number }
+  | { type: 'forgeBuy'; index: number }
+  | { type: 'forgeRemove'; symbol: SymbolId }
+  | { type: 'forgeGild'; symbol: SymbolId };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

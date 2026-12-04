@@ -22,7 +22,8 @@ npm run build      # tip kontrolü + üretim derlemesi
 | Yerleştir | Seçiliyken boş bir yuvaya tıkla (sur / kapı / avlu / kule / yedek) | — |
 | Sat | SAT butonu ya da sağ tık | S / Delete |
 | Geceyi başlat | GECEYİ BAŞLAT | Enter |
-| Hız | HIZ ×1/×2/×4 | — |
+| Hız | ×1/×2/×4 | — |
+| Demirci | DEMİRCİ butonu | D |
 | Bug kaydı | — | **F9** |
 
 Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçüler sadece kapıda ve avluda savaşabilir.
@@ -37,7 +38,7 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 - [x] Gece savaşı: 5 düşman tipi, koçbaşı, kapı kırılması, kral canı
 - [x] 1. Perde: 4 gece + Yağmacı Baron
 - [x] Bug kaydı / tekrar oynatma, içerik ağı doğrulayıcı, bot simülasyonu
-- [ ] Demirci: sembol dövme (havuz düzenleme)
+- [x] Demirci: her gün 3 sembol teklifi, sembol çıkarma (gittikçe pahalı), altın varak (küme/altında ×2)
 - [ ] Rölikler ve Kraliyet Fermanı
 - [ ] Hanedan (varis) meta-ilerlemesi
 - [ ] Ses
