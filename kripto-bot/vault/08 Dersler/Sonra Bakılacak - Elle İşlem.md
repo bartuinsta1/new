@@ -65,3 +65,12 @@ Alır almaz borsaya emirleri koy:
 - **Hedef: 0,040** (Kasım tabanı, -%22 → ≈ +4,4 $)
 - Not: EVAA'dan zayıf kurulum — çoğu düşüş zaten olmuş, tabana az yer kaldı, risk/ödül < 1.
 - Kontrol: ~22:06 TR
+
+## Sanal pozisyon — XPL/U (Binance) short
+- Açılış: 5 Ara ~19:07 TR, giriş **0,02577** (gün -%15,3)
+- Grafik: pompala-boşalt değil, **uzun düşüş trendi**: Ekim ~0,12 → Kasım sonu ~0,045'te 3 hafta yatay → son 2 günde destek kırıldı, 0,026.
+- Haber: Kasım sonu token kilit açılışı (arz baskısı).
+- Yön: **SHORT**, izole, **10 $ marj × 2x** = 20 $ pozisyon (~776 XPL)
+- **Stop: 0,033** (+%28 → ≈ -5,6 $) · **Hedef: 0,020** (-%22 → ≈ +4,4 $) · Tasfiye ≈ 0,038
+- Risk: 2 günde ~%45 düştü, aşırı satım; 0,035–0,045 (eski destek) yönüne tepki gelebilir.
+- Üç pozisyonun ortak kontrolü: ~22:08 TR
