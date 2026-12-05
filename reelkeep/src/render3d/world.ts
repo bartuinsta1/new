@@ -310,6 +310,11 @@ export class World3D {
   private chroma: ChromaticAberrationEffect;
   private chromaKick = 0;
   private bloom: BloomEffect;
+  private hue!: HueSaturationEffect;
+  private bc!: BrightnessContrastEffect;
+  private mood = 0;
+  /** 0 = normal colours, 1 = grey and dim (menus and modals over the world). */
+  moodTarget = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
@@ -322,8 +327,8 @@ export class World3D {
     this.bloom = new BloomEffect({ luminanceThreshold: 0.72, luminanceSmoothing: 0.25, intensity: 1.1, mipmapBlur: true, radius: 0.7 });
     this.chroma = new ChromaticAberrationEffect({ offset: new THREE.Vector2(0, 0), radialModulation: true, modulationOffset: 0.2 });
     const vignette = new VignetteEffect({ darkness: 0.62, offset: 0.28 });
-    const hue = new HueSaturationEffect({ saturation: 0.12 });
-    const bc = new BrightnessContrastEffect({ contrast: 0.08 });
+    const hue = (this.hue = new HueSaturationEffect({ saturation: 0.12 }));
+    const bc = (this.bc = new BrightnessContrastEffect({ contrast: 0.08 }));
     const noise = new NoiseEffect({ blendFunction: BlendFunction.SOFT_LIGHT, premultiply: false });
     noise.blendMode.opacity.value = 0.18;
     this.composer.addPass(new EffectPass(this.camera, this.bloom, hue, bc, vignette));
@@ -929,6 +934,10 @@ export class World3D {
     this.camera.lookAt(this.camTarget.x + Math.sin(this.now * 0.21) * 1.2, this.camTarget.y, this.camTarget.z);
     this.chromaKick = Math.max(0, this.chromaKick - dt * 2.5);
     this.chroma.offset.set(0.004 * this.chromaKick, 0.002 * this.chromaKick);
+    this.mood += (this.moodTarget - this.mood) * Math.min(1, dt * 7);
+    this.hue.saturation = 0.12 - 1.05 * this.mood;
+    this.bc.brightness = -0.28 * this.mood;
+    this.bc.contrast = 0.08 - 0.05 * this.mood;
     this.composer.render(dt);
   }
 

@@ -4,6 +4,8 @@
 
 import '@fontsource/grenze/latin-600.css';
 import '@fontsource/grenze/latin-ext-600.css';
+import '@fontsource/grenze/latin-800.css';
+import '@fontsource/grenze/latin-ext-800.css';
 import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
@@ -14,16 +16,18 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_RESUME, BTN_DIFFICULTY, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
 import { drawTitle, type TitleView } from './render/title';
+import { setUiClock } from './render/ui';
 import { World3D } from './render3d/world';
 
 // canvas text does not trigger @font-face loading by itself on every browser
 void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
 void document.fonts?.load('600 9px "Grenze"', 'şğİı').catch(() => undefined);
+void document.fonts?.load('800 9px "Grenze"', 'şğİı').catch(() => undefined);
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -249,28 +253,29 @@ function titleClick(px: number, py: number) {
     return void (title.message = '');
   }
   title.confirmNew = false;
+  const tm = titleMenu(title.canResume);
   const buy = (r: Dynasty | string, ok: string) => {
     if (typeof r === 'string') return void (title.message = r);
     title.dynasty = r;
     saveDynasty();
     title.message = ok;
   };
-  if (inRect(BTN_UNLOCK, px, py)) {
+  if (inRect(tm.unlock, px, py)) {
     const r = unlockRelic(d, DEFAULT_CONTENT);
     if (typeof r !== 'string') title.heirloom = r.vault.at(-1);
     const name = typeof r === 'string' ? '' : DEFAULT_CONTENT.relics.find((q) => q.id === r.vault.at(-1))!.name;
     return buy(r, `${name} aile hazinesine girdi.`);
   }
-  if (inRect(BTN_DIFFICULTY, px, py)) {
+  if (inRect(tm.difficulty, px, py)) {
     const i = DIFFICULTY_ORDER.indexOf(d.difficulty);
     title.dynasty = { ...d, difficulty: DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]! };
     saveDynasty();
     const df = DIFFICULTIES[title.dynasty.difficulty];
     return void (title.message = `${df.name}: düşman canı ×${df.hp}, şan ×${df.glory}`);
   }
-  if (inRect(BTN_TREASURY, px, py)) return buy(upgradeTreasury(d), 'Hazine büyüdü: her hükümdar daha zengin başlar.');
-  if (title.canResume && inRect(BTN_RESUME, px, py)) return resumeRun();
-  if (inRect(BTN_START, px, py)) {
+  if (inRect(tm.treasury, px, py)) return buy(upgradeTreasury(d), 'Hazine büyüdü: her hükümdar daha zengin başlar.');
+  if (tm.resume && inRect(tm.resume, px, py)) return resumeRun();
+  if (inRect(tm.start, px, py)) {
     if (title.canResume && !title.confirmNew) {
       title.confirmNew = true;
       return void (title.message = 'Yarım kalan hükümdarlık silinecek. Emin misin? Tekrar tıkla.');
@@ -390,10 +395,12 @@ function frame(now: number) {
   last = now;
   ui.time += dt;
   title.time = ui.time;
+  setUiClock(ui.time);
   const k0 = canvas.width / W;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (screen === 'title') {
+    if (world) world.moodTarget = 0.25;
     world?.render(dt, ui);
     ctx.setTransform(k0, 0, 0, k0, 0, 0);
     drawTitle(ctx, DEFAULT_CONTENT, title, ui, !!world);
@@ -421,6 +428,11 @@ function frame(now: number) {
     }
   } else acc = 0;
   fx.update(dt);
+  if (world) {
+    const st = game.state;
+    const modal = st.phase === 'day' && (ui.forgeOpen || st.relicChoices.length > 0);
+    world.moodTarget = paused || st.phase === 'victory' || st.phase === 'defeat' ? 1 : modal ? 0.6 : 0;
+  }
   world?.render(dt, ui);
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);

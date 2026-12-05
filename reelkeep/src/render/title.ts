@@ -1,11 +1,17 @@
 // Title screen: the dynasty (Hanedan) between runs. Read-only view of the
 // Dynasty object; main.ts turns clicks into dynasty updates.
+//
+// Layout follows the occult-storybook menu language: a torn parchment strip
+// on the left with the logo and a vertical menu (focused entry sits on an
+// ink ribbon), a crowd of silhouettes at its foot, and a dark dynasty panel
+// on the right with the relic vault. The live castle shows through above.
 
 import { DIFFICULTIES, DYNASTY_RULES, lockedRelics, rulerName, treasuryCost, vaultCost, type Dynasty } from '../core/dynasty';
 import type { Content, RelicId } from '../core/types';
-import { button, label, sprite, wrap, type Pointer } from './draw';
-import { BTN_DIFFICULTY, BTN_RESUME, BTN_START, BTN_TREASURY, BTN_UNLOCK, H, inRect, vaultRect, W } from './layout';
-import { PALETTE as C } from './sprites';
+import { portrait } from './art';
+import { sprite, type Pointer } from './draw';
+import { H, inRect, TITLE_PANEL, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
+import { diamond, divider, dots, hoverAmt, logo, panel, ribbon, shadowText, slot, U, uiFont } from './ui';
 
 export interface TitleView {
   dynasty: Dynasty;
@@ -16,39 +22,150 @@ export interface TitleView {
   confirmNew?: boolean;
 }
 
+const STRIP_W = 212;
+const INK_TEXT = '#2a1d1f';
+
+let crowdCache: HTMLCanvasElement | null = null;
+/** Dark-green silhouettes of the cast standing at the foot of the parchment. */
+function crowd(): HTMLCanvasElement {
+  if (crowdCache) return crowdCache;
+  const c = document.createElement('canvas');
+  const k = 4;
+  c.width = STRIP_W * k; c.height = 46 * k;
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = true;
+  const cast = ['unit.knight', 'unit.priest', 'unit.archer', 'unit.paladin', 'unit.bannerman', 'unit.spearman', 'unit.alchemist', 'unit.shieldbearer', 'unit.revenant'];
+  // back row smaller and lighter, front row bigger and darker
+  const rows: { y: number; s: number; col: string; off: number }[] = [
+    { y: 4, s: 0.8, col: '#4f6b4a', off: 12 },
+    { y: 12, s: 1, col: '#2c4330', off: 0 },
+  ];
+  for (const row of rows) {
+    for (let i = 0; i < cast.length; i++) {
+      const p = portrait(cast[(i * 4 + row.off) % cast.length]!);
+      const h = 36 * row.s, w = (p.width / p.height) * h;
+      const px = (row.off + i * 23 + ((i * 7) % 5)) * k, py = (row.y + (i % 2) * 2) * k;
+      x.save();
+      if (i % 2) { x.translate(px + w * k, py); x.scale(-1, 1); } else x.translate(px, py);
+      x.drawImage(p, 0, 0, w * k, h * k);
+      x.restore();
+    }
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = row.col;
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-over';
+  }
+  x.globalCompositeOperation = 'source-over';
+  crowdCache = c;
+  return c;
+}
+
+function parchment(x: CanvasRenderingContext2D, t: number) {
+  x.save();
+  // torn right edge
+  x.beginPath();
+  x.moveTo(0, 0);
+  for (let y = 0; y <= H; y += 6) {
+    const j = Math.sin(y * 0.37) * 2 + Math.sin(y * 1.3 + 1) * 1.5;
+    x.lineTo(STRIP_W + j, y);
+  }
+  x.lineTo(0, H);
+  x.closePath();
+  x.save();
+  x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 10; x.shadowOffsetX = 3;
+  const g = x.createLinearGradient(0, 0, STRIP_W, H);
+  g.addColorStop(0, '#f4e8cd'); g.addColorStop(1, '#e2d1ab');
+  x.fillStyle = g; x.fill();
+  x.restore();
+  x.clip();
+  // paper fibre speckle
+  x.fillStyle = 'rgba(120,90,60,0.08)';
+  for (let i = 0; i < 140; i++) x.fillRect((i * 73) % STRIP_W, (i * 151) % H, 1 + (i % 3), 1);
+  // faint red sigil rays behind the logo (the logo draws its own spinning rays too)
+  x.globalAlpha = 0.5;
+  x.strokeStyle = 'rgba(196,38,56,0.25)';
+  x.beginPath(); x.arc(STRIP_W / 2, 40, 34 + Math.sin(t) * 0.6, 0, 7); x.stroke();
+  x.globalAlpha = 1;
+  x.drawImage(crowd(), 0, H - 46, STRIP_W, 46);
+  x.restore();
+  // ink edge
+  x.save();
+  x.strokeStyle = 'rgba(42,29,31,0.6)'; x.lineWidth = 1;
+  x.beginPath();
+  for (let y = 0; y <= H; y += 6) {
+    const j = Math.sin(y * 0.37) * 2 + Math.sin(y * 1.3 + 1) * 1.5;
+    y ? x.lineTo(STRIP_W + j, y) : x.moveTo(STRIP_W + j, y);
+  }
+  x.stroke();
+  x.restore();
+}
+
+/** Menu entry on parchment: ink text, or cream text on an ink ribbon when focused. */
+function entry(x: CanvasRenderingContext2D, r: Rect, text: string, p: Pointer, enabled: boolean, key: string, primary = false) {
+  const hovered = enabled && inRect(r, p.hoverX, p.hoverY);
+  const a = hoverAmt(`title:${key}`, hovered);
+  if (a > 0.02) {
+    x.save();
+    x.globalAlpha = a;
+    ribbon(x, { x: r.x - 6 + (1 - a) * 10, y: r.y, w: r.w + 6 - (1 - a) * 10, h: r.h }, U.ink, 'rgba(243,233,210,0.35)');
+    x.restore();
+  }
+  const tx = r.x + 12;
+  if (primary || a > 0.5) {
+    diamond(x, r.x + 3, r.y + r.h / 2, 2.6, U.red, a > 0.5 ? U.cream : U.ink, 0.8);
+  }
+  x.font = uiFont(9);
+  x.textAlign = 'left';
+  x.fillStyle = !enabled ? '#a7977a' : a > 0.5 ? U.cream : INK_TEXT;
+  x.fillText(text, tx + a * 3, r.y + r.h / 2 + 4);
+}
+
 export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: TitleView, p: Pointer, backdrop = false) {
   const d = v.dynasty;
   x.save();
-  x.imageSmoothingEnabled = false;
+  // ---- backdrop: live diorama above, night below
   if (backdrop) {
-    // the live castle diorama shows through
     const g = x.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, 'rgba(14,11,20,0.35)'); g.addColorStop(0.55, 'rgba(14,11,20,0.7)'); g.addColorStop(1, 'rgba(14,11,20,0.96)');
+    g.addColorStop(0, 'rgba(11,8,12,0.05)'); g.addColorStop(0.5, 'rgba(11,8,12,0.35)'); g.addColorStop(0.6, 'rgba(11,8,12,0.95)'); g.addColorStop(1, U.ink);
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-  } else x.fillStyle = '#0e0b14', x.fillRect(0, 0, W, H);
-  // starry sky + keep silhouette
-  if (!backdrop) for (let i = 0; i < 40; i++) {
-    const sx = (i * 97) % W, sy = (i * 53) % 110;
-    x.fillStyle = (i + Math.floor(v.time * 2)) % 7 === 0 ? C.w! : C.s!;
-    x.fillRect(sx, sy, 1, 1);
+  } else {
+    x.fillStyle = '#120d14'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 50; i++) {
+      x.fillStyle = (i + Math.floor(v.time * 2)) % 7 === 0 ? U.cream : U.mute;
+      x.fillRect((i * 97) % W, (i * 53) % 150, 1, 1);
+    }
   }
-  if (!backdrop) {
-    x.fillStyle = '#1b1626';
-    x.fillRect(0, 220, W, 50);
-    for (let i = 0; i < 6; i++) x.fillRect(150 + i * 30, 206, 18, 14);
-    x.fillRect(150, 214, 180, 8);
-    x.fillRect(222, 186, 36, 36);
-  }
-  sprite(x, 'sym.crown', W / 2 - 16, 12, 32, 32);
 
-  label(x, 'REELKEEP', W / 2, 62, C.G!, 24, 'center');
-  label(x, 'Kader Kalesi', W / 2, 76, C.S!, 8, 'center');
-  label(x, `${rulerName(d)} tahta çıkıyor`, W / 2, 96, C.w!, 10, 'center');
-  const best = d.bestNight ? ` · en iyi: ${d.bestNight}. gece` : '';
-  label(x, `Şan ${d.glory} · ${d.runs} hükümdar · ${d.wins} zafer${best}`, W / 2, 108, C.S!, 7, 'center');
+  // ---- left parchment: logo + menu
+  parchment(x, v.time);
+  logo(x, 'REELKEEP', STRIP_W / 2, 58, 30, v.time);
+  sprite(x, 'sym.crown', STRIP_W / 2 - 11, 8, 22, 22);
+  x.font = uiFont(9); x.textAlign = 'center'; x.fillStyle = INK_TEXT;
+  x.fillText('Kader Kalesi', STRIP_W / 2, 76);
+  dots(x, STRIP_W / 2 - 40, STRIP_W / 2 + 40, 82);
+  x.font = uiFont(7); x.fillStyle = '#6a5547';
+  x.fillText(`${rulerName(d)} tahta çıkıyor`, STRIP_W / 2, 96);
 
-  // vault
-  label(x, 'AİLE HAZİNESİ · miras olarak bir rölik seç', W / 2, 121, C.G!, 7, 'center');
+  const tm = titleMenu(v.canResume);
+  const locked = lockedRelics(d, content).length;
+  const vc = vaultCost(d), tc = treasuryCost(d);
+  const tmax = d.treasury >= DYNASTY_RULES.treasuryMax;
+  if (tm.resume) entry(x, tm.resume, 'Devam Et', p, true, 'resume', true);
+  entry(x, tm.start, v.canResume ? (v.confirmNew ? 'Yeni Hükümdar · emin misin?' : 'Yeni Hükümdar') : 'Hükümdarlığa Başla', p, true, 'start', !v.canResume);
+  entry(x, tm.difficulty, `Zorluk: ${DIFFICULTIES[d.difficulty].name}`, p, true, 'difficulty');
+  entry(x, tm.unlock, locked ? `Rölik Aç · ${vc} şan` : 'Hazine dolu', p, !!locked && d.glory >= vc, 'unlock');
+  entry(x, tm.treasury, tmax ? `Hazine ${d.treasury}/${DYNASTY_RULES.treasuryMax}` : `Hazine +${DYNASTY_RULES.treasuryGold} altın · ${tc} şan`, p, !tmax && d.glory >= tc, 'treasury');
+
+  // ---- right: dynasty panel + vault
+  const P = TITLE_PANEL;
+  panel(x, P, { title: 'HANEDAN', font: uiFont });
+  shadowText(x, rulerName(d), P.x + P.w / 2, P.y + 22, U.cream, uiFont(11, 800), 'center');
+  const best = d.bestNight ? ` · en iyi ${d.bestNight}. gece` : '';
+  shadowText(x, `Şan ${d.glory} · ${d.runs} hükümdar · ${d.wins} zafer${best}`, P.x + P.w / 2, P.y + 34, U.creamDim, uiFont(7), 'center');
+  if (d.treasury) shadowText(x, `Başlangıç altını +${d.treasury * DYNASTY_RULES.treasuryGold}`, P.x + P.w / 2, P.y + 44, U.gold, uiFont(7), 'center');
+  divider(x, P.x + 16, P.x + P.w - 16, P.y + 50);
+  shadowText(x, 'Aile Hazinesi · miras bir rölik seç', P.x + P.w / 2, P.y + 63, U.creamDim, uiFont(7), 'center');
+
   const all = content.relics;
   let hovered: RelicId | undefined;
   all.forEach((r, i) => {
@@ -57,36 +174,38 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     const sel = v.heirloom === r.id;
     const hov = inRect(rect, p.hoverX, p.hoverY);
     if (hov && owned) hovered = r.id;
-    x.fillStyle = owned ? (hov ? C.p! : C.d!) : '#16121e';
-    x.fillRect(rect.x, rect.y, rect.w, rect.h);
-    x.strokeStyle = sel ? C.G! : owned ? C.g! : '#2a2535';
-    x.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
+    slot(x, rect, sel ? 1 : hoverAmt(`vault:${i}`, hov && owned) * 0.8);
     if (owned) sprite(x, r.sprite, rect.x + 2, rect.y + 2, 16, 16);
-    else label(x, '?', rect.x + rect.w / 2, rect.y + 14, '#3a3348', 9, 'center');
+    else shadowText(x, '?', rect.x + rect.w / 2, rect.y + 14, '#3a3348', uiFont(9), 'center');
   });
   const show = hovered ?? v.heirloom;
+  const rows = Math.ceil(all.length / VAULT_COLS);
+  const ty = vaultRect(0, all.length).y + rows * VAULT_SLOT + 8;
   if (show) {
     const r = content.relics.find((q) => q.id === show)!;
-    label(x, `${r.name}${show === v.heirloom ? ' (miras)' : ''}`, W / 2, 160, C.G!, 8, 'center');
-    wrap(x, r.desc, W / 2, 171, 300, 9, C.w!, 7);
-  } else if (d.vault.length) {
-    label(x, 'Bir rölike tıkla: yeni hükümdar onunla başlar.', W / 2, 164, C.S!, 7, 'center');
+    shadowText(x, `${r.name}${show === v.heirloom ? ' · miras' : ''}`, P.x + P.w / 2, ty, U.gold, uiFont(8), 'center');
+    wrapShadow(x, r.desc, P.x + P.w / 2, ty + 11, P.w - 30, 9, U.cream, 7);
   } else {
-    label(x, 'Hazine boş. Gecelerden şan kazan, rölik aç.', W / 2, 164, C.S!, 7, 'center');
+    shadowText(x, d.vault.length ? 'Bir rölike tıkla: yeni hükümdar onunla başlar.' : 'Hazine boş. Gecelerden şan kazan, rölik aç.', P.x + P.w / 2, ty + 4, U.creamDim, uiFont(7), 'center');
   }
-
-  // buttons
-  const locked = lockedRelics(d, content).length;
-  const vc = vaultCost(d), tc = treasuryCost(d);
-  button(x, BTN_UNLOCK, locked ? `RÖLİK AÇ · ${vc} şan` : 'HAZİNE DOLU', !!locked && d.glory >= vc, p, C.m!, 7);
-  const tmax = d.treasury >= DYNASTY_RULES.treasuryMax;
-  button(x, BTN_TREASURY, tmax ? `HAZİNE ${d.treasury}/${DYNASTY_RULES.treasuryMax}` : `HAZİNE +${DYNASTY_RULES.treasuryGold} altın · ${tc} şan`, !tmax && d.glory >= tc, p, C.n!, 7);
-  button(x, BTN_START, v.canResume ? 'YENİ HÜKÜMDAR' : 'HÜKÜMDARLIĞA BAŞLA', true, p, v.canResume ? C.p! : C.r!, 7);
-  const df = d.difficulty;
-  button(x, BTN_DIFFICULTY, `ZORLUK: ${DIFFICULTIES[df].name.toLocaleUpperCase('tr')}`, true, p, df === 'hard' ? C.r! : df === 'easy' ? C.m! : C.p!, 7);
-  if (v.canResume) button(x, BTN_RESUME, 'KALDIĞIN YERDEN DEVAM', true, p, C.r!, 7);
-  if (d.treasury) label(x, `Başlangıç altını +${d.treasury * DYNASTY_RULES.treasuryGold}`, BTN_TREASURY.x + BTN_TREASURY.w / 2, 214, C.S!, 6, 'center');
-  if (v.message) label(x, v.message, W / 2, 232, C.G!, 8, 'center');
-  label(x, v.canResume ? 'Enter: devam et · M: ses · Hanedan bu tarayıcıda saklanır' : 'Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır', W / 2, H - 8, C.s!, 6, 'center');
+  if (v.message) {
+    x.font = uiFont(7);
+    const mw = Math.min(P.w - 12, x.measureText(v.message).width + 24);
+    ribbon(x, { x: P.x + P.w / 2 - mw / 2, y: P.y - 24, w: mw, h: 14 }, U.redDark);
+    shadowText(x, v.message, P.x + P.w / 2, P.y - 14, U.cream, uiFont(7), 'center');
+  }
+  shadowText(x, v.canResume ? 'Enter: devam · M: ses · Hanedan bu tarayıcıda saklanır' : 'Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır', P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
   x.restore();
+}
+
+function wrapShadow(x: CanvasRenderingContext2D, text: string, cx: number, y: number, maxW: number, lineH: number, color: string, size: number) {
+  x.font = uiFont(size);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of text.split(' ')) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  lines.forEach((l, i) => shadowText(x, l, cx, y + i * lineH, color, uiFont(size), 'center'));
 }

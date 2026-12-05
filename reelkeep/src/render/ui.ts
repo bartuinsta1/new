@@ -26,6 +26,7 @@ export const U = {
   blue: '#5c7fd0',
   parchment: '#efe2c4',
   parchmentDim: '#d7c6a1',
+  teal: '#2ec4a0',
 };
 
 // ---------- clock + hover easing ----------
@@ -222,5 +223,154 @@ export function card(x: CanvasRenderingContext2D, r: Rect, hl: number) {
   x.strokeStyle = 'rgba(58,42,42,0.45)';
   x.beginPath(); x.roundRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12, 1); x.stroke();
   for (const [cx, cy] of [[r.x + 4, r.y + 4], [r.x + r.w - 4, r.y + 4], [r.x + 4, r.y + r.h - 4], [r.x + r.w - 4, r.y + r.h - 4]] as const) diamond(x, cx, cy, 2.5, hl > 0 ? U.red : '#3a2a2a');
+  x.restore();
+}
+
+// ---------- text helpers ----------
+
+const FACE = '"Grenze", Georgia, serif';
+/** Same metric as draw.ts font(), with a weight (800 for the logo and big titles). */
+export const uiFont = (size: number, weight = 600) => `${weight} ${Math.round(size * 1.18 * 10) / 10}px ${FACE}`;
+
+/** Big centred title with swirl flourishes either side: "~◆ TITLE ◆~" */
+export function flourishTitle(x: CanvasRenderingContext2D, text: string, cx: number, y: number, size: number, color = U.cream, accent = U.red) {
+  x.save();
+  x.font = uiFont(size, 800);
+  const tw = x.measureText(text).width;
+  const h = size * 0.38;
+  for (const dir of [-1, 1]) {
+    const x0 = cx + dir * (tw / 2 + 6);
+    diamond(x, x0 + dir * 2, y - h, Math.max(2, size * 0.16), accent, U.ink, 0.8);
+    x.strokeStyle = color; x.lineWidth = Math.max(1, size * 0.07); x.lineCap = 'round';
+    x.beginPath();
+    // little S-curl that ends in a dot
+    x.moveTo(x0 + dir * (size * 0.4), y - h);
+    x.bezierCurveTo(x0 + dir * size * 0.9, y - h - size * 0.4, x0 + dir * size * 1.2, y - h + size * 0.4, x0 + dir * size * 1.7, y - h);
+    x.stroke();
+    x.beginPath(); x.arc(x0 + dir * size * 1.8, y - h, Math.max(1, size * 0.09), 0, 7); x.fillStyle = color; x.fill();
+  }
+  x.lineJoin = 'round';
+  x.lineWidth = Math.max(2, size * 0.16);
+  x.strokeStyle = U.ink;
+  x.textAlign = 'center';
+  x.strokeText(text, cx, y);
+  x.fillStyle = color;
+  x.fillText(text, cx, y);
+  x.restore();
+  return tw;
+}
+
+/** Red dotted line under titles. */
+export function dots(x: CanvasRenderingContext2D, x1: number, x2: number, y: number, color = U.red) {
+  x.save();
+  x.fillStyle = color;
+  for (let px = x1; px <= x2; px += 4) x.fillRect(Math.round(px), Math.round(y), 2, 1);
+  x.restore();
+}
+
+/** Vertical menu entry: dim text, or cream text on a crimson brush when focused. */
+export function menuItem(x: CanvasRenderingContext2D, r: Rect, text: string, opts: { hovered: boolean; enabled?: boolean; key?: string; size?: number; accent?: boolean; align?: 'left' | 'center' }) {
+  const enabled = opts.enabled ?? true;
+  const a = hoverAmt(opts.key ?? `${r.x},${r.y}`, enabled && opts.hovered);
+  const size = opts.size ?? 9;
+  if (opts.accent) brush(x, r, 1, U.redDark);
+  brush(x, r, a, U.red);
+  const tx = opts.align === 'center' ? r.x + r.w / 2 : r.x + 10 + a * 4;
+  if (opts.align !== 'center' && a > 0.05) {
+    x.save(); x.globalAlpha = a;
+    diamond(x, r.x + 5, r.y + r.h / 2, 2.2, U.cream, U.ink, 0.8);
+    x.restore();
+  }
+  const col = !enabled ? U.mute : a > 0.5 || opts.accent ? U.cream : U.creamDim;
+  shadowText(x, text, tx, r.y + r.h / 2 + size * 0.42, col, uiFont(size), opts.align === 'center' ? 'center' : 'left');
+}
+
+/** Cream "button prompt" ribbon (Continue / Select): parchment band with ink text. */
+export function prompt(x: CanvasRenderingContext2D, r: Rect, text: string, hovered: boolean, key = text) {
+  const a = hoverAmt(`prompt:${key}`, hovered);
+  x.save();
+  const n = Math.min(5, r.h / 2);
+  const lift = -a;
+  x.beginPath();
+  x.moveTo(r.x, r.y + lift); x.lineTo(r.x + r.w, r.y + lift); x.lineTo(r.x + r.w - n, r.y + r.h / 2 + lift); x.lineTo(r.x + r.w, r.y + r.h + lift);
+  x.lineTo(r.x, r.y + r.h + lift); x.lineTo(r.x + n, r.y + r.h / 2 + lift); x.closePath();
+  x.fillStyle = a > 0.5 ? U.red : U.parchment; x.fill();
+  x.lineWidth = 1; x.strokeStyle = U.ink; x.stroke();
+  x.font = uiFont(Math.min(9, r.h * 0.62));
+  x.textAlign = 'center';
+  x.fillStyle = a > 0.5 ? U.cream : U.ink;
+  x.fillText(text, r.x + r.w / 2, r.y + r.h / 2 + r.h * 0.22 + lift);
+  x.restore();
+}
+
+/** Teal settings slider. */
+export function slider(x: CanvasRenderingContext2D, px: number, py: number, w: number, v: number) {
+  x.save();
+  x.fillStyle = U.ink; x.fillRect(px - 1, py - 2, w + 2, 5);
+  x.fillStyle = '#2b3b38'; x.fillRect(px, py - 1, w, 3);
+  x.fillStyle = U.teal; x.fillRect(px, py - 1, Math.round(w * v), 3);
+  diamond(x, px + w * v, py + 0.5, 3.5, U.cream, U.ink, 1);
+  x.restore();
+}
+
+/** Thin progress bar with ink frame (boss bars, gate). */
+export function meter(x: CanvasRenderingContext2D, r: Rect, v: number, color: string, back = '#2a1820') {
+  x.save();
+  x.fillStyle = U.ink; x.fillRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2);
+  x.fillStyle = back; x.fillRect(r.x, r.y, r.w, r.h);
+  x.fillStyle = color; x.fillRect(r.x, r.y, Math.max(0, Math.round(r.w * Math.min(1, v))), r.h);
+  x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(r.x, r.y, Math.max(0, Math.round(r.w * Math.min(1, v))), 1);
+  x.restore();
+}
+
+/** Red ink blotches (defeat screen backdrop). Stable for a given seed. */
+export function blotches(x: CanvasRenderingContext2D, w: number, h: number, seed = 7, color = 'rgba(150,20,36,0.35)') {
+  const R = rnd(seed);
+  x.save();
+  x.fillStyle = color;
+  for (let i = 0; i < 14; i++) {
+    const cx = R() * w, cy = R() * h, r = 8 + R() * 34;
+    x.beginPath();
+    for (let k = 0; k <= 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const rr = r * (0.7 + R() * 0.5);
+      k ? x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : x.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    x.fill();
+    for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(cx + (R() - 0.5) * r * 3, cy + (R() - 0.5) * r * 3, 1 + R() * 3, 0, 7); x.fill(); }
+  }
+  x.restore();
+}
+
+/** Diamond-framed icon socket (tarot cards, item get). */
+export function socket(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, hl: number) {
+  x.save();
+  diamond(x, cx, cy, r + 3, U.ink);
+  diamond(x, cx, cy, r + 1.5, hl > 0.5 ? U.red : U.cream);
+  diamond(x, cx, cy, r, U.night);
+  x.restore();
+}
+
+/** Logo: chunky red word with ink + cream outlines and a sun-ray crown sigil behind. */
+export function logo(x: CanvasRenderingContext2D, text: string, cx: number, y: number, size: number, t: number) {
+  x.save();
+  // rays
+  x.translate(cx, y - size * 0.95);
+  x.rotate(t * 0.05);
+  for (let i = 0; i < 16; i++) {
+    x.rotate((Math.PI * 2) / 16);
+    x.fillStyle = i % 2 ? 'rgba(196,38,56,0.2)' : 'rgba(11,8,12,0.12)';
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(size * 2.6, -size * 0.22); x.lineTo(size * 2.6, size * 0.22); x.closePath(); x.fill();
+  }
+  x.restore();
+  x.save();
+  x.font = uiFont(size, 800);
+  x.textAlign = 'center';
+  x.lineJoin = 'round';
+  x.lineWidth = size * 0.42; x.strokeStyle = U.parchment; x.strokeText(text, cx, y);
+  x.lineWidth = size * 0.24; x.strokeStyle = U.ink; x.strokeText(text, cx, y);
+  const g = x.createLinearGradient(0, y - size, 0, y);
+  g.addColorStop(0, U.redHi); g.addColorStop(1, '#8d1424');
+  x.fillStyle = g; x.fillText(text, cx, y);
   x.restore();
 }

@@ -75,3 +75,15 @@ Her karakterin kendi zaman kayması var, kalabalık hep birlikte aynı anda hare
 - Hareketin hızı ya da şiddeti: `puppet.ts` → `ACTION_DUR` ve `keys(...)` değerleri.
 - Işık ve sis: `world.ts` → `updateEnvironment`.
 - Gerçek çizimlere (PNG) geçiş: `rigFor(key)` aynı parçaları PNG'den dönerse oyunun geri kalanı hiç değişmez.
+
+## Arayüz dili (okült hikâye kitabı)
+
+Tüm 2D arayüz `src/render/ui.ts` kitiyle çizilir; ekranlar yalnızca bu primitifleri kullanır.
+
+- **Renkler:** mürekkep siyahı paneller, krem metin + 1px gölge, kızıl vurgu (`U.red`), altın değerler, ayarlar için teal.
+- **Odak:** seçili/üzerine gelinen öğenin arkasına kızıl fırça darbesi (`brush`, `menuItem`); parşömen üzerinde mürekkep kurdele.
+- **Başlıklar:** iki yanında kıvrım ve elmas olan büyük başlık (`flourishTitle`) + kızıl noktalı çizgi (`dots`).
+- **Seçimler:** tarot kartları (koyu gövde, odakta kalın kızıl çerçeve, elmas çerçeveli ikon, krem "Seç" kurdelesi).
+- **HUD:** kral canı kalp sırası (1 kalp = 2 can), ortada gece kurdelesi, sağda ferman + röliker, solda "Bu gece" listesi, altta boss barı.
+- **Menüler:** duraklatma ve modallar açıkken 3D dünya griye döner ve kararır (`World3D.moodTarget`).
+- **Başlık ekranı:** solda yırtık parşömen şerit (logo, dikey menü, siluet kalabalığı), sağda koyu Hanedan paneli.

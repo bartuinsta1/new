@@ -4,6 +4,7 @@
 import { icon } from './art';
 import { inRect, type Rect } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
+import { brush, diamond, hoverAmt, shadowText, U } from './ui';
 
 export const FONT = '"Grenze", Georgia, serif';
 /** Canvas font string for a logical size. Grenze is condensed with a small x-height, so it is drawn a touch larger. */
@@ -19,22 +20,25 @@ export function label(x: CanvasRenderingContext2D, text: string, px: number, py:
 }
 
 export function button(x: CanvasRenderingContext2D, r: Rect, text: string, enabled: boolean, p: Pointer, color: string, size = 8) {
-  const hover = enabled && inRect(r, p.hoverX, p.hoverY);
-  const rad = Math.min(4, r.h / 3);
-  const lift = hover ? -1 : 0;
-  // drop shadow, body, top sheen, ink outline: chunky storybook buttons
-  x.fillStyle = 'rgba(10,6,14,0.75)';
-  x.beginPath(); x.roundRect(r.x, r.y + 2, r.w, r.h - 1, rad); x.fill();
-  x.fillStyle = enabled ? (hover ? C.R! : color) : '#2a2535';
-  x.beginPath(); x.roundRect(r.x, r.y + lift, r.w, r.h - 1, rad); x.fill();
-  if (enabled) {
-    x.fillStyle = 'rgba(255,240,210,0.16)';
-    x.beginPath(); x.roundRect(r.x + 1.5, r.y + lift + 1, r.w - 3, Math.max(2, (r.h - 1) * 0.38), Math.max(1, rad - 1)); x.fill();
-  }
+  // Occult storybook plate: ink frame, dark body, hairline cream border,
+  // a crimson brush sweeps in on hover. Red/blue "primary" buttons keep a
+  // dark-red body so the main action stands out.
+  const hovered = enabled && inRect(r, p.hoverX, p.hoverY);
+  const a = hoverAmt(`btn:${r.x},${r.y}`, hovered);
+  const primary = enabled && (color === C.r || color === C.b);
+  const gold = enabled && color === C.g;
+  x.save();
+  x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(r.x + 1, r.y + 2, r.w, r.h);
+  x.fillStyle = U.ink; x.fillRect(r.x, r.y, r.w, r.h);
+  x.fillStyle = !enabled ? '#17121a' : primary ? U.redDark : U.night;
+  x.fillRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+  if (enabled) brush(x, { x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4 }, a, primary ? U.redHi : U.red);
+  x.strokeStyle = !enabled ? U.lineDim : gold ? U.gold : U.line;
   x.lineWidth = 1;
-  x.strokeStyle = '#120a16';
-  x.beginPath(); x.roundRect(r.x + 0.5, r.y + lift + 0.5, r.w - 1, r.h - 2, rad); x.stroke();
-  label(x, text, r.x + r.w / 2, r.y + lift + r.h / 2 + Math.round(size * 0.35), enabled ? C.w! : C.s!, size, 'center');
+  x.strokeRect(r.x + 2.5, r.y + 2.5, r.w - 5, r.h - 5);
+  if (enabled && r.h >= 20) for (const cx of [r.x + 2.5, r.x + r.w - 2.5]) diamond(x, cx, r.y + r.h / 2, 2, primary || a > 0.5 ? U.cream : U.red, U.ink, 0.6);
+  x.restore();
+  shadowText(x, text, r.x + r.w / 2, r.y + r.h / 2 + Math.round(size * 0.38), enabled ? (gold && a < 0.5 ? U.gold : U.cream) : U.mute, font(size), 'center');
 }
 
 /** Draw a sprite key: the high-res storybook art when it exists, else the pixel sprite. Size defaults to the pixel sprite's. */

@@ -24,8 +24,9 @@ export const BTN_SELL: Rect = { x: 382, y: 236, w: 44, h: 26 };
 export const BTN_FORGE: Rect = { x: 428, y: 236, w: 44, h: 26 };
 
 // ---- Relic choice cards and owned-relic icons
-export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 34, w: 140, h: 116 });
-export const relicIconRect = (i: number): Rect => ({ x: 244 + (i % 8) * 11, y: 4 + Math.floor(i / 8) * 13, w: 10, h: 10 });
+export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 40, w: 140, h: 112 });
+/** Owned relics: a row under the edict ribbon, top right (fills right to left, 8 per row). */
+export const relicIconRect = (i: number): Rect => ({ x: W - 20 - (i % 8) * 13, y: 20 + Math.floor(i / 8) * 13, w: 12, h: 12 });
 
 // ---- Blacksmith overlay (covers the scene during the day)
 export const FORGE_PANEL: Rect = { x: 6, y: 18, w: 468, h: 140 };
@@ -81,27 +82,37 @@ export function reelCellRect(i: number): Rect {
 }
 
 /** victory screen: continue into endless mode */
-export const BTN_ENDLESS: Rect = { x: W / 2 - 60, y: 160, w: 120, h: 20 };
+export const BTN_ENDLESS: Rect = { x: W / 2 - 80, y: 214, w: 160, h: 18 };
 
 // ---------- title screen (Hanedan) ----------
-export const VAULT_SLOT = 24;
-export function vaultRect(i: number, count: number): Rect {
-  const x0 = Math.round((W - count * VAULT_SLOT) / 2);
-  return { x: x0 + i * VAULT_SLOT + 2, y: 126, w: 20, h: 20 };
+// Left: logo + vertical menu. Right: the dynasty panel with the relic vault.
+export const TITLE_PANEL: Rect = { x: 226, y: 88, w: 246, h: 166 };
+export const VAULT_COLS = 10;
+export const VAULT_SLOT = 22;
+export function vaultRect(i: number, _count: number): Rect {
+  const x0 = TITLE_PANEL.x + Math.round((TITLE_PANEL.w - VAULT_COLS * VAULT_SLOT) / 2);
+  return { x: x0 + (i % VAULT_COLS) * VAULT_SLOT + 2, y: TITLE_PANEL.y + 66 + Math.floor(i / VAULT_COLS) * VAULT_SLOT, w: 20, h: 20 };
 }
-export const BTN_UNLOCK: Rect = { x: 36, y: 184, w: 128, h: 20 };
-export const BTN_TREASURY: Rect = { x: 176, y: 184, w: 128, h: 20 };
-export const BTN_START: Rect = { x: 316, y: 184, w: 128, h: 20 };
-export const BTN_RESUME: Rect = { x: 316, y: 210, w: 128, h: 20 };
-export const BTN_DIFFICULTY: Rect = { x: 36, y: 210, w: 128, h: 20 };
+const TITLE_ITEM = (k: number): Rect => ({ x: 22, y: 112 + k * 22, w: 168, h: 18 });
+/** Menu entries top to bottom; "resume" only exists when there is a saved run. */
+export function titleMenu(canResume: boolean) {
+  const o = canResume ? 1 : 0;
+  return {
+    resume: canResume ? TITLE_ITEM(0) : null,
+    start: TITLE_ITEM(o),
+    difficulty: TITLE_ITEM(o + 1),
+    unlock: TITLE_ITEM(o + 2),
+    treasury: TITLE_ITEM(o + 3),
+  };
+}
 
 // ---------- pause menu ----------
-export const BTN_PAUSE: Rect = { x: W - 126, y: 2, w: 13, h: 12 };
+export const BTN_PAUSE: Rect = { x: W - 16, y: 2, w: 14, h: 14 };
 export const PAUSE_ITEMS = ['resume', 'volume', 'speed', 'title', 'abandon'] as const;
 export type PauseItem = (typeof PAUSE_ITEMS)[number];
-export const pauseRect = (i: number): Rect => ({ x: W / 2 - 75, y: 78 + i * 26, w: 150, h: 20 });
+export const pauseRect = (i: number): Rect => ({ x: 22, y: 92 + i * 24, w: 176, h: 19 });
 
 // ---------- night preview (top left: enemies come from the left) ----------
 export function previewRect(i: number, _n: number): Rect {
-  return { x: 40 + i * 30, y: 19, w: 28, h: 14 };
+  return { x: 8 + i * 30, y: 44, w: 28, h: 16 };
 }
