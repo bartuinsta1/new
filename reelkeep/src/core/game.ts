@@ -7,7 +7,7 @@
 
 import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
-import type { RunOptions } from './dynasty';
+import { DIFFICULTIES, type RunOptions } from './dynasty';
 import { EventBus } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollOffers } from './forge';
 import { evaluateGrid, forceLine, rollGrid } from './reel';
@@ -120,6 +120,11 @@ export class Game {
     const st = effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance, m);
     const aura = zoneAura(this.state.units, u.slot, this.reg, m);
     return aura ? { ...st, atk: Math.round(st.atk * (1 + aura)) } : st;
+  }
+
+  /** Gold earned at dawn for gold saved now. */
+  interest(): number {
+    return Math.min(this.balance.interestMax, Math.floor(this.state.gold / this.balance.interestPer));
   }
 
   slotCapacity(slot: Slot): number {
@@ -395,7 +400,7 @@ export class Game {
     const pending: PendingSpawn[] = [];
     for (const g of night.groups) {
       for (let i = 0; i < g.count; i++) {
-        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: (night.hpMult ?? 1) * this.balance.difficulty });
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp });
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);
@@ -430,6 +435,9 @@ export class Game {
     const s = this.state;
     const b = this.balance;
     const reward = b.nightRewardBase + b.nightRewardPerNight * s.night;
+    // interest on gold kept through the night: saving is a real choice against spinning
+    const interest = this.interest();
+    if (interest) this.addGold(interest, 'interest');
     this.bus.emit({ type: 'nightWon', night: s.night, reward });
     this.addGold(reward, 'nightReward');
     const dawnGold = this.mods().dawnGold;

@@ -29,7 +29,8 @@ Masaüstü (Steam) sürümü için: [desktop/README.md](desktop/README.md)
 | Rölik seç | Karta tıkla | 1 / 2 / 3 |
 | Ferman (gece) | FERMAN butonu | F |
 | Başla (başlangıç ekranı) | HÜKÜMDARLIĞA BAŞLA | Enter / Boşluk |
-| Ses aç/kapa | — | M |
+| Duraklat / ayarlar | sağ üstteki ❚❚ | Esc / P |
+| Ses seviyesi | — | M |
 | Bug kaydı | — | **F9** |
 
 Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçüler sadece kapıda ve avluda savaşabilir.
@@ -49,6 +50,10 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 - [x] 2. ve 3. Perde (15 gece, 3 boss), arbaletçi/şaman/zırhlı düşmanlar, Sonsuz mod
 - [x] Hanedan: şan, aile hazinesi, miras rölik, başlangıç ekranı
 - [x] Ses (WebAudio, `src/audio/cues.ts` içinde olay → ses haritası)
+- [x] Boss mekanikleri, bilgi kutuları, gece önizlemesi, 10 birim, 20 rölik
+- [x] Sızma modeli, kapı tutma, faiz, zorluk seçimi
+- [x] Duraklatma, ayarlar, otomatik kayıt / devam
+- [x] Masaüstü kabuğu (desktop/), tek dosyalık paylaşım sürümü (`npm run build:single`)
 
 ## Dokümanlar
 
@@ -60,6 +65,7 @@ Seçili birimin güçlü olduğu bölgeler altınla parlar. Yakın dövüşçül
 | [docs/04-yol-haritasi.md](docs/04-yol-haritasi.md) | Fazlar, pazarlama, riskler |
 | [docs/05-acik-kararlar.md](docs/05-acik-kararlar.md) | Açık kararlar |
 | [docs/06-mimari.md](docs/06-mimari.md) | **Mimari: her şeyin birbirine nasıl bağlandığı, bug yakalama akışı** |
+| [docs/07-zevk-degerlendirmesi.md](docs/07-zevk-degerlendirmesi.md) | **Zevkli mi? Ölçümler, güçlü/zayıf yönler** |
 | [docs/ILERLEME.md](docs/ILERLEME.md) | **Güncel ilerleme notu** |
 | [docs/moodboard.html](docs/moodboard.html) | Görsel moodboard |
 

@@ -17,10 +17,20 @@ export interface Dynasty {
   bestNight: number;
   vault: RelicId[]; // relics the family owns; one can be taken as an heirloom
   treasury: number; // level: each gives +treasuryGold starting gold
+  difficulty: Difficulty; // last chosen
 }
 
 /** What a new run starts with. Recorded in the bug report. */
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export const DIFFICULTIES: Record<Difficulty, { name: string; hp: number; glory: number }> = {
+  easy: { name: 'Kolay', hp: 0.8, glory: 0.5 },
+  normal: { name: 'Normal', hp: 1, glory: 1 },
+  hard: { name: 'Zor', hp: 1.25, glory: 1.5 },
+};
+export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
+
 export interface RunOptions {
+  difficulty?: Difficulty;
   heirloom?: RelicId;
   bonusGold?: number;
 }
@@ -40,7 +50,7 @@ export const DYNASTY_RULES = {
 };
 
 export function newDynasty(): Dynasty {
-  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0 };
+  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal' };
 }
 
 /** Accept anything (old save, garbage) and return a valid dynasty. */
@@ -56,6 +66,7 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.wins = num(r.wins) ?? 0;
   d.bestNight = num(r.bestNight) ?? 0;
   d.treasury = Math.min(DYNASTY_RULES.treasuryMax, num(r.treasury) ?? 0);
+  d.difficulty = r.difficulty && r.difficulty in DIFFICULTIES ? r.difficulty : 'normal';
   const known = new Set(content.relics.map((x) => x.id));
   d.vault = Array.isArray(r.vault) ? [...new Set(r.vault.filter((id): id is string => typeof id === 'string' && known.has(id)))] : [];
   return d;
@@ -67,18 +78,19 @@ export function nightsSurvived(s: RunState): number {
 }
 
 /** Total glory a run is worth so far (call again later and pay the difference). */
-export function gloryFor(s: RunState, totalNights: number): number {
+export function gloryFor(s: RunState, totalNights: number, difficulty: Difficulty = 'normal'): number {
   const R = DYNASTY_RULES;
   const survived = nightsSurvived(s);
   const campaign = Math.min(survived, totalNights);
   const endless = Math.max(0, survived - totalNights);
   const won = survived >= totalNights;
-  return campaign * R.gloryPerNight + Math.floor(campaign / R.actLength) * R.gloryPerAct + (won ? R.gloryVictory : 0) + endless * R.gloryPerEndlessNight;
+  const base = campaign * R.gloryPerNight + Math.floor(campaign / R.actLength) * R.gloryPerAct + (won ? R.gloryVictory : 0) + endless * R.gloryPerEndlessNight;
+  return Math.floor(base * DIFFICULTIES[difficulty].glory);
 }
 
 /** Credit a finished (or paused-at-victory) run. `already` is glory credited earlier for the same run. */
-export function recordRun(d: Dynasty, s: RunState, totalNights: number, already = 0): { dynasty: Dynasty; earned: number } {
-  const total = gloryFor(s, totalNights);
+export function recordRun(d: Dynasty, s: RunState, totalNights: number, already = 0, difficulty: Difficulty = 'normal'): { dynasty: Dynasty; earned: number } {
+  const total = gloryFor(s, totalNights, difficulty);
   const earned = Math.max(0, total - already);
   const first = already === 0;
   const won = nightsSurvived(s) >= totalNights;
@@ -130,6 +142,7 @@ export function runOptions(d: Dynasty, heirloom?: RelicId): RunOptions {
   const o: RunOptions = {};
   if (heirloom && d.vault.includes(heirloom)) o.heirloom = heirloom;
   if (d.treasury) o.bonusGold = d.treasury * DYNASTY_RULES.treasuryGold;
+  if (d.difficulty !== 'normal') o.difficulty = d.difficulty;
   return o;
 }
 

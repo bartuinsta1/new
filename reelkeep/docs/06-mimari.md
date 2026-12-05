@@ -22,6 +22,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 ## Kurallar
 
 1. **Durum sadece komutla değişir.** UI asla `state`'e yazmaz; `game.dispatch({type:'spin'})` gibi komut gönderir. Komutlar: `spin`, `place`, `sell`, `startNight`, `advance`, `forgeBuy`, `forgeRemove`, `forgeGild`, `chooseRelic`, `edict`, `continueEndless`.
+7. **Kayıt = tekrar oynatma.** Yarım kalan oyun ayrı bir kayıt biçimi değil; bug raporuyla aynı şey (seed + seçenekler + komut kaydı). Devam etmek, o kaydı tekrar oynatmaktır.
 2. **Tüm rastgelelik seed'li.** `Rng` (mulberry32) dışında `Math.random` oyun mantığında yasak. Aynı seed + aynı komut kaydı = birebir aynı oyun.
 3. **Olaylar sadece bildirir.** `EventBus` dinleyicileri (efekt, ses, analitik) durumu değiştirmez.
 4. **İçerik veridir.** Yeni birim, düşman veya gece eklemek için `content.ts`'e satır eklenir; mantık dosyalarına dokunulmaz.
@@ -42,6 +43,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `src/core/combat.ts` | Gece savaşı, tick tabanlı | Hayır |
 | `src/core/relics.ts` | Rölik etkilerini tek bir Modifiers nesnesinde toplar; oyunun geri kalanı yalnızca bunu sorar | Hayır |
 | `src/core/dynasty.ts` | Hanedan: şan hesabı, hazine, miras. Oyuna sadece `RunOptions` (miras + bonus altın) olarak girer; bug kaydına yazılır | Hayır |
+| `src/core/describe.ts` | Birim/düşman/sembol açıklamaları ve gece önizlemesi (bilgi kutuları buradan okur) | Hayır |
 | `src/core/forge.ts` | Demirci: teklifler, çıkarma/varak fiyatı ve kuralları | Hayır |
 | `src/core/game.ts` | Merkez: komut → durum → olay, kayıt/tekrar | Hayır |
 | `src/render/sprites.ts` | **Sanat** (geçici piksel çizimler) | Evet |
@@ -53,6 +55,8 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `src/audio/sfx.ts` | WebAudio oynatıcı, EventBus'ı dinler | Evet |
 | `src/render/fx.ts` | Olaylardan efekt | Evet |
 | `src/render/renderer.ts` | Çizim | Evet |
+| `src/app/storage.ts` | Tarayıcının hatırladığı her şey: hanedan, ayarlar, ipuçları, yarım kalan oyun (Steam Cloud'a geçişte sadece bu dosya değişir) | Evet |
+| `desktop/` | Electron masaüstü kabuğu (ayrı bağımlılıklar) | — |
 | `src/main.ts` | Bağlantılar, giriş, oyun döngüsü, debug | Evet |
 
 ## Bug yakalama akışı
@@ -76,6 +80,8 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `audio.test.ts` | Ses tarifleri geçerli, tam bir oyunda önemli anlar sessiz kalmıyor |
 | `hints.test.ts` | İpuçları sırayla çıkıp kayboluyor |
 | `relics.test.ts` | Her rölik etki tipi, seçim zorunluluğu, tekrar teklif edilmeme, 3 fermanın davranışı |
+| `fuzz.test.ts` | Binlerce rastgele (çoğu geçersiz) komut: reddedilen komut durumu değiştirmez, kapasite/altın/can kuralları hiç bozulmaz, rastgele oyun birebir tekrar oynanır |
+| `describe.test.ts` | Her birim/düşman/sembolün açıklaması okunur, gece önizlemesi doğru |
 | `sim.test.ts` | Bot 200 tam oyun oynar: çökme yok, NaN yok, her gece biter + **denge raporu** + Demirci'nin etkisi (kullanan bot kullanmayandan iyi mi?) + tekrar oynatma birebir aynı |
 
 ## Neden Godot değil de TypeScript?

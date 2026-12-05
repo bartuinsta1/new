@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sim": "vitest run tests/sim.test.ts --reporter=verbose"
+    "sim": "vitest run tests/sim.test.ts --reporter=verbose",
+    "build:single": "npm run build && node scripts/build-single.mjs"
   },
   "devDependencies": {
     "typescript": "5.8.3",

@@ -131,7 +131,9 @@ export class Renderer {
           x.setLineDash([]);
         });
         const a = ZONE_ANCHORS[z];
-        this.label(a.label, a.x, a.y - 6, good ? C.G! : C.S!, 7);
+        // the tower's slots sit right under the HUD bar, so its label goes beside them
+        if (a.y < 30) this.label(a.label, a.x - 4, a.y + 12, good ? C.G! : C.S!, 7, 'right');
+        else this.label(a.label, a.x, a.y - 6, good ? C.G! : C.S!, 7);
       }
     }
   }
@@ -255,6 +257,8 @@ export class Renderer {
     const ix = INFO.x;
     this.label('ALTIN', ix, 172, C.S!, 7);
     this.label(String(s.gold), ix, 184, C.G!, 12);
+    const intr = this.game.interest();
+    if (s.phase === 'day' || s.phase === 'night') this.label(intr ? `faiz +${intr}` : `faiz: ${this.game.balance.interestPer}'da 1`, ix + 26, 184, intr ? C.M! : C.s!, 6);
     this.label('MÜHÜR', ix, 200, C.S!, 7);
     for (let i = 0; i < this.game.sealMax(); i++) {
       x.fillStyle = i < s.seal ? C.G! : C.k!;

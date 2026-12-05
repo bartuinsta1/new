@@ -95,7 +95,9 @@ export class Fx {
     bus.on('bossSummoned', () => this.say('Boss takviye çağırdı!'));
     bus.on('auraPulse', (e) => { this.text(214, 110, `-${e.damage} zehir`, '#7aa35a', 0.8); });
     bus.on('bossFrenzy', (e) => this.flashScreen('#c94a3a', `${game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'black_knight').name} çılgına döndü!`));
-    bus.on('nightWon', (e) => this.say(`Gece atlatıldı! +${e.reward} altın`));
+    let lastInterest = 0;
+    bus.on('goldChanged', (e) => { if (e.reason === 'interest') lastInterest = e.delta; });
+    bus.on('nightWon', (e) => { this.say(`Gece atlatıldı! +${e.reward} altın${lastInterest ? ` · faiz +${lastInterest}` : ''}`); lastInterest = 0; });
     bus.on('forgeBought', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarka eklendi.`));
     bus.on('forgeRemoved', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarktan söküldü.`));
     bus.on('forgeGilded', (e) => this.say(`${game.reg.symbol(e.symbol).name} altın varaklandı: küme sayısı ×2.`));

@@ -8,13 +8,13 @@ import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
-import { loadDynasty, recordRun, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
+import { DIFFICULTIES, DIFFICULTY_ORDER, loadDynasty, recordRun, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
 import { Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_RESUME, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_RESUME, BTN_DIFFICULTY, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -81,7 +81,7 @@ function saveRun() {
 }
 
 function creditRun() {
-  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited);
+  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited, game.options.difficulty);
   title.dynasty = r.dynasty;
   credited += r.earned;
   saveDynasty();
@@ -235,6 +235,13 @@ function titleClick(px: number, py: number) {
     if (typeof r !== 'string') title.heirloom = r.vault.at(-1);
     const name = typeof r === 'string' ? '' : DEFAULT_CONTENT.relics.find((q) => q.id === r.vault.at(-1))!.name;
     return buy(r, `${name} aile hazinesine girdi.`);
+  }
+  if (inRect(BTN_DIFFICULTY, px, py)) {
+    const i = DIFFICULTY_ORDER.indexOf(d.difficulty);
+    title.dynasty = { ...d, difficulty: DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]! };
+    saveDynasty();
+    const df = DIFFICULTIES[title.dynasty.difficulty];
+    return void (title.message = `${df.name}: düşman canı ×${df.hp}, şan ×${df.glory}`);
   }
   if (inRect(BTN_TREASURY, px, py)) return buy(upgradeTreasury(d), 'Hazine büyüdü: her hükümdar daha zengin başlar.');
   if (title.canResume && inRect(BTN_RESUME, px, py)) return resumeRun();

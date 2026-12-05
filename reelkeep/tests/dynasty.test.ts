@@ -72,3 +72,21 @@ describe('dynasty (Hanedan)', () => {
     expect(Game.replay(r).state).toEqual(g.state);
   });
 });
+
+describe('difficulty', () => {
+  it('hard: tougher enemies, more glory; easy: the opposite; recorded in the bug report', () => {
+    const at16 = { ...new Game(1).state, night: 16 };
+    expect(gloryFor(at16, 15, 'hard')).toBe(60);
+    expect(gloryFor(at16, 15, 'easy')).toBe(20);
+    const hp = (difficulty?: 'easy' | 'hard') => {
+      const g = new Game(5, C, difficulty ? { difficulty } : {});
+      g.dispatch({ type: 'startNight' });
+      g.dispatch({ type: 'advance', ticks: 40 });
+      return g.state.enemies[0]!.maxHp;
+    };
+    expect(hp('hard')).toBeGreaterThan(hp());
+    expect(hp('easy')).toBeLessThan(hp());
+    const g = new Game(5, C, runOptions({ ...newDynasty(), difficulty: 'hard' }));
+    expect(Game.replay(JSON.parse(JSON.stringify(g.bugReport()))).options.difficulty).toBe('hard');
+  });
+});

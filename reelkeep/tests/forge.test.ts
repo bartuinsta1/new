@@ -92,3 +92,19 @@ describe('blacksmith', () => {
     expect(g.state.offers).toHaveLength(DEFAULT_CONTENT.balance.forgeOffers);
   });
 });
+
+describe('interest', () => {
+  it('pays +1 per 10 saved gold at dawn, capped', () => {
+    const night = [{ id: 'q', name: 'q', groups: [{ enemy: 'raider', count: 1, start: 0, every: 1 }] }, { id: 'q2', name: 'q2', groups: [{ enemy: 'raider', count: 1, start: 0, every: 1 }] }];
+    for (const [gold, expected] of [[8, 0], [25, 2], [200, 4]] as const) { // +1 bounty from the raider counts too
+      const g = new Game(1, contentWith({}, { nights: night }));
+      g.state.units.push({ uid: 900, def: 'archer', tier: 3, slot: 'wall', hp: 1, cd: 0, alive: true });
+      g.state.gold = gold;
+      let paid = 0;
+      g.bus.on('goldChanged', (e) => { if (e.reason === 'interest') paid = e.delta; });
+      g.dispatch({ type: 'startNight' });
+      for (let i = 0; i < 200 && g.state.phase === 'night'; i++) g.dispatch({ type: 'advance', ticks: 20 });
+      expect(paid, `gold ${gold}`).toBe(expected);
+    }
+  });
+});

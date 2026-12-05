@@ -93,6 +93,7 @@ export const BTN_UNLOCK: Rect = { x: 36, y: 184, w: 128, h: 20 };
 export const BTN_TREASURY: Rect = { x: 176, y: 184, w: 128, h: 20 };
 export const BTN_START: Rect = { x: 316, y: 184, w: 128, h: 20 };
 export const BTN_RESUME: Rect = { x: 316, y: 210, w: 128, h: 20 };
+export const BTN_DIFFICULTY: Rect = { x: 36, y: 210, w: 128, h: 20 };
 
 // ---------- pause menu ----------
 export const BTN_PAUSE: Rect = { x: W - 126, y: 2, w: 13, h: 12 };
