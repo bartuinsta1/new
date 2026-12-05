@@ -26,7 +26,8 @@ ${css}
 :root{color-scheme:dark}
 html,body{margin:0;height:100%;background:#0e0b14}
 body{display:grid;place-items:center;overflow:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-#game{display:block;image-rendering:pixelated;cursor:pointer;max-width:100vw!important;height:auto!important;touch-action:manipulation}
+#stage{max-width:100vw!important;height:auto!important;aspect-ratio:480/270}
+#game{display:block;cursor:pointer;touch-action:manipulation}
 </style>
 </head>
 <body>

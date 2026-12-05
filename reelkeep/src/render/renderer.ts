@@ -6,7 +6,8 @@ import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { enemyInfo, nightPreview, sortPreview, symbolInfo, unitInfo, type Info } from '../core/describe';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
-import { button as drawButton, label as drawLabel, wrap as drawWrap } from './draw';
+import { button as drawButton, label as drawLabel, sprite as drawSprite, wrap as drawWrap } from './draw';
+import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
   pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
@@ -14,7 +15,7 @@ import {
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 
-import { FONT } from './draw';
+import { FONT, font } from './draw';
 export { FONT };
 
 export interface UiState {
@@ -34,7 +35,8 @@ export interface UiState {
 }
 
 export class Renderer {
-  constructor(private ctx: CanvasRenderingContext2D, private game: Game, private fx: Fx) {}
+  /** world3d: a WebGL diorama draws the scene and its actors; this renderer only adds UI on top. */
+  constructor(private ctx: CanvasRenderingContext2D, private game: Game, private fx: Fx, private world3d = false) {}
 
   /** Screen position of a unit (top-left of its slot), or null if not drawn. */
   unitPos(uid: number): { x: number; y: number } | null {
@@ -66,6 +68,7 @@ export class Renderer {
   // ---------- scene ----------
 
   private scene(ui: UiState) {
+    if (this.world3d) return this.slots(ui);
     const x = this.ctx;
     const night = this.game.state.phase === 'night';
     const sky = night ? ['#0e0b14', '#141020', '#1a1529', '#1f1a2e'] : ['#2a2340', '#3b3152', '#4a3d63', '#5a4a6e'];
@@ -118,7 +121,12 @@ export class Renderer {
       x.fillRect(0, 0, W, SCENE_H);
       x.globalAlpha = 1;
     }
-    // zone slots (outlined only in the day, when placing matters)
+    this.slots(ui);
+  }
+
+  /** Zone slots, outlined only in the day when placing matters. */
+  private slots(ui: UiState) {
+    const x = this.ctx;
     if (this.game.state.phase === 'day') {
       for (const z of ZONES) {
         const rects = slotRects(z, this.game.balance, this.game.slotCapacity(z));
@@ -154,6 +162,12 @@ export class Renderer {
       const scale = def.boss ? 2 : 1;
       const sx = toScreenX(e.x) - spr.width * scale;
       const bob = Math.round(Math.sin(ui.time * 10 + e.eid) * 1);
+      if (this.world3d) {
+        // the 3D puppet stands here; only its health bar is UI
+        const r = this.enemyRect(e);
+        if (e.hp < e.maxHp || def.boss) this.bar(r.x, r.y - 3, r.w, e.hp / e.maxHp, def.boss ? C.G! : C.R!, def.boss ? 3 : 2);
+        continue;
+      }
       const sy = GROUND_Y - spr.height * scale + bob;
       x.drawImage(spr, sx, sy, spr.width * scale, spr.height * scale);
       const hit = this.fx.hitEnemy.get(e.eid);
@@ -187,14 +201,24 @@ export class Renderer {
     const pop = this.fx.pop.get(u.uid);
     const k = pop !== undefined && pop < 0.25 ? 1 + 0.5 * (1 - pop / 0.25) : 1;
     const spr = spriteCanvas(def.sprite);
-    const w = Math.round(spr.width * k), h = Math.round(spr.height * k);
-    const dxk = px + dx - Math.round((w - spr.width) / 2), dyk = py - (h - spr.height);
-    x.drawImage(spr, dxk, dyk, w, h);
-    const hit = this.fx.hitUnit.get(u.uid);
-    if (hit !== undefined && hit < 0.1) x.drawImage(flashCanvas(def.sprite), dxk, dyk, w, h);
+    if (u.slot === 'bench' && icon(def.sprite)) {
+      // storybook portrait, bobbing gently on the bench
+      const bw = Math.round(35 * k), bh = Math.round(40 * k);
+      const bob = Math.sin(ui.time * 2.4 + u.uid) * 0.8;
+      x.save();
+      x.imageSmoothingEnabled = true;
+      x.drawImage(portrait(def.sprite), px + 6 - bw / 2, py + 33 - bh + bob, bw, bh);
+      x.restore();
+    } else if (!this.world3d || u.slot === 'bench') {
+      const w = Math.round(spr.width * k), h = Math.round(spr.height * k);
+      const dxk = px + dx - Math.round((w - spr.width) / 2), dyk = py - (h - spr.height);
+      x.drawImage(spr, dxk, dyk, w, h);
+      const hit = this.fx.hitUnit.get(u.uid);
+      if (hit !== undefined && hit < 0.1) x.drawImage(flashCanvas(def.sprite), dxk, dyk, w, h);
+    }
     x.globalAlpha = 1;
     for (let t = 0; t < u.tier; t++) { x.fillStyle = C.G!; x.fillRect(px + t * 3, py - 2, 2, 2); }
-    if (this.game.state.phase === 'night' && u.slot !== 'bench') this.bar(px, py + 16, 12, u.hp / st.maxHp, C.M!);
+    if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.bar(px, py + 18, 12, u.hp / st.maxHp, C.M!);
     if (ui.selected === u.uid) {
       x.strokeStyle = C.G!;
       x.strokeRect(px - 1.5, py - 3.5, 15, 21);
@@ -203,13 +227,13 @@ export class Renderer {
 
   private effects() {
     const x = this.ctx;
-    for (const p of this.fx.particles) {
+    if (!this.world3d) for (const p of this.fx.particles) {
       x.globalAlpha = Math.max(0, 1 - p.age / p.life);
       x.fillStyle = p.color;
       x.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
     }
     x.globalAlpha = 1;
-    for (const b of this.fx.bolts) {
+    if (!this.world3d) for (const b of this.fx.bolts) {
       x.strokeStyle = b.color;
       x.globalAlpha = 1 - b.age / b.life;
       x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke();
@@ -227,8 +251,11 @@ export class Renderer {
   private panel(ui: UiState) {
     const x = this.ctx;
     const s = this.game.state;
-    x.fillStyle = C.d!; x.fillRect(0, SCENE_H, W, H - SCENE_H);
-    x.fillStyle = C.p!; x.fillRect(0, SCENE_H, W, 2);
+    const pg = x.createLinearGradient(0, SCENE_H, 0, H);
+    pg.addColorStop(0, '#2a1f38'); pg.addColorStop(1, '#170f1f');
+    x.fillStyle = pg; x.fillRect(0, SCENE_H, W, H - SCENE_H);
+    x.fillStyle = '#120a16'; x.fillRect(0, SCENE_H, W, 2);
+    x.fillStyle = C.g!; x.globalAlpha = 0.55; x.fillRect(0, SCENE_H + 2, W, 1); x.globalAlpha = 1;
 
     // reel
     const spinning = this.fx.spinAnim < 0.45;
@@ -244,7 +271,7 @@ export class Renderer {
       const sym = stillSpinning
         ? this.game.reg.content.symbols[Math.floor(ui.time * 30 + i * 3) % this.game.reg.content.symbols.length]!.id
         : s.grid[i]!;
-      x.drawImage(spriteCanvas(this.game.reg.symbol(sym).sprite), r.x + 3, r.y + 3, 24, 24);
+      drawSprite(x, this.game.reg.symbol(sym).sprite, r.x + 3, r.y + 3, 24, 24);
       if (!stillSpinning && s.gridGilded[i]) {
         x.strokeStyle = C.g!;
         x.lineWidth = 2;
@@ -309,7 +336,7 @@ export class Renderer {
       const hover = inRect(r, ui.hoverX, ui.hoverY);
       x.fillStyle = hover ? C.p! : C.d!; x.fillRect(r.x, r.y, r.w, r.h);
       x.strokeStyle = hover ? C.G! : C.g!; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      x.drawImage(spriteCanvas(def.sprite), r.x + r.w / 2 - 12, r.y + 10, 24, 24);
+      drawSprite(x, def.sprite, r.x + r.w / 2 - 12, r.y + 10, 24, 24);
       this.label(def.name, r.x + r.w / 2, r.y + 48, C.G!, 9, 'center');
       this.wrap(def.desc, r.x + r.w / 2, r.y + 64, r.w - 14, 10, C.w!, 8);
       this.label('SEÇ', r.x + r.w / 2, r.y + r.h - 8, hover ? C.G! : C.S!, 8, 'center');
@@ -342,8 +369,8 @@ export class Renderer {
     x.fillStyle = 'rgba(14,11,20,0.94)'; x.fillRect(p.x, p.y, p.w, p.h);
     x.strokeStyle = C.g!; x.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
     this.label('DEMİRCİ', p.x + 6, p.y + 12, C.G!, 10);
-    this.label(`Çarkta ${poolSize(s.pool)} sembol · çıkar ${g.removeCost()} · varak ${g.gildCost()} altın`, p.x + 62, p.y + 12, C.w!, 7);
-    this.label('Varaklı sembol 2 sayılır', p.x + 62, p.y + 21, C.S!, 6);
+    this.label(`Çarkta ${poolSize(s.pool)} sembol · çıkar ${g.removeCost()} · varak ${g.gildCost()} altın`, p.x + 62, p.y + 10, C.w!, 7);
+    this.label('Varaklı sembol 2 sayılır', p.x + 62, p.y + 18, C.S!, 6);
 
     g.reg.content.symbols.forEach((sym, i) => {
       if (i >= FORGE_POOL_CELLS) return;
@@ -353,7 +380,7 @@ export class Renderer {
       x.fillStyle = C.d!; x.fillRect(r.cell.x, r.cell.y, r.cell.w, r.cell.h);
       if (gilded) { x.strokeStyle = C.g!; x.strokeRect(r.cell.x + 0.5, r.cell.y + 0.5, r.cell.w - 1, r.cell.h - 1); }
       x.globalAlpha = count ? 1 : 0.35;
-      x.drawImage(spriteCanvas(sym.sprite), r.cell.x + 3, r.cell.y + 4, 16, 16);
+      drawSprite(x, sym.sprite, r.cell.x + 3, r.cell.y + 4, 16, 16);
       x.globalAlpha = 1;
       this.label(`×${count}`, r.cell.x + 21, r.cell.y + 14, count ? C.w! : C.s!, 8);
       if (gilded) this.label(`★${gilded}`, r.cell.x + 21, r.cell.y + 24, C.G!, 7);
@@ -368,7 +395,7 @@ export class Renderer {
       const r = forgeOfferRects(j);
       const sym = g.reg.symbol(o.symbol);
       x.fillStyle = C.d!; x.fillRect(r.card.x, r.card.y, r.card.w, r.card.h);
-      x.drawImage(spriteCanvas(sym.sprite), r.card.x + 4, r.card.y + 5, 16, 16);
+      drawSprite(x, sym.sprite, r.card.x + 4, r.card.y + 5, 16, 16);
       this.label(sym.name, r.card.x + 24, r.card.y + 14, C.w!, 8);
       const unit = sym.unit ? g.reg.unit(sym.unit).name : sym.kind === 'gold' ? 'altın getirir' : '';
       this.label(unit, r.card.x + 24, r.card.y + 26, C.S!, 6);
@@ -385,9 +412,9 @@ export class Renderer {
     const night = this.game.nightDef() ?? this.game.reg.content.nights[this.game.totalNights() - 1];
     const act = s.endless ? '∞' : ['I', 'II', 'III', 'IV'][(night?.act ?? 1) - 1] ?? '';
     const title = `${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}`;
-    x.font = `8px ${FONT}`;
+    x.font = font(8);
     this.label(title, 4, 11, s.endless ? C.G! : C.w!, x.measureText(title).width > 108 ? 6 : 8);
-    x.drawImage(spriteCanvas('ui.heart'), 118, 4);
+    drawSprite(x, 'ui.heart', 117, 3, 9, 9);
     this.label(`${s.kingHp}/${this.game.kingMax()}`, 128, 11, C.R!, 8);
     this.label('KAPI', 160, 11, C.S!, 7);
     const gmax = this.game.gateMax();
@@ -395,11 +422,11 @@ export class Renderer {
     s.relics.forEach((id, i) => {
       const r = relicIconRect(i);
       x.fillStyle = C.k!; x.fillRect(r.x, r.y, r.w, r.h);
-      x.drawImage(spriteCanvas(this.game.reg.relic(id).sprite), r.x + 1, r.y + 1);
+      drawSprite(x, this.game.reg.relic(id).sprite, r.x + 1, r.y + 1, 8, 8);
     });
     const ed = this.game.reg.edict(s.edict);
     x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(W - 110, 0, 110, 16);
-    x.drawImage(spriteCanvas(ed.sprite), W - 106, 4);
+    drawSprite(x, ed.sprite, W - 107, 3, 10, 10);
     this.label(`Ferman: ${ed.name}`, W - 95, 11, s.edictUsed ? C.s! : C.G!, 7);
     // pause button (phones have no Esc key)
     const pb = BTN_PAUSE;
@@ -416,7 +443,11 @@ export class Renderer {
         const def = this.game.reg.enemy(r.enemy);
         const spr = spriteCanvas(def.sprite);
         const k = Math.min(1, 12 / spr.height);
-        x.drawImage(spr, rect.x, rect.y + 13 - spr.height * k, spr.width * k, spr.height * k);
+        if (icon(def.sprite)) {
+          x.save(); x.imageSmoothingEnabled = true;
+          x.drawImage(portrait(def.sprite), rect.x - 3, rect.y - 2, 14, 16);
+          x.restore();
+        } else x.drawImage(spr, rect.x, rect.y + 13 - spr.height * k, spr.width * k, spr.height * k);
         this.label(`×${r.count}`, rect.x + spr.width * k + 2, rect.y + 11, def.boss ? C.R! : C.w!, 7);
       });
     }
@@ -439,6 +470,12 @@ export class Renderer {
     const def = this.game.reg.enemy(e.def);
     const spr = spriteCanvas(def.sprite);
     const sc = def.boss ? 2 : 1;
+    if (this.world3d) {
+      const tall = Math.round(27 * (def.boss ? 1.75 : e.def === 'brute' ? 1.3 : e.def === 'ram' ? 0.75 : 1));
+      const wide = Math.max(spr.width * sc, def.boss ? 22 : 12);
+      const cx = toScreenX(e.x) - (spr.width * sc) / 2;
+      return { x: Math.round(cx - wide / 2), y: GROUND_Y - tall, w: wide, h: tall };
+    }
     return { x: toScreenX(e.x) - spr.width * sc, y: GROUND_Y - spr.height * sc, w: spr.width * sc, h: spr.height * sc };
   }
 
@@ -473,7 +510,7 @@ export class Renderer {
     const info = this.hoverInfo(ui);
     if (!info) return;
     const x = this.ctx;
-    x.font = `7px ${FONT}`;
+    x.font = font(7);
     const w = Math.min(230, Math.max(90, ...info.lines.map((l) => Math.ceil(x.measureText(l).width) + 10), info.title.length * 6 + 10));
     const h = 14 + info.lines.length * 9;
     let tx = ui.hoverX + 10, ty = ui.hoverY + 10;
@@ -511,7 +548,7 @@ export class Renderer {
     }
     // first-run hint
     if (ui.hint && !ui.forgeOpen && !s.relicChoices.length && (s.phase === 'day' || s.phase === 'night')) {
-      x.font = `7px ${FONT}`;
+      x.font = font(7);
       const w = Math.ceil(x.measureText(ui.hint).width) + 20;
       const hx = Math.round(W / 2 - w / 2);
       const pulse = 0.75 + 0.25 * Math.sin(ui.time * 4);

@@ -2,8 +2,8 @@
 // Renderer reads state every frame. Debug hooks: window.__game, F9 bug report,
 // ?seed=123 in the URL, ?replay=<base64 bug report> to reproduce a bug.
 
-import '@fontsource/pixelify-sans/400.css';
-import '@fontsource/pixelify-sans/600.css';
+import '@fontsource/grenze/latin-600.css';
+import '@fontsource/grenze/latin-ext-600.css';
 import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
@@ -19,14 +19,37 @@ import {
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
 import { drawTitle, type TitleView } from './render/title';
+import { World3D } from './render3d/world';
 
 // canvas text does not trigger @font-face loading by itself on every browser
-void document.fonts?.load('8px "Pixelify Sans"').catch(() => undefined);
-void document.fonts?.load('600 8px "Pixelify Sans"').catch(() => undefined);
+void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
+void document.fonts?.load('600 9px "Grenze"', 'şğİı').catch(() => undefined);
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 const params = new URLSearchParams(location.search);
+
+// ---------- the 2.5D world layer sits behind the transparent UI canvas ----------
+const stage = document.createElement('div');
+stage.id = 'stage';
+stage.style.position = 'relative';
+canvas.parentElement!.insertBefore(stage, canvas);
+const worldCanvas = document.createElement('canvas');
+worldCanvas.id = 'world';
+Object.assign(worldCanvas.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: `${(SCENE_H / H) * 100}%`, pointerEvents: 'none' });
+Object.assign(canvas.style, { position: 'relative', width: '100%', height: '100%' });
+stage.append(worldCanvas, canvas);
+let world: World3D | null = null;
+if (!params.has('flat')) {
+  try {
+    world = new World3D(worldCanvas);
+  } catch (err) {
+    // no WebGL: the 2D renderer draws the old flat scene instead
+    console.warn('WebGL world unavailable, using the flat renderer', err);
+    worldCanvas.remove();
+  }
+} else worldCanvas.remove();
+(window as unknown as { __world: World3D | null }).__world = world;
 
 let game: Game;
 let fx: Fx;
@@ -143,7 +166,8 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
     if (!debug) saveRun();
   });
   fx = new Fx(game, (uid) => renderer.unitPos(uid));
-  renderer = new Renderer(ctx, game, fx);
+  renderer = new Renderer(ctx, game, fx, !!world);
+  world?.attach(game, fx);
   ui.selected = null;
   ui.forgeOpen = false;
   (window as unknown as { __game: Game }).__game = game;
@@ -165,10 +189,11 @@ let scale = 1;
 function resize() {
   scale = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
   const dpr = devicePixelRatio || 1;
-  canvas.style.width = `${W * scale}px`;
-  canvas.style.height = `${H * scale}px`;
+  stage.style.width = `${W * scale}px`;
+  stage.style.height = `${H * scale}px`;
   canvas.width = W * scale * dpr;
   canvas.height = H * scale * dpr;
+  world?.resize(W * scale, SCENE_H * scale, dpr);
 }
 addEventListener('resize', resize);
 resize();
@@ -366,9 +391,12 @@ function frame(now: number) {
   ui.time += dt;
   title.time = ui.time;
   const k0 = canvas.width / W;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (screen === 'title') {
+    world?.render(dt, ui);
     ctx.setTransform(k0, 0, 0, k0, 0, 0);
-    drawTitle(ctx, DEFAULT_CONTENT, title, ui);
+    drawTitle(ctx, DEFAULT_CONTENT, title, ui, !!world);
     return void requestAnimationFrame(frame);
   }
   const h = hints.update(game.state);
@@ -393,6 +421,7 @@ function frame(now: number) {
     }
   } else acc = 0;
   fx.update(dt);
+  world?.render(dt, ui);
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   renderer.draw(ui);

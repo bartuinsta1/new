@@ -26,7 +26,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 2. **Tüm rastgelelik seed'li.** `Rng` (mulberry32) dışında `Math.random` oyun mantığında yasak. Aynı seed + aynı komut kaydı = birebir aynı oyun.
 3. **Olaylar sadece bildirir.** `EventBus` dinleyicileri (efekt, ses, analitik) durumu değiştirmez.
 4. **İçerik veridir.** Yeni birim, düşman veya gece eklemek için `content.ts`'e satır eklenir; mantık dosyalarına dokunulmaz.
-5. **Sanat tek noktadan.** Her tanım bir `sprite` anahtarı taşır (`unit.archer`). Çizimler `src/render/sprites.ts`'de. Sanat değişince sadece bu dosya (ya da aynı anahtarları veren bir PNG atlas yükleyici) değişir.
+5. **Sanat tek noktadan.** Her tanım bir `sprite` anahtarı taşır (`unit.archer`). Karakter ve ikon çizimleri `src/render/art.ts`'de (bkz. `docs/08-sanat-yonu.md`), piksel yedekleri `sprites.ts`'de. 3D dünya oyun durumunu sadece okur ve olay ağını dinler, durumu asla değiştirmez.
 6. **Konumlar tek noktadan.** Çizim ve tıklama aynı `layout.ts` dikdörtgenlerini kullanır; "tıkladığım yer başka çıktı" bug'ı olamaz.
 
 ## Dosya haritası
@@ -46,7 +46,12 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `src/core/describe.ts` | Birim/düşman/sembol açıklamaları ve gece önizlemesi (bilgi kutuları buradan okur) | Hayır |
 | `src/core/forge.ts` | Demirci: teklifler, çıkarma/varak fiyatı ve kuralları | Hayır |
 | `src/core/game.ts` | Merkez: komut → durum → olay, kayıt/tekrar | Hayır |
-| `src/render/sprites.ts` | **Sanat** (geçici piksel çizimler) | Evet |
+| `src/render/sprites.ts` | Piksel sprite'lar (WebGL yoksa yedek sahne, sprite anahtarları, mantıksal boyutlar) | Evet |
+| `src/render/art.ts` | **Sanat**: kukla parçaları (kafa/gövde/silah/ayak) ve yüksek çözünürlüklü ikonlar, `LOOKS` tablosu | Evet |
+| `src/render3d/puppet.ts` | Kukla hareket eğrileri: bekleme, yürüme, vuruş, vurulma, ölüm... (saf, test edilir) | Hayır |
+| `src/render3d/world.ts` | three.js 2.5D sahne: kale, ışık, gündüz/gece, karakterler, mermiler, parçacıklar, postprocessing | Evet |
+| `src/render3d/debris.ts` | Rapier fiziğiyle ölüm parçaları (yalnızca görsel) | Evet |
+| `src/dev/artsheet.ts` | Geliştirici sayfası: tüm karakter parçaları tek sayfada (`/artsheet.html`) | Evet |
 | `src/render/layout.ts` | Ekran konumları | Hayır |
 | `src/render/draw.ts` | Ortak yazı/buton çizimi | Evet |
 | `src/render/hints.ts` | İlk oyun ipuçları: koşul görülüp ortadan kalkınca bir daha çıkmaz (saf, test edilir) | Hayır |

@@ -1,6 +1,6 @@
 # Reelkeep (çalışma adı) — Kader Kalesi
 
-Ortaçağ temalı, 2D piksel bir slot + auto-battler + kale savunması roguelite. Referans oyun: **Slotbound**.
+Ortaçağ temalı, 2.5D "karanlık masal kitabı" görünümlü bir slot + auto-battler + kale savunması roguelite. Referans oyun: **Slotbound**. Sanat yönü: [docs/08-sanat-yonu.md](docs/08-sanat-yonu.md).
 
 > Lanetli kalenin Kader Çarkı'nı çevir, ortaçağ ordunu çağır, kuşatma gecelerinde surları tut.
 
@@ -8,7 +8,8 @@ Ortaçağ temalı, 2D piksel bir slot + auto-battler + kale savunması roguelite
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173  (?seed=123 ile sabit seed)
+npm run dev        # http://localhost:5173  (?seed=123 sabit seed, ?flat WebGL'siz düz sahne)
+                   # /artsheet.html: tüm karakter parçaları tek sayfada
 npm test           # tüm testler + 200 oyunluk bot simülasyonu ve denge raporu
 npm run build      # tip kontrolü + üretim derlemesi
 ```

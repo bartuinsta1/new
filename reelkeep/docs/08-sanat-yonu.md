@@ -1,0 +1,77 @@
+# 08 · Sanat yönü: "Masal kitabı, biraz karanlık"
+
+Hedef: ortaçağ kalesi, Cult of the Lamb'in **genel havasından** ilham alan bir görünüm. Sevimli ama hafif ürkütücü karakterler, kalın mürekkep konturları, sahne gibi kurulmuş bir 2.5D diorama, gece parlayan gözler ve meşaleler. O oyunun karakterleri, çizimleri ya da logosu kopyalanmadı. Bütün karakterler bu proje için sıfırdan çizildi (kod ile, vektör olarak).
+
+## Teknik yığın
+
+| Paket | Sürüm | Ne için |
+|-------|-------|---------|
+| three | 0.186.1 | 2.5D sahne: zemin, kale, ağaçlar, ışıklar, kukla karakterler |
+| postprocessing | 6.39.5 | Bloom (meşale/göz parlaması), vinyet, renk doygunluğu, film grenini, vuruşta renk kayması |
+| @dimforge/rapier3d-compat | 0.21.0 | Ölen düşmanın parçaları (kafa, gövde, silah) fizikle savrulup yere düşer |
+| @fontsource/grenze | 5.3.0 | Ortaçağ havalı, dar, Türkçe karakterli yazı tipi (oyuna gömülü) |
+| vite, playwright | mevcut | Derleme ve ekran görüntülü testler (Playwright ortamda hazır kurulu) |
+
+**Kurulmayanlar ve nedenleri:**
+- **transformers.js**: tarayıcıda yapay zekâ modeli çalıştırır. Oyunda kullanılacak bir yeri yok, eklenirse oyun boyutu yüzlerce MB büyür. İleride NPC diyaloğu gibi bir fikir olursa eklenir.
+- **meshoptimizer**: dışarıdan yüklenen 3D modelleri (glTF) sıkıştırır. Bizim modellerimiz kodla üretiliyor, dışarıdan model yüklenmiyor. Kalıcı 3D modellere geçilirse eklenir.
+
+## Katmanlar
+
+```
+#stage
+ ├─ <canvas id="world">  three.js diorama (sahne alanı, üst 160/270)
+ └─ <canvas id="game">   2D arayüz (şeffaf üst kısım + alt panel)
+```
+
+- **Konumların kaynağı hâlâ `layout.ts`.** Dünya, her karakteri layout'un verdiği ekran noktasının arkasındaki derinlik düzlemine yerleştiriyor (`World3D.at(sx, sy, z)`). Böylece tıklama kutuları ile çizilen karakter hep üst üste düşüyor.
+- WebGL yoksa (ya da `?flat` ile) eski 2D piksel sahne çiziliyor.
+
+## Karakterler: kâğıt kuklalar (`src/render/art.ts`)
+
+Her karakter ayrı dokulardan oluşan bir kukla: **kafa, kırpan kafa, gövde, silah, kalkan, sırt eşyası (pelerin/sadak), iki ayak**. Görünüm bir veri tablosu (`LOOKS`): miğfer tipi, göz tipi, renkler, silah, kalkan, pelerin. Yeni bir karakter = tabloya bir satır.
+
+Çizim kuralları:
+- Büyük kafa (boyun ~%45'i), yuvarlak hatlar.
+- Her şeklin etrafında koyu mürekkep kontur (`#1b1020`).
+- Düz renk + sağ alta tek gölge bandı (ışık sol üstten).
+- Dostlar: iri siyah gözler + parlama noktası + yanak pembesi. Düşmanlar: çatık kaşlar. Lanetli/boss: parlayan gözler (gece bloom ile ışıldar).
+
+Karakter sayfası: `npm run dev` → `/artsheet.html` (tüm parçalar, pivot noktaları, ikonlar).
+
+## Hareketler (`src/render3d/puppet.ts`)
+
+Saf fonksiyonlar, testli (`tests/puppet.test.ts`). Animasyon ilkeleri:
+
+| Hareket | Ne oluyor |
+|---------|-----------|
+| Bekleme | Nefes alma (gövde esner), kafa gövdeden biraz geride sallanır, rastgele göz kırpma |
+| Yürüme | Zıplayarak adım + yalpalama; yere değince basılma (squash), havada uzama; ayaklar sırayla; pelerin dalgalanır |
+| Kılıç/balta | Önce geri çekilip silahı kaldırma (hazırlık) → hızlı savuruş + öne atılma (lekeli kare) → takip → yerine oturma |
+| Ok/arbalet | Çekerken geri yaslanma, bırakınca geri tepme; ok yay çizerek uçar |
+| Mancınık | Kol daha da geri gerilir, savrulur, sallanarak durur; taş kavisle uçar, düştüğü yerde toz |
+| Simyacı | Kafa üstünden şişe fırlatma; yeşil patlama |
+| Rahip | Çömelip asasını kaldırma, hedefte yeşil-altın ışıltı |
+| Vurulma | Beyaz parlama, ezilme-esneme, geri itilme; hazırlanan bir savuruşu bölmez |
+| Ortaya çıkma | Aşağıdan yaylanarak büyüme (hedefi aşıp yerine oturur) |
+| Ölüm | Kukla parçalanır: kafa, gövde, silah Rapier fiziğiyle savrulur ve yerde yuvarlanır, ruh ışığı yükselir |
+| Bayılma | Birim yana devrilir, solar; ertesi gün kalkar |
+| Zafer | Gece kazanılınca birimler sevinçle zıplar |
+| Koçbaşı | Tekerler döner, geri çekilip kapıya hücum eder |
+
+Her karakterin kendi zaman kayması var, kalabalık hep birlikte aynı anda hareket etmez.
+
+## Sahne (`src/render3d/world.ts`)
+
+- Kamera 30° yukarıdan bakar. Karakterler kameraya doğru yatırılmış kâğıt kesikler gibi durur, altlarında yumuşak gölge vardır.
+- Toon (kademeli) gölgeli taş sur, dişli bedenler, ahşap kapı (hasar aldıkça çatlak dokusu, kırılınca tahtalar fizikle saçılır), kırmızı külahlı kule, kralın penceresi (kral yaralanınca kırmızı yanar).
+- Çam ağaçları, mezar taşları, kırmızı mantarlar, kayalar, hendek, sancaklar.
+- **Gündüz ↔ gece** yumuşak geçiş: gökyüzü, sis, ışık rengi, karakter tonu. Gece meşaleler parlar, ateş böcekleri ve kıvılcımlar çıkar, yıldızlar yanar.
+- Efektler: bloom, vinyet, hafif doygunluk ve kontrast, film greni. Boss ölümü, kapının kırılması ve fermanlarda renk kayması (chromatic aberration).
+
+## Değiştirmek istersen
+
+- Renkler / kıyafetler: `art.ts` → `LOOKS` ve `P` paleti.
+- Hareketin hızı ya da şiddeti: `puppet.ts` → `ACTION_DUR` ve `keys(...)` değerleri.
+- Işık ve sis: `world.ts` → `updateEnvironment`.
+- Gerçek çizimlere (PNG) geçiş: `rigFor(key)` aynı parçaları PNG'den dönerse oyunun geri kalanı hiç değişmez.

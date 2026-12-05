@@ -23,7 +23,9 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 | 13 | Faiz ekonomisi (biriktir ya da çevir) | ✅ |
 | 14 | Masaüstü (Electron) kabuğu, gömülü yazı tipi, Steam notları | ✅ hazır, senin bilgisayarında denenmeli |
 | 15 | Fuzz testi (54 bin rastgele komut), tıklamayla oynayan tarayıcı testi | ✅ |
-| — | Kalıcı sanat | ⏳ senin kararın |
+| 16 | Sanat: 2.5D "karanlık masal kitabı" sahnesi (three.js + postprocessing), 20 kâğıt kukla karakter, ortaçağ yazı tipi | ✅ |
+| 17 | Hareketler: zıplayan yürüyüş, hazırlıklı saldırılar, vurulma/ezilme, fizikle parçalanan ölümler (Rapier) | ✅ |
+| — | Kalıcı (elle çizilmiş) sanat | ⏳ istersen: kod çizimleri PNG ile değiştirilebilir |
 | — | Gerçek oyuncu testi | ⏳ senin sıran |
 
 **Zevk değerlendirmesi:** [07-zevk-degerlendirmesi.md](07-zevk-degerlendirmesi.md)
