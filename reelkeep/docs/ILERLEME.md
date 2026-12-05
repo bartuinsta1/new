@@ -13,7 +13,7 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 | 3 | Rölikler (14 adet, geceden sonra 3'ten 1) ve Kraliyet Fermanı (3 adet, gecede 1 kez) | ✅ | +12 |
 | 4 | Hanedan: Şan, aile hazinesi (miras rölik), hazine (başlangıç altını), varis isimleri, tarayıcıda kayıt | ✅ | +6 |
 | 5 | Ses: 30 efekt, olaylardan anında üretiliyor (dosya yok), M ile aç/kapa | ✅ | +2 |
-| 6 | Başlangıç ekranı (Hanedan ekranı) ✅ · ipuçları ⏳ | ◐ | |
+| 6 | Başlangıç ekranı (Hanedan) ve 8 adımlı ilk oyun ipuçları (bir kez görülür, tarayıcıda saklanır) | ✅ | +2 |
 | 7 | 2. ve 3. Perde (15 gece), 5 yeni düşman (arbaletçi, şaman, zırhlı, Veba Anası, Kara Şövalye), Sonsuz mod, öfke sayacı | ✅ | +7 |
 | 8 | Denge turu 1: bot %80,5 → %62; ölümler 9. ve 13-15. gecelere yayıldı, ilk gece yumuşatıldı | ✅ | |
 

@@ -47,6 +47,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `src/render/sprites.ts` | **Sanat** (geçici piksel çizimler) | Evet |
 | `src/render/layout.ts` | Ekran konumları | Hayır |
 | `src/render/draw.ts` | Ortak yazı/buton çizimi | Evet |
+| `src/render/hints.ts` | İlk oyun ipuçları: koşul görülüp ortadan kalkınca bir daha çıkmaz (saf, test edilir) | Hayır |
 | `src/render/title.ts` | Başlangıç (Hanedan) ekranı | Evet |
 | `src/audio/cues.ts` | **Ses haritası**: hangi olay hangi sesi çalar + ses tarifleri (saf veri, test edilir). Gerçek ses dosyalarına geçerken sadece oynatıcı değişir | Hayır |
 | `src/audio/sfx.ts` | WebAudio oynatıcı, EventBus'ı dinler | Evet |
@@ -73,6 +74,7 @@ Amaç: her parça birbirine **tek bir yoldan** bağlı olsun. Bir bug çıktığ
 | `acts.test.ts` | 3 perde/boss yapısı, zırh, şaman iyileştirmesi, Sonsuz mod zorlaşması |
 | `dynasty.test.ts` | Şan hesabı, kayıt bozulmasına dayanıklılık, hazine/miras, miraslı oyunun birebir tekrar oynatılması |
 | `audio.test.ts` | Ses tarifleri geçerli, tam bir oyunda önemli anlar sessiz kalmıyor |
+| `hints.test.ts` | İpuçları sırayla çıkıp kayboluyor |
 | `relics.test.ts` | Her rölik etki tipi, seçim zorunluluğu, tekrar teklif edilmeme, 3 fermanın davranışı |
 | `sim.test.ts` | Bot 200 tam oyun oynar: çökme yok, NaN yok, her gece biter + **denge raporu** + Demirci'nin etkisi (kullanan bot kullanmayandan iyi mi?) + tekrar oynatma birebir aynı |
 

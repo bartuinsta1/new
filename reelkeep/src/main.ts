@@ -14,6 +14,7 @@ import {
   relicCardRect, vaultRect, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
+import { HintTracker } from './render/hints';
 import { drawTitle, type TitleView } from './render/title';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -23,7 +24,7 @@ const params = new URLSearchParams(location.search);
 let game: Game;
 let fx: Fx;
 let renderer: Renderer;
-const ui: UiState = { selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false, endNote: '' };
+const ui: UiState = { selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false, endNote: '', hint: '' };
 
 // ---------- Hanedan: the dynasty lives in localStorage, between runs ----------
 const SAVE_KEY = 'reelkeep.dynasty.v1';
@@ -35,6 +36,8 @@ function saveDynasty() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(title.dynasty)); } catch { /* private mode: play without saving */ }
 }
 let screen: 'title' | 'game' = 'title';
+const HINTS_KEY = 'reelkeep.hints';
+const hints = new HintTracker(new Set((() => { try { return JSON.parse(localStorage.getItem(HINTS_KEY) ?? '[]') as string[]; } catch { return []; } })()));
 const MUTE_KEY = 'reelkeep.muted';
 const sfx = new Sfx((() => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } })());
 addEventListener('pointerdown', () => sfx.unlock());
@@ -259,6 +262,9 @@ function frame(now: number) {
     drawTitle(ctx, DEFAULT_CONTENT, title, ui);
     return void requestAnimationFrame(frame);
   }
+  const h = hints.update(game.state);
+  ui.hint = h.hint?.text ?? '';
+  if (h.changed) try { localStorage.setItem(HINTS_KEY, JSON.stringify([...hints.seen])); } catch { /* ignore */ }
   if (game.state.phase === 'night') {
     acc += dt * ui.speed * TICKS_PER_SECOND;
     const ticks = Math.floor(acc);

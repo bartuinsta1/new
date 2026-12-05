@@ -1,0 +1,55 @@
+// First-run hints. Pure: reads RunState, never changes it. A hint shows while
+// its condition holds; once it has been shown and the condition turns false
+// (the player did the thing), it is marked seen and never shown again.
+
+import type { RunState } from '../core/types';
+
+export interface Hint {
+  id: string;
+  text: string;
+  when: (s: RunState) => boolean;
+}
+
+const placed = (s: RunState) => s.units.some((u) => u.alive && u.slot !== 'bench');
+const benched = (s: RunState) => s.units.some((u) => u.slot === 'bench');
+const pairOnBench = (s: RunState) => {
+  const seen = new Set<string>();
+  for (const u of s.units) {
+    const k = `${u.def}:${u.tier}`;
+    if (seen.has(k)) return true;
+    seen.add(k);
+  }
+  return false;
+};
+
+export const HINTS: Hint[] = [
+  { id: 'relic', text: 'Bir rölik seç: bu koşu boyunca kalıcı bir güç verir.', when: (s) => s.phase === 'day' && s.relicChoices.length > 0 },
+  { id: 'spin', text: 'ÇEVİR (Boşluk): 3+ aynı sembol ya da bir hat, birim çağırır.', when: (s) => s.phase === 'day' && s.stats.spins === 0 },
+  { id: 'place', text: 'Yedekteki birime tıkla, sonra kaledeki parlayan bir yuvaya.', when: (s) => s.phase === 'day' && benched(s) && !placed(s) },
+  { id: 'merge', text: 'Aynı birimden 3 tane olunca birleşip bir kademe yükselir.', when: (s) => s.phase === 'day' && s.stats.merges === 0 && pairOnBench(s) },
+  { id: 'curse', text: 'Kafatası lanet getirir: bu gece düşmanların canı daha yüksek.', when: (s) => s.phase === 'day' && s.curse > 0 },
+  { id: 'night', text: 'Hazırsan GECEYİ BAŞLAT (Enter). Gece birimler kendi savaşır.', when: (s) => s.phase === 'day' && s.night === 1 && placed(s) && s.stats.spins >= 3 },
+  { id: 'edict', text: 'Zor anda FERMAN (F): her gece bir kez okunur.', when: (s) => s.phase === 'night' && !s.edictUsed && s.enemies.length >= 4 },
+  { id: 'forge', text: 'DEMİRCİ (D): çarka sembol ekle, işe yaramayanı sök. Güçlü çark burada kurulur.', when: (s) => s.phase === 'day' && s.night >= 2 && !s.relicChoices.length },
+];
+
+export class HintTracker {
+  private shown = new Set<string>();
+  constructor(public seen: Set<string>) {}
+
+  /** The hint to show now, updating which hints are done. Returns true in `changed` when `seen` grew. */
+  update(s: RunState): { hint: Hint | null; changed: boolean } {
+    let changed = false;
+    for (const id of this.shown) {
+      const h = HINTS.find((x) => x.id === id)!;
+      if (!h.when(s)) {
+        this.shown.delete(id);
+        this.seen.add(id);
+        changed = true;
+      }
+    }
+    const hint = HINTS.find((h) => !this.seen.has(h.id) && h.when(s)) ?? null;
+    if (hint) this.shown.add(hint.id);
+    return { hint, changed };
+  }
+}

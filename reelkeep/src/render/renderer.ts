@@ -13,7 +13,8 @@ import {
 } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
 
-export { FONT } from './draw';
+import { FONT } from './draw';
+export { FONT };
 
 export interface UiState {
   selected: number | null;
@@ -24,6 +25,8 @@ export interface UiState {
   forgeOpen: boolean;
   /** glory earned, shown on the end screen */
   endNote: string;
+  /** first-run hint text, empty when none */
+  hint: string;
 }
 
 export class Renderer {
@@ -380,6 +383,17 @@ export class Renderer {
         this.label(`Can ${st.maxHp} · ${def.role === 'healer' ? 'İyileştirme' : 'Saldırı'} ${st.atk} · Menzil ${st.range}`, 8, 43, C.w!, 7);
         this.label(zones ? `Güçlü olduğu yer: ${zones}` : 'Lanetli: her gece krala 1 hasar', 8, 54, def.upkeepKingDamage ? C.R! : C.S!, 7);
       }
+    }
+    // first-run hint
+    if (ui.hint && !ui.forgeOpen && !s.relicChoices.length && (s.phase === 'day' || s.phase === 'night')) {
+      x.font = `7px ${FONT}`;
+      const w = Math.ceil(x.measureText(ui.hint).width) + 20;
+      const hx = Math.round(W / 2 - w / 2);
+      const pulse = 0.75 + 0.25 * Math.sin(ui.time * 4);
+      x.fillStyle = 'rgba(14,11,20,0.9)'; x.fillRect(hx, 145, w, 13);
+      x.strokeStyle = C.g!; x.globalAlpha = pulse; x.strokeRect(hx + 0.5, 145.5, w - 1, 12); x.globalAlpha = 1;
+      this.label('?', hx + 6, 154, C.G!, 8, 'center');
+      this.label(ui.hint, hx + 13, 154, C.w!, 7);
     }
     // toast
     if (this.fx.toast.age < 2.5 && this.fx.toast.text) {
