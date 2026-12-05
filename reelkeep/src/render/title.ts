@@ -188,6 +188,17 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   } else {
     shadowText(x, d.vault.length ? 'Bir rölike tıkla: yeni hükümdar onunla başlar.' : 'Hazine boş. Gecelerden şan kazan, rölik aç.', P.x + P.w / 2, ty + 4, U.creamDim, uiFont(7), 'center');
   }
+  // Kader Zarı: the die this ruler inherits
+  const dy = P.y + P.h - 16;
+  shadowText(x, 'KADER ZARI', P.x + 14, dy + 8, U.creamDim, uiFont(6));
+  d.die.forEach((f, i) => {
+    const fx = P.x + 64 + i * 15;
+    x.fillStyle = U.cream; x.beginPath(); x.roundRect(fx, dy, 13, 13, 2.5); x.fill();
+    x.strokeStyle = U.ink; x.lineWidth = 1; x.stroke();
+    const sym = content.symbols.find((q) => q.id === f);
+    if (sym) sprite(x, sym.sprite, fx + 1.5, dy + 1.5, 10, 10);
+  });
+  shadowText(x, 'günde bir atış', P.x + 64 + 6 * 15 + 4, dy + 8, U.mute, uiFont(6));
   if (v.message) {
     x.font = uiFont(7);
     const mw = Math.min(P.w - 12, x.measureText(v.message).width + 24);

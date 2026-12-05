@@ -10,19 +10,20 @@ import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
-import { DIFFICULTIES, DIFFICULTY_ORDER, loadDynasty, recordRun, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
+import { DIFFICULTIES, DIFFICULTY_ORDER, engraveDie, inheritOffers, loadDynasty, recordRun, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
 import { Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
 import { drawTitle, type TitleView } from './render/title';
 import { setUiClock } from './render/ui';
 import { World3D } from './render3d/world';
+import { rulerLook } from './render/art';
 
 // canvas text does not trigger @font-face loading by itself on every browser
 void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
@@ -163,14 +164,24 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   credited = 0;
   savedLogLength = game.log.length;
   ui.endNote = '';
+  ui.inherit = undefined;
   sfx.attach(game);
   const debug = !!report && mode === 'debug';
   game.bus.on('phaseChanged', (e) => {
-    if (!debug && (e.phase === 'victory' || e.phase === 'defeat')) creditRun();
+    if (!debug && (e.phase === 'victory' || e.phase === 'defeat')) {
+      creditRun();
+      // the throne passes on: the ruler may carve one face of the die for the heir (once per run)
+      if (!ui.inherit) ui.inherit = { offers: inheritOffers(game.state, DEFAULT_CONTENT), done: null, die: [...title.dynasty.die] };
+    }
     if (!debug) saveRun();
   });
   fx = new Fx(game, (uid) => renderer.unitPos(uid));
   fx.reel.play = (c) => sfx.play(c);
+  fx.reel.externalDie = !!world;
+  if (world) {
+    world.rulerKey = rulerLook(title.dynasty.ruler);
+    world.onDieLand = (p) => fx.reel.dieLand(p);
+  }
   sfx.gate = (c) => fx.reel.holds(c);
   renderer = new Renderer(ctx, game, fx, !!world);
   world?.attach(game, fx);
@@ -307,6 +318,16 @@ canvas.addEventListener('click', (e) => {
   const s = game.state;
   if (inRect(BTN_PAUSE, p.x, p.y) && s.phase !== 'victory' && s.phase !== 'defeat') return void (paused = true, ui.confirmAbandon = false);
   if (s.phase === 'victory' && inRect(BTN_ENDLESS, p.x, p.y)) return void game.dispatch({ type: 'continueEndless' });
+  if ((s.phase === 'victory' || s.phase === 'defeat') && ui.inherit && !ui.inherit.done) {
+    const j = ui.inherit.offers.findIndex((_, k) => inRect(inheritRect(k), p.x, p.y));
+    if (j >= 0) {
+      const sym = ui.inherit.offers[j]!;
+      title.dynasty = engraveDie(title.dynasty, sym, DEFAULT_CONTENT);
+      saveDynasty();
+      ui.inherit = { ...ui.inherit, done: sym, die: [...title.dynasty.die] };
+      return;
+    }
+  }
   if (s.phase === 'victory' || s.phase === 'defeat') return toTitle();
   if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
     const j = s.relicChoices.findIndex((_, k) => inRect(relicCardRect(k), p.x, p.y));
@@ -314,6 +335,7 @@ canvas.addEventListener('click', (e) => {
     return;
   }
   if (inRect(BTN_SPIN, p.x, p.y)) return void game.dispatch({ type: 'spin' });
+  if (inRect(BTN_DIE, p.x, p.y)) return void game.dispatch({ type: 'throwDie' });
   if (inRect(BTN_FORGE, p.x, p.y)) {
     ui.selected = null;
     return void (ui.forgeOpen = s.phase === 'day' && !ui.forgeOpen);
@@ -369,6 +391,7 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
   else if (e.key === 'Enter') game.dispatch({ type: 'startNight' });
   else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: 'edict' });
+  else if (e.key === 'z' || e.key === 'Z') game.dispatch({ type: 'throwDie' });
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
   else if (e.key === 'Delete' || e.key === 's' || e.key === 'S') sellSelected();
   else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {

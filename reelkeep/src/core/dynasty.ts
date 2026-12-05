@@ -3,7 +3,7 @@
 // localStorage. A run only learns about the dynasty through RunOptions, which
 // are part of the bug report, so replays stay exact.
 
-import type { Content, RelicId, RunState } from './types';
+import type { Content, RelicId, RunState, SymbolId } from './types';
 
 export const DYNASTY_VERSION = 1;
 
@@ -18,7 +18,13 @@ export interface Dynasty {
   vault: RelicId[]; // relics the family owns; one can be taken as an heirloom
   treasury: number; // level: each gives +treasuryGold starting gold
   difficulty: Difficulty; // last chosen
+  /** Kader Zarı: six faces, handed from ruler to heir. */
+  die: SymbolId[];
 }
+
+/** The first ruler's die: mostly humble faces, one crown, one skull. */
+export const DEFAULT_DIE: SymbolId[] = ['coin', 'coin', 'shield', 'spear', 'skull', 'crown'];
+export const DIE_FACES = 6;
 
 /** What a new run starts with. Recorded in the bug report. */
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -33,6 +39,8 @@ export interface RunOptions {
   difficulty?: Difficulty;
   heirloom?: RelicId;
   bonusGold?: number;
+  /** The die this ruler inherited (default DEFAULT_DIE). */
+  die?: SymbolId[];
 }
 
 export const DYNASTY_RULES = {
@@ -50,7 +58,7 @@ export const DYNASTY_RULES = {
 };
 
 export function newDynasty(): Dynasty {
-  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal' };
+  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE] };
 }
 
 /** Accept anything (old save, garbage) and return a valid dynasty. */
@@ -67,6 +75,8 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.bestNight = num(r.bestNight) ?? 0;
   d.treasury = Math.min(DYNASTY_RULES.treasuryMax, num(r.treasury) ?? 0);
   d.difficulty = r.difficulty && r.difficulty in DIFFICULTIES ? r.difficulty : 'normal';
+  const syms = new Set(content.symbols.map((x) => x.id));
+  if (Array.isArray(r.die) && r.die.length === DIE_FACES && r.die.every((f) => typeof f === 'string' && syms.has(f))) d.die = [...r.die];
   const known = new Set(content.relics.map((x) => x.id));
   d.vault = Array.isArray(r.vault) ? [...new Set(r.vault.filter((id): id is string => typeof id === 'string' && known.has(id)))] : [];
   return d;
@@ -105,6 +115,7 @@ export function recordRun(d: Dynasty, s: RunState, totalNights: number, already 
       ruler: d.ruler + (first ? 1 : 0),
       bestNight: Math.max(d.bestNight, nightsSurvived(s)),
       vault: [...d.vault],
+      die: [...d.die],
     },
   };
 }
@@ -143,6 +154,7 @@ export function runOptions(d: Dynasty, heirloom?: RelicId): RunOptions {
   if (heirloom && d.vault.includes(heirloom)) o.heirloom = heirloom;
   if (d.treasury) o.bonusGold = d.treasury * DYNASTY_RULES.treasuryGold;
   if (d.difficulty !== 'normal') o.difficulty = d.difficulty;
+  if (d.die.join() !== DEFAULT_DIE.join()) o.die = [...d.die];
   return o;
 }
 
@@ -154,4 +166,39 @@ export function rulerName(d: Dynasty): string {
   const name = NAMES[i % NAMES.length]!;
   const nth = Math.floor(i / NAMES.length);
   return `${ROMAN[nth] ?? nth + 1}. ${name}`;
+}
+
+// ---------- Kader Zarı inheritance ----------
+
+/** How much a face is worth when choosing which one the heir replaces (skull is worst). */
+export function faceValue(id: SymbolId, content: Content): number {
+  const s = content.symbols.find((x) => x.id === id);
+  if (!s || s.kind === 'curse') return -1;
+  return s.price ?? 0;
+}
+
+/** The face an engraving replaces: the weakest, leftmost on ties. */
+export function weakestFace(die: SymbolId[], content: Content): number {
+  let best = 0;
+  die.forEach((f, i) => { if (faceValue(f, content) < faceValue(die[best]!, content)) best = i; });
+  return best;
+}
+
+/**
+ * What a dying ruler may carve into the die for the heir: the three symbols the
+ * reel held most of this run (no curses), strongest first on ties.
+ */
+export function inheritOffers(s: RunState, content: Content): SymbolId[] {
+  return Object.entries(s.pool)
+    .filter(([id, n]) => n > 0 && content.symbols.find((x) => x.id === id)?.kind !== 'curse')
+    .sort((a, b) => b[1] - a[1] || faceValue(b[0], content) - faceValue(a[0], content) || a[0].localeCompare(b[0]))
+    .slice(0, 3)
+    .map(([id]) => id);
+}
+
+/** Carve `symbol` over the weakest face. */
+export function engraveDie(d: Dynasty, symbol: SymbolId, content: Content): Dynasty {
+  const die = [...d.die];
+  die[weakestFace(die, content)] = symbol;
+  return { ...d, die };
 }

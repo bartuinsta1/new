@@ -4,6 +4,7 @@
 import { icon } from './art';
 import { inRect, type Rect } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
+import { glyph, type Glyph } from './glyphs';
 import { brush, diamond, hoverAmt, shadowText, U } from './ui';
 
 export const FONT = '"Grenze", Georgia, serif';
@@ -19,7 +20,14 @@ export function label(x: CanvasRenderingContext2D, text: string, px: number, py:
   x.fillText(text, Math.round(px), Math.round(py));
 }
 
-export function button(x: CanvasRenderingContext2D, r: Rect, text: string, enabled: boolean, p: Pointer, color: string, size = 8) {
+export interface ButtonOpts {
+  /** Icon drawn left of the text (or above it on small square-ish buttons). */
+  icon?: Glyph;
+  /** Second, smaller line: cost or keyboard key. */
+  sub?: string;
+}
+
+export function button(x: CanvasRenderingContext2D, r: Rect, text: string, enabled: boolean, p: Pointer, color: string, size = 8, opts: ButtonOpts = {}) {
   // Occult storybook plate: ink frame, dark body, hairline cream border,
   // a crimson brush sweeps in on hover. Red/blue "primary" buttons keep a
   // dark-red body so the main action stands out.
@@ -38,7 +46,25 @@ export function button(x: CanvasRenderingContext2D, r: Rect, text: string, enabl
   x.strokeRect(r.x + 2.5, r.y + 2.5, r.w - 5, r.h - 5);
   if (enabled && r.h >= 20) for (const cx of [r.x + 2.5, r.x + r.w - 2.5]) diamond(x, cx, r.y + r.h / 2, 2, primary || a > 0.5 ? U.cream : U.red, U.ink, 0.6);
   x.restore();
-  shadowText(x, text, r.x + r.w / 2, r.y + r.h / 2 + Math.round(size * 0.38), enabled ? (gold && a < 0.5 ? U.gold : U.cream) : U.mute, font(size), 'center');
+  const tc = enabled ? (gold && a < 0.5 ? U.gold : U.cream) : U.mute;
+  const ic = enabled ? (gold ? U.gold : U.cream) : U.mute;
+  const lift = a * 1; // the content rises a hair on hover
+  if (opts.icon && r.w < 60) {
+    // small button: icon on top, tiny caption under it
+    glyph(x, opts.icon, r.x + r.w / 2, r.y + r.h / 2 - 4 - lift, 10, ic);
+    shadowText(x, text, r.x + r.w / 2, r.y + r.h - 4, tc, font(Math.min(size, 6)), 'center');
+    return;
+  }
+  const isz = Math.min(14, r.h - 10);
+  x.font = font(size);
+  const tw = x.measureText(text).width;
+  const gap = opts.icon ? isz + 5 : 0;
+  const left = r.x + r.w / 2 - (tw + gap) / 2;
+  if (opts.icon) glyph(x, opts.icon, left + isz / 2, r.y + r.h / 2 - lift, isz, ic);
+  if (opts.sub) {
+    shadowText(x, text, left + gap, r.y + r.h / 2 - 1 - lift, tc, font(size), 'left');
+    shadowText(x, opts.sub, left + gap, r.y + r.h / 2 + 8 - lift, enabled ? (primary ? U.gold : U.creamDim) : U.mute, font(6), 'left');
+  } else shadowText(x, text, left + gap, r.y + r.h / 2 + Math.round(size * 0.38) - lift, tc, font(size), 'left');
 }
 
 /** Draw a sprite key: the high-res storybook art when it exists, else the pixel sprite. Size defaults to the pixel sprite's. */

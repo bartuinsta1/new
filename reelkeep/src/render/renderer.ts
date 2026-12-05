@@ -4,13 +4,15 @@
 import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
+import { weakestFace } from '../core/dynasty';
 import { enemyInfo, nightPreview, sortPreview, symbolInfo, unitInfo, type Info } from '../core/describe';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
-import { button as drawButton, label as drawLabel, sprite as drawSprite, wrap as drawWrap } from './draw';
+import { button as drawButton, label as drawLabel, sprite as drawSprite, wrap as drawWrap, type ButtonOpts } from './draw';
+import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -33,6 +35,8 @@ export interface UiState {
   paused: boolean;
   confirmAbandon: boolean;
   volume: number;
+  /** End screen: Kader Zarı inheritance (offers, and the symbol carved once chosen) */
+  inherit?: { offers: string[]; done: string | null; die: string[] };
 }
 
 export class Renderer {
@@ -290,15 +294,40 @@ export class Renderer {
 
     // buttons
     const day = s.phase === 'day';
-    this.button(BTN_SPIN, `ÇEVİR · ${this.game.spinCost()} altın`, day && s.gold >= this.game.spinCost(), ui, C.r!, 9);
-    if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length, ui, C.p!, 9);
+    const cost = this.game.spinCost();
+    this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
+    this.dieButton(ui);
+    if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
     else {
       const edict = this.game.reg.edict(s.edict);
-      this.button(BTN_NIGHT, s.edictUsed ? `${edict.name} okundu` : `FERMAN: ${edict.name}`, s.phase === 'night' && !s.edictUsed, ui, C.g!);
+      this.button(BTN_NIGHT, s.edictUsed ? 'FERMAN OKUNDU' : `FERMAN: ${edict.name}`, s.phase === 'night' && !s.edictUsed, ui, C.g!, 8, { icon: 'scroll', sub: s.edictUsed ? 'yarın gece yine' : 'gecede bir kez · F' });
     }
-    this.button(BTN_SPEED, `×${ui.speed}`, true, ui, C.p!);
-    this.button(BTN_SELL, 'SAT', day && ui.selected !== null, ui, C.n!);
-    this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'DEMİRCİ', day, ui, C.m!);
+    this.button(BTN_SPEED, `HIZ ×${ui.speed}`, true, ui, C.p!, 8, { icon: 'speed' });
+    this.button(BTN_SELL, 'SAT', day && ui.selected !== null, ui, C.n!, 8, { icon: 'sell' });
+    this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'DEMİRCİ', day, ui, C.m!, 8, { icon: ui.forgeOpen && day ? 'close' : 'anvil' });
+  }
+
+  /** Kader Zarı button: a die that shows the face it landed on until the next spin. */
+  private dieButton(ui: UiState) {
+    const x = this.ctx;
+    const s = this.game.state;
+    const r = BTN_DIE;
+    const ready = s.phase === 'day' && !s.dieThrown && !s.fate;
+    this.button(r, '', ready, ui, C.g!, 8);
+    const t = ui.time;
+    if (s.fate) {
+      // the face waits: its symbol sits in a gold-rimmed die
+      const bob = Math.sin(t * 4) * 1;
+      x.fillStyle = U.cream; x.beginPath(); x.roundRect(r.x + 6, r.y + 4 + bob, 22, 22, 4); x.fill();
+      x.strokeStyle = U.gold; x.lineWidth = 1.5; x.stroke();
+      drawSprite(x, this.game.reg.symbol(s.fate).sprite, r.x + 8, r.y + 6 + bob, 18, 18);
+    } else {
+      const wob = ready ? Math.sin(t * 5) * 0.12 : 0;
+      x.save(); x.translate(r.x + r.w / 2, r.y + r.h / 2 - 3); x.rotate(wob);
+      glyph(x, 'die', 0, 0, 14, ready ? U.gold : U.mute);
+      x.restore();
+      shadowText(x, ready ? 'ZAR' : 'atıldı', r.x + r.w / 2, r.y + r.h - 4, ready ? U.gold : U.mute, font(6), 'center');
+    }
   }
 
   /** Small-caps section label in the bottom panel. */
@@ -306,8 +335,8 @@ export class Renderer {
     shadowText(this.ctx, text, px, py, U.creamDim, font(6));
   }
 
-  private button(r: Rect, text: string, enabled: boolean, ui: UiState, color: string, size = 8) {
-    drawButton(this.ctx, r, text, enabled, ui, color, size);
+  private button(r: Rect, text: string, enabled: boolean, ui: UiState, color: string, size = 8, opts?: ButtonOpts) {
+    drawButton(this.ctx, r, text, enabled, ui, color, size, opts);
   }
 
   // ---------- Relics ----------
@@ -525,6 +554,24 @@ export class Renderer {
     for (let i = 0; i < 9; i++) {
       if (inRect(reelCellRect(i), hx, hy) && s.grid[i]) return symbolInfo(g, s.grid[i]!);
     }
+    return this.buttonInfo(hx, hy);
+  }
+
+  /** What each button does, in plain words (shown on hover). */
+  private buttonInfo(hx: number, hy: number): Info | null {
+    const g = this.game;
+    const s = g.state;
+    const day = s.phase === 'day';
+    const faces = s.die.map((f) => g.reg.symbol(f).name).join(', ');
+    const tips: [Rect, Info['title'], string[], Info['color']?][] = [
+      [BTN_SPIN, 'Çevir (Boşluk)', [`${g.spinCost()} altın öde, çark dönsün.`, 'Bir hatta 3 aynı sembol ya da her yerde 3+ birim sembolü', 'yedeğe asker çağırır. Altın sembolü para verir,', 'kafatası bu geceki düşmanları güçlendirir.']],
+      [BTN_DIE, 'Kader Zarı (Z)', ['Hükümdarın zarı: günde bir kez, bedava.', 'Çıkan sembol sonraki çevirmede çarkın tam ortasına', 'oturur; orta hücre dört hatta birden sayılır.', `Yüzler: ${faces}.`, 'Zar varisten varise geçer: ölürken bir yüzünü kazırsın.'], 'gold'],
+      [BTN_NIGHT, day ? 'Geceyi Başlat (Enter)' : 'Ferman (F)', day ? ['Düşmanlar yoldan gelir; birimlerin kendi savaşır.', 'Hazır değilsen önce çevir ve yerleştir.'] : [g.reg.edict(s.edict).desc, 'Her gece yalnız bir kez okunur.'], day ? 'red' : 'gold'],
+      [BTN_SPEED, 'Savaş Hızı', ['Gecenin akış hızı: ×1 → ×2 → ×4.']],
+      [BTN_SELL, 'Sat (S)', ['Seçili birimi altına çevirir.', 'Önce bir birime tıkla. Sağ tık da satar.']],
+      [BTN_FORGE, 'Demirci (D)', ['Çarkına yeni sembol al, işe yaramayanı sök,', 'sevdiğin sembolü varakla (iki kat sayılır).']],
+    ];
+    for (const [r, title, lines, color] of tips) if (inRect(r, hx, hy)) return { title, lines, color: color ?? 'gold' } as Info;
     return null;
   }
 
@@ -659,6 +706,41 @@ export class Renderer {
     });
   }
 
+  /** "Zar mirası": the ruler's die, the face the heir will replace, and what can be carved there. */
+  private inheritRow(ui: UiState) {
+    const x = this.ctx;
+    const inh = ui.inherit!;
+    const reg = this.game.reg;
+    const die = inh.die;
+    const weakest = weakestFace(die, reg.content);
+    const lx = W / 2 - 152;
+    shadowText(x, inh.done ? 'VARİSİN ZARI' : 'ZAR MİRASI · bir yüz kazı', lx, 184, U.creamDim, font(6));
+    const hov = inh.done ? -1 : inh.offers.findIndex((_, j) => inRect(inheritRect(j), ui.hoverX, ui.hoverY));
+    die.forEach((f, i) => {
+      const r = { x: lx + i * 20, y: 188, w: 18, h: 18 };
+      const target = !inh.done && i === weakest;
+      x.fillStyle = U.cream; x.beginPath(); x.roundRect(r.x, r.y, r.w, r.h, 3); x.fill();
+      x.strokeStyle = target ? U.redHi : U.ink; x.lineWidth = target ? 1.5 : 1; x.stroke();
+      const sym = target && hov >= 0 ? inh.offers[hov]! : f;
+      x.save();
+      if (target && hov < 0) x.globalAlpha = 0.55 + 0.25 * Math.sin(ui.time * 5);
+      drawSprite(x, reg.symbol(sym).sprite, r.x + 2, r.y + 2, 14, 14);
+      x.restore();
+    });
+    if (inh.done) {
+      shadowText(x, `${reg.symbol(inh.done).name} kazındı · varis bu zarla başlar`, W / 2 + 34, 201, U.gold, font(7), 'left');
+      return;
+    }
+    shadowText(x, '←', W / 2 + 22, 201, U.creamDim, font(9), 'center');
+    inh.offers.forEach((id, j) => {
+      const r = inheritRect(j);
+      const h = hoverAmt(`inh:${j}`, j === hov);
+      slot(x, r, h);
+      drawSprite(x, reg.symbol(id).sprite, r.x + 4, r.y + 3 - h * 2, 18, 18);
+    });
+    if (hov >= 0) shadowText(x, `${reg.symbol(inh.offers[hov]!).name} → ${reg.symbol(die[weakest]!).name} yüzünün yerine`, W / 2 + 34, 222, U.gold, font(6), 'left');
+  }
+
   private endScreen(ui: UiState) {
     const x = this.ctx;
     const s = this.game.state;
@@ -685,7 +767,8 @@ export class Renderer {
       shadowText(x, t, cx, P.y + 36, U.cream, font(7), 'center');
     });
     this.relicGrid(s.relics, W / 2, P.y + 46, 12);
-    if (ui.endNote) shadowText(x, ui.endNote, W / 2, 184, U.gold, font(8), 'center');
+    if (ui.endNote) shadowText(x, ui.endNote, W / 2, 177, U.gold, font(8), 'center');
+    if (ui.inherit) this.inheritRow(ui);
     if (win) {
       prompt(x, BTN_ENDLESS, 'Sonsuz Moda Devam', inRect(BTN_ENDLESS, ui.hoverX, ui.hoverY), 'endless');
       shadowText(x, 'ya da hanedana dönmek için başka yere tıkla', W / 2, 246, U.creamDim, font(7), 'center');

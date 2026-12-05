@@ -17,7 +17,11 @@ export const toScreenX = (gx: number) => Math.round(8 + gx * 1.6);
 export const REEL = { x: 8, y: 166, cell: 30, gap: 2 };
 export const INFO = { x: 108, y: 166, w: 66, h: 96 };
 export const BENCH = { x: 180, y: 170, cols: 4, w: 36, h: 44 };
-export const BTN_SPIN: Rect = { x: 336, y: 168, w: 136, h: 30 };
+export const BTN_SPIN: Rect = { x: 336, y: 168, w: 100, h: 30 };
+/** Kader Zarı: the ruler's die, thrown once a day. */
+/** End screen: the symbols a dying ruler may carve into the heir's die. */
+export const inheritRect = (j: number): Rect => ({ x: W / 2 + 34 + j * 30, y: 186, w: 26, h: 24 });
+export const BTN_DIE: Rect = { x: 438, y: 168, w: 34, h: 30 };
 export const BTN_NIGHT: Rect = { x: 336, y: 202, w: 136, h: 30 };
 export const BTN_SPEED: Rect = { x: 336, y: 236, w: 44, h: 26 };
 export const BTN_SELL: Rect = { x: 382, y: 236, w: 44, h: 26 };

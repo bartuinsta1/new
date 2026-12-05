@@ -10,6 +10,7 @@
 //   world.ts    → scene, lights, castle, actors, projectiles, particles, physics debris
 
 import * as THREE from 'three';
+import { KingDie } from './kingdie';
 import {
   BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, EffectComposer, EffectPass, HueSaturationEffect,
   NoiseEffect, RenderPass, VignetteEffect, BlendFunction,
@@ -290,6 +291,11 @@ export class World3D {
   private camTarget = new THREE.Vector3();
   private ray = new THREE.Raycaster();
   private actors = new Map<string, Actor>();
+  private kingDie: KingDie | null = null;
+  /** Which ruler sits on the throne (picks the king's look). */
+  rulerKey = 'unit.ruler0';
+  /** The die settled: its logical screen position (480×160 scene space). */
+  onDieLand: (p: { x: number; y: number }) => void = () => {};
   private projectiles: Projectile[] = [];
   private particles: Particle[] = [];
   private pGeo = new THREE.BufferGeometry();
@@ -656,6 +662,15 @@ export class World3D {
     this.particles = [];
     this.debris.clear(this.scene);
     this.vfx.clear();
+    this.kingDie ??= new KingDie(this.scene, softDotCache());
+    this.kingDie.clear();
+    this.kingDie.onLand = (at) => {
+      this.vfx.star(at.clone().add(new THREE.Vector3(0, 3, 2)), 12);
+      this.vfx.shock(at.clone().setY(this.groundY), 7, 0.35);
+      this.burst(at.clone(), ['#f2c84b', '#fff2b0', '#e8dcc0'], 14, { speed: 26, grav: 40, glow: true, size: 2 });
+      this.kick = Math.max(this.kick, 0.25);
+      this.onDieLand(this.toScreen(at));
+    };
     this.game = game;
     this.fx = fx;
     const bus = game.bus;
@@ -753,7 +768,18 @@ export class World3D {
       this.burst(p.clone().add(new THREE.Vector3(0, h / 2, 2)), ['#8a5a34', '#c9a477', '#3a2a2a'], 40, { speed: 40, grav: 60, size: 2.4 });
       this.chromaKick = 1;
     });
-    on('kingDamaged', () => { this.kingHurt = 1; });
+    on('kingDamaged', () => {
+      this.kingHurt = 1;
+      const k = this.actors.get('king');
+      if (k) this.act(k, 'hurt');
+    });
+    on('dieThrown', (e) => {
+      const k = this.actors.get('king');
+      if (!k || !this.kingDie) return;
+      const at = this.act(k, 'throw');
+      const faces = game.state.die.map((f) => game.reg.symbol(f).sprite);
+      this.later(at, () => this.kingDie!.throw(this.handPos(k, 2), this.at(380, GROUND_Y, 24), faces, e.face, 13));
+    });
     on('auraPulse', (e) => {
       const a = this.actors.get(`e${e.eid}`);
       if (a) this.ring(a.pos, '#b6ff6a', 60);
@@ -998,6 +1024,7 @@ export class World3D {
     this.syncActors(dt);
     this.animateActors(dt, ui);
     this.updateProjectiles(dt);
+    this.kingDie?.update(dt);
     this.debris.step(dt, this.scene);
     this.updateEnvironment(dt, s.phase === 'night');
     this.updateParticles(dt);
@@ -1084,6 +1111,18 @@ export class World3D {
       a.state.stride = (a.state.stride ?? 0) + dt * Math.PI * CADENCE[gait] * Math.min(2.6, Math.max(0.6, a.spd / 22)) * (walking ? 1 : 0.4);
       if (e.frenzy) a.frenzy = true;
     }
+    // the ruler stands before the keep all day and night
+    let king = this.actors.get('king');
+    if (king && king.rig.key !== this.rulerKey) { this.removeActor(king); this.actors.delete('king'); king = undefined; }
+    if (!king) {
+      king = this.makeActor('king', this.rulerKey, -1, false);
+      this.actors.set('king', king);
+      this.act(king, 'pop');
+    }
+    king.seen = true;
+    king.scale = king.rig.scale * PUPPET * 1.45;
+    king.pos.copy(this.at(446, GROUND_Y, 4));
+    king.state.walking = false;
     for (const a of [...this.actors.values()]) {
       if (!a.seen) {
         // sold / benched / merged away: a little puff, no corpse

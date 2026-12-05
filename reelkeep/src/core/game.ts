@@ -7,7 +7,7 @@
 
 import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
-import { DIFFICULTIES, type RunOptions } from './dynasty';
+import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
 import { EventBus } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollOffers } from './forge';
 import { evaluateGrid, forceLine, rollGrid } from './reel';
@@ -63,6 +63,9 @@ export class Game {
       relicChoices: [],
       edict: '',
       edictUsed: false,
+      die: [...DEFAULT_DIE],
+      dieThrown: false,
+      fate: null,
       buff: { atk: 0, untilTick: 0 },
       endless: false,
       units: [],
@@ -76,6 +79,11 @@ export class Game {
     this.state.edict = this.rng.pick(content.edicts).id;
     // Hanedan: heirloom relic and treasury gold (rng-free, so the seed's rolls are unchanged)
     if (options.bonusGold) this.state.gold += options.bonusGold;
+    if (options.die) {
+      if (options.die.length !== DIE_FACES) throw new Error('A die has six faces');
+      options.die.forEach((f) => this.reg.symbol(f)); // throws on unknown id
+      this.state.die = [...options.die];
+    }
     if (options.heirloom) {
       this.reg.relic(options.heirloom); // throws on unknown id
       this.state.relics.push(options.heirloom);
@@ -224,6 +232,16 @@ export class Game {
         if (s.edictUsed) return fail('Bu gecenin fermanı okundu.');
         this.useEdict();
         return OK;
+      case 'throwDie': {
+        if (s.phase !== 'day') return fail('Zar sadece gündüz atılır.');
+        if (s.fate) return fail('Zarın hükmü bekliyor: önce çevir.');
+        if (s.dieThrown) return fail('Zar bugün atıldı.');
+        const face = this.rng.int(s.die.length);
+        s.dieThrown = true;
+        s.fate = s.die[face]!;
+        this.bus.emit({ type: 'dieThrown', face, symbol: s.fate });
+        return OK;
+      }
       case 'spin':
         if (s.phase !== 'day') return fail('Sadece gündüz çevrilebilir.');
         if (s.gold < this.spinCost()) return fail('Yeterli altın yok.');
@@ -297,11 +315,18 @@ export class Game {
     s.spinsToday++;
 
     const roll = rollGrid(this.rng, s.pool, s.gilded);
+    // Kader Zarı: the thrown face takes the centre cell (it sits on four lines)
+    const fate = s.fate ?? undefined;
+    if (fate) {
+      roll.grid[4] = fate;
+      roll.gilded[4] = false;
+      s.fate = null;
+    }
     const forced = s.seal >= this.sealMax();
     if (forced) forceLine(this.rng, roll, s.pool, this.reg);
     s.grid = roll.grid;
     s.gridGilded = roll.gilded;
-    this.bus.emit({ type: 'spun', grid: [...roll.grid], cost, forced });
+    this.bus.emit({ type: 'spun', grid: [...roll.grid], cost, forced, ...(fate ? { fate } : {}) });
 
     const ev = evaluateGrid(roll.grid, roll.gilded, b.gildWeight, this.mods().symbolWeight);
     let summoned = 0;
@@ -462,6 +487,7 @@ export class Game {
     const s = this.state;
     const b = this.balance;
     s.phase = 'day';
+    s.dieThrown = false;
     s.offers = rollOffers(this.rng, this.reg);
     this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });
     s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, b.relicChoices);

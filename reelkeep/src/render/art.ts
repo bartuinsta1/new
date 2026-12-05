@@ -72,6 +72,12 @@ const LOOKS: Record<string, Look> = {
   'unit.bannerman': { skin: P.skin, helm: 'round', helmC: P.steel, eyes: 'cute', blush: true, body: P.blue, bodyS: P.blueS, trim: P.gold, emblem: 'tower', belt: P.brownS, weapon: 'banner', feet: P.dark },
   'unit.catapult': { skin: P.skin, helm: 'none', eyes: 'none', body: P.wood, bodyS: P.woodS, feet: P.woodS, machine: 'catapult', scale: 1.15 },
 
+  // ---- the ruler (one look per generation, cycling; see rulerLook)
+  'unit.ruler0': { skin: P.skin, beard: P.hair, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, body: P.wine, bodyS: '#5e1e33', trim: P.gold, emblem: 'tower', robe: true, weapon: 'mace', weaponC: P.gold, back: 'cape', backC: P.red, feet: P.black, scale: 1.12 },
+  'unit.ruler1': { skin: P.skin, beard: P.ginger, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, body: P.blue, bodyS: P.blueS, trim: P.gold, emblem: 'cross', robe: true, weapon: 'mace', weaponC: P.gold, back: 'cape', backC: P.wine, feet: P.black, scale: 1.12 },
+  'unit.ruler2': { skin: '#e3ad8a', beard: '#d8d2c4', helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, body: P.moss, bodyS: P.mossS, trim: P.gold, emblem: 'star', robe: true, weapon: 'mace', weaponC: P.gold, back: 'cape', backC: P.purple, feet: P.black, scale: 1.12 },
+  'unit.ruler3': { skin: P.skin, hair: P.hair, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, body: P.purple, bodyS: P.purpleS, trim: P.gold, emblem: 'tower', robe: true, weapon: 'mace', weaponC: P.gold, back: 'cape', backC: P.blue, feet: P.black, scale: 1.08 },
+
   // ---- raiders
   'enemy.raider': { skin: P.skin, hair: P.hair, beard: P.hair, helm: 'none', eyes: 'angry', body: P.red, bodyS: P.redS, belt: P.brownS, weapon: 'axe', feet: P.brownS },
   'enemy.runner': { skin: P.skin, helm: 'bandana', helmC: P.red, eyes: 'angry', body: P.brown, bodyS: P.brownS, belt: P.redS, weapon: 'dagger', feet: P.brownS, scale: 0.92 },
@@ -599,3 +605,6 @@ function shadeOf(hex: string): string {
   const r = f(n >> 16), g = f((n >> 8) & 255), b = f(n & 255);
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
+
+/** Each new ruler of the dynasty wears a different look (cycling every four). */
+export const rulerLook = (ruler: number) => `unit.ruler${(Math.max(1, ruler) - 1) % 4}`;

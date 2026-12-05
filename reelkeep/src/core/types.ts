@@ -258,6 +258,12 @@ export interface RunState {
   relicChoices: RelicId[];
   edict: EdictId;
   edictUsed: boolean;
+  /** Kader Zarı: the ruler's six-faced die, one symbol per face (inherited through the dynasty). */
+  die: SymbolId[];
+  /** The die is thrown at most once per day. */
+  dieThrown: boolean;
+  /** Face the die landed on, waiting to be set into the reel's centre cell on the next spin. */
+  fate: SymbolId | null;
   buff: { atk: number; untilTick: number };
   /** After the last act is won the player may keep going; nights beyond content are generated. */
   endless: boolean;
@@ -282,6 +288,7 @@ export type Command =
   | { type: 'forgeGild'; symbol: SymbolId }
   | { type: 'chooseRelic'; index: number }
   | { type: 'edict' }
+  | { type: 'throwDie' }
   | { type: 'continueEndless' };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

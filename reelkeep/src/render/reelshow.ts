@@ -23,6 +23,7 @@ const STOP = [0.42, 0.64, 0.86];
 const TEASE = 0.6;
 const LINE_GAP = 0.3;
 const SPIN_SPEED = 540; // px/s
+const DIE_FLY = 0.55;
 
 interface Flight { uid: number; from: Rect; at: number; dur: number; to: { x: number; y: number } | null; key: string; landed: boolean }
 interface Coin { from: { x: number; y: number }; at: number; dur: number; value: number; landed: boolean }
@@ -53,10 +54,19 @@ export class ReelShow {
   flash: (color: string, text: string) => void = () => {};
   say: (text: string) => void = () => {};
   kick: () => void = () => {};
+  /** true when a 3D world performs the throw and calls dieLand(); otherwise the die "lands" at once */
+  externalDie = false;
+  // Kader Zarı: seconds since the face left the die and started flying to the centre cell
+  private dieFly = 999;
+  private dieFrom = { x: 380, y: 120 };
+  private dieWait = -1;
+  private dieSym = '';
+  private fateSpin = '';
 
   constructor(private game: Game, private benchPos: (uid: number) => { x: number; y: number } | null) {
     const bus = game.bus;
-    bus.on('spun', () => this.begin());
+    bus.on('spun', (e) => { this.begin(); this.fateSpin = e.fate ?? ''; });
+    bus.on('dieThrown', (e) => { this.dieSym = e.symbol; this.dieWait = 0; this.dieFly = 999; });
     bus.on('lineWon', (e) => { if (this.collecting) this.lines.push({ cells: e.line, symbol: e.symbol }); });
     bus.on('clusterWon', (e) => { if (this.collecting) this.clusters.push({ symbol: e.symbol, count: e.count }); });
     bus.on('unitSummoned', (e) => {
@@ -83,6 +93,15 @@ export class ReelShow {
   }
 
   busy() { return this.t < this.end(); }
+
+  /** The die settled at this scene point: its face flies to the reel. */
+  dieLand(p: { x: number; y: number }) {
+    this.dieFrom = { ...p };
+    this.dieWait = -1;
+    this.dieFly = 0;
+  }
+  /** The fate symbol is on its way or waiting: the centre cell shows it. */
+  private fateShown() { return this.dieWait < 0 && this.dieFly > DIE_FLY; }
   private reveal() { return this.stops[2]! + 0.1; }
   private end() { return this.reveal() + this.lines.length * LINE_GAP + 1.3; }
   /** uids still in the air: the bench hides them until they land */
@@ -164,6 +183,12 @@ export class ReelShow {
 
   update(dt: number) {
     this.t += dt;
+    this.dieFly += dt;
+    if (this.dieWait >= 0) {
+      this.dieWait += dt;
+      // no 3D world (or it never answered): land in place
+      if (!this.externalDie || this.dieWait > 2.5) this.dieLand({ x: 392, y: 128 });
+    }
     for (const c of this.cues) if (!c.done && this.t >= c.at) { c.done = true; this.play(c.cue); }
     for (const e of this.events) if (!e.done && this.t >= e.at) { e.done = true; e.f(); }
     for (const f of this.flights) {
@@ -269,6 +294,23 @@ export class ReelShow {
       }
       x.restore();
     }
+    // Kader Zarı: the waiting face sits in the centre cell; after the spin a die badge marks it
+    const c4 = reelCellRect(4);
+    const fate = this.game.state.fate;
+    if (fate && this.fateShown() && !this.busy()) {
+      const land = Math.max(0, 1 - (this.dieFly - DIE_FLY) / 0.3);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+      x.save();
+      x.fillStyle = U.slot; x.fillRect(c4.x + 1, c4.y + 1, c4.w - 2, c4.h - 2);
+      x.fillStyle = `rgba(233,185,73,${0.18 + 0.15 * pulse})`; x.fillRect(c4.x + 1, c4.y + 1, c4.w - 2, c4.h - 2);
+      const s = 22 * (1 + 0.4 * land);
+      sprite(x, this.game.reg.symbol(fate).sprite, c4.x + 15 - s / 2, c4.y + 15 - s / 2, s, s);
+      x.strokeStyle = U.gold; x.lineWidth = 1.5; x.setLineDash([3, 2]); x.lineDashOffset = -time * 8;
+      x.strokeRect(c4.x + 1.5, c4.y + 1.5, c4.w - 3, c4.h - 3);
+      x.restore();
+      this.dieBadge(x, c4.x + c4.w - 4, c4.y + 4);
+    } else if (this.fateSpin && this.t >= this.stops[1]!) this.dieBadge(x, c4.x + c4.w - 4 + sx, c4.y + 4);
+
     // winning lines: a gold stroke through the cell centres, drawn on in order
     this.lines.forEach((l, i) => {
       const at = this.reveal() + i * LINE_GAP;
@@ -296,6 +338,16 @@ export class ReelShow {
     }
   }
 
+  /** Little gold die on a corner of the centre cell: "this one came from the die". */
+  private dieBadge(x: CanvasRenderingContext2D, cx: number, cy: number) {
+    x.save();
+    x.fillStyle = U.ink; x.beginPath(); x.roundRect(cx - 5, cy - 5, 10, 10, 2.5); x.fill();
+    x.fillStyle = U.gold; x.beginPath(); x.roundRect(cx - 4, cy - 4, 8, 8, 2); x.fill();
+    x.fillStyle = U.ink;
+    for (const [px, py] of [[-2, -2], [0, 0], [2, 2]]) { x.beginPath(); x.arc(cx + px!, cy + py!, 0.9, 0, 7); x.fill(); }
+    x.restore();
+  }
+
   /** Time cell i lights up (it belongs to a winning line), or -1. */
   private litAt(i: number): number {
     const k = this.lines.findIndex((l) => l.cells.includes(i));
@@ -305,6 +357,26 @@ export class ReelShow {
   /** Flying coins and units, above everything else on the panel. */
   drawFlyers(x: CanvasRenderingContext2D, time: number) {
     const purse = { x: INFO.x + 5, y: 181 };
+    if (this.dieFly < DIE_FLY && this.dieSym) {
+      // the die's face flies from the courtyard down into the reel's centre
+      const c4 = reelCellRect(4);
+      const u = this.dieFly / DIE_FLY;
+      const e = u * u * (3 - 2 * u);
+      const tx = c4.x + 15, ty = c4.y + 15;
+      const px = this.dieFrom.x + (tx - this.dieFrom.x) * e;
+      const py = this.dieFrom.y + (ty - this.dieFrom.y) * e - Math.sin(u * Math.PI) * 30;
+      for (let j = 1; j <= 5; j++) {
+        const ub = Math.max(0, u - j * 0.05), eb = ub * ub * (3 - 2 * ub);
+        diamond(x, this.dieFrom.x + (tx - this.dieFrom.x) * eb, this.dieFrom.y + (ty - this.dieFrom.y) * eb - Math.sin(ub * Math.PI) * 30, 2.6 - j * 0.4, j % 2 ? U.gold : U.cream);
+      }
+      const s = 26 - 4 * u;
+      x.save();
+      x.translate(px, py); x.rotate((1 - u) * Math.PI * 2);
+      x.fillStyle = U.cream; x.beginPath(); x.roundRect(-s / 2 - 2, -s / 2 - 2, s + 4, s + 4, 4); x.fill();
+      x.strokeStyle = U.gold; x.lineWidth = 1.5; x.stroke();
+      sprite(x, this.game.reg.symbol(this.dieSym).sprite, -s / 2, -s / 2, s, s);
+      x.restore();
+    }
     for (const c of this.coins) {
       if (c.landed || this.t < c.at) continue;
       const u = Math.min(1, (this.t - c.at) / c.dur);
