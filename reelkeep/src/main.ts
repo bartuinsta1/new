@@ -12,7 +12,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, pauseRect, PAUSE_ITEMS, BTN_PAUSE, BTN_RESUME, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_RESUME, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -175,7 +175,7 @@ function toLogical(e: MouseEvent) {
 
 function slotAt(px: number, py: number): { slot: Slot; index: number } | null {
   for (const slot of [...ZONES, 'bench'] as Slot[]) {
-    const i = slotRects(slot, game.balance).findIndex((r) => inRect(r, px, py));
+    const i = slotRects(slot, game.balance, game.slotCapacity(slot)).findIndex((r) => inRect(r, px, py));
     if (i >= 0) return { slot, index: i };
   }
   return null;
@@ -298,7 +298,7 @@ canvas.addEventListener('click', (e) => {
 function forgeClick(px: number, py: number) {
   if (!inRect(FORGE_PANEL, px, py)) return void (ui.forgeOpen = false);
   const symbols = game.reg.content.symbols;
-  for (let i = 0; i < Math.min(9, symbols.length); i++) {
+  for (let i = 0; i < Math.min(FORGE_POOL_CELLS, symbols.length); i++) {
     const r = forgePoolRects(i);
     const id = symbols[i]!.id;
     if (inRect(r.remove, px, py)) return void game.dispatch({ type: 'forgeRemove', symbol: id });

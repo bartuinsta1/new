@@ -5,7 +5,7 @@ import type { EventBus } from './events';
 import type { Registry } from './registry';
 import type { EnemyInstance, RunState, UnitInstance } from './types';
 import type { Modifiers } from './relics';
-import { effectiveStats } from './units';
+import { effectiveStats, zoneAura } from './units';
 
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
@@ -35,8 +35,10 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   for (const u of s.units) {
     if (!u.alive || u.slot === 'bench') continue;
     const def = reg.unit(u.def);
+    if (def.role === 'support') continue; // banners only lift the others
     const st = effectiveStats(def, u.tier, u.slot, b, m);
-    const atk = s.tick < s.buff.untilTick ? Math.round(st.atk * (1 + s.buff.atk)) : st.atk;
+    const lifted = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
+    const atk = s.tick < s.buff.untilTick ? Math.round(lifted * (1 + s.buff.atk)) : lifted;
     if (!st.active) continue;
     if (u.cd > 0) u.cd--;
     if (u.cd > 0) continue;

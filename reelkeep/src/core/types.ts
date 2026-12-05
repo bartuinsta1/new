@@ -28,7 +28,7 @@ export interface SymbolDef {
   sprite: SpriteKey;
 }
 
-export type UnitRole = 'melee' | 'ranged' | 'healer' | 'splash';
+export type UnitRole = 'melee' | 'ranged' | 'healer' | 'splash' | 'support';
 
 export interface ZoneBonus {
   hp?: number; // multiplier added, 0.5 = +50%
@@ -45,6 +45,8 @@ export interface UnitDef {
   range: number; // px; melee units use balance.meleeReach
   cooldown: number; // ticks between actions
   splash?: number; // px radius for splash role
+  /** Support role: allies in the same zone get +aura×tier attack (fraction). */
+  aura?: number;
   hero?: boolean;
   /** King damage taken at the start of every night while this unit is alive (curse cost). */
   upkeepKingDamage?: number;
@@ -151,7 +153,9 @@ export type RelicEffect =
   | { type: 'sealMax'; amount: number } // added to balance.sealMax (negative = faster)
   | { type: 'gateHp'; amount: number } // +fraction of max gate hp
   | { type: 'kingHp'; amount: number } // +max king hp
-  | { type: 'curseWard'; amount: number }; // fraction of curse hp bonus ignored (0..1)
+  | { type: 'curseWard'; amount: number } // fraction of curse hp bonus ignored (0..1)
+  | { type: 'zoneCapacity'; zone: ZoneId; amount: number } // extra slots in a zone
+  | { type: 'auraBoost'; amount: number }; // support auras ×(1+amount)
 
 export interface RelicDef {
   id: RelicId;

@@ -30,13 +30,14 @@ export const relicIconRect = (i: number): Rect => ({ x: 244 + (i % 8) * 11, y: 4
 // ---- Blacksmith overlay (covers the scene during the day)
 export const FORGE_PANEL: Rect = { x: 6, y: 18, w: 468, h: 140 };
 
-/** Pool cell i (0..8, content.symbols order) and its two buttons. */
+export const FORGE_POOL_CELLS = 12;
+/** Pool cell i (0..11, content.symbols order) and its two buttons. */
 export function forgePoolRects(i: number) {
-  const x = 12 + (i % 3) * 100, y = 40 + Math.floor(i / 3) * 38;
+  const x = 12 + (i % 4) * 76, y = 38 + Math.floor(i / 4) * 40;
   return {
-    cell: { x, y, w: 96, h: 34 },
-    remove: { x: x + 56, y: y + 3, w: 38, h: 13 },
-    gild: { x: x + 56, y: y + 18, w: 38, h: 13 },
+    cell: { x, y, w: 73, h: 37 },
+    remove: { x: x + 37, y: y + 3, w: 34, h: 14 },
+    gild: { x: x + 37, y: y + 20, w: 34, h: 14 },
   };
 }
 
@@ -49,8 +50,8 @@ export function forgeOfferRects(j: number) {
 const UNIT_W = 14;
 const UNIT_H = 20;
 
-/** Clickable rects for each zone slot, in index order. */
-export function slotRects(slot: Slot, b: Balance): Rect[] {
+/** Clickable rects for each zone slot, in index order. `capacity` includes relic bonuses (Game.slotCapacity). */
+export function slotRects(slot: Slot, b: Balance, capacity?: number): Rect[] {
   if (slot === 'bench') {
     return Array.from({ length: b.benchSize }, (_, i) => ({
       x: BENCH.x + (i % BENCH.cols) * BENCH.w,
@@ -59,7 +60,7 @@ export function slotRects(slot: Slot, b: Balance): Rect[] {
       h: BENCH.h - 2,
     }));
   }
-  const n = b.zoneCapacity[slot];
+  const n = capacity ?? b.zoneCapacity[slot];
   const zone = ZONE_ANCHORS[slot];
   return Array.from({ length: n }, (_, i) => ({ x: zone.x + i * (UNIT_W + 2), y: zone.y, w: UNIT_W, h: UNIT_H }));
 }

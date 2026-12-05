@@ -1,5 +1,6 @@
 // Unit math: effective stats per tier and zone, slot occupancy, merging.
 
+import type { Registry } from './registry';
 import { NO_MODS, type Modifiers } from './relics';
 import type { Balance, RunState, Slot, UnitDef, UnitInstance } from './types';
 
@@ -30,8 +31,20 @@ export function slotCount(state: RunState, slot: Slot): number {
   return state.units.filter((u) => u.slot === slot).length;
 }
 
-export function slotCapacity(slot: Slot, b: Balance): number {
-  return slot === 'bench' ? b.benchSize : b.zoneCapacity[slot];
+export function slotCapacity(slot: Slot, b: Balance, m: Modifiers = NO_MODS): number {
+  return slot === 'bench' ? b.benchSize : b.zoneCapacity[slot] + (m.capacity[slot] ?? 0);
+}
+
+/** Attack bonus (fraction) from support units (banners) standing in a zone. */
+export function zoneAura(units: readonly UnitInstance[], slot: Slot, reg: Registry, m: Modifiers = NO_MODS): number {
+  if (slot === 'bench') return 0;
+  let a = 0;
+  for (const u of units) {
+    if (u.slot !== slot || !u.alive) continue;
+    const d = reg.unit(u.def);
+    if (d.role === 'support' && d.aura) a += d.aura * u.tier;
+  }
+  return a * (1 + m.auraBoost);
 }
 
 /**

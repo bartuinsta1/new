@@ -14,6 +14,8 @@ const PREFERRED: Record<string, ZoneId[]> = {
   archer: ['wall', 'tower', 'courtyard'],
   alchemist: ['tower', 'wall', 'courtyard'],
   priest: ['courtyard', 'wall', 'tower'],
+  catapult: ['tower', 'wall', 'courtyard'],
+  bannerman: ['gate', 'courtyard'],
 };
 
 /** Blacksmith habits: strip skulls, buy cheap fighters, gild bows when rich. */
@@ -23,7 +25,7 @@ function forge(g: Game): void {
   const keep = () => g.spinCost() * 3;
   if ((s.pool.skull ?? 0) > 0 && s.gold - g.removeCost() >= keep()) g.dispatch({ type: 'forgeRemove', symbol: 'skull' });
   s.offers.forEach((o, i) => {
-    if (o.symbol !== 'coin' && o.price <= 5 && s.gold - o.price >= keep()) g.dispatch({ type: 'forgeBuy', index: i });
+    if (o.symbol !== 'coin' && o.price <= (s.night >= 4 ? 7 : 5) && s.gold - o.price >= keep()) g.dispatch({ type: 'forgeBuy', index: i });
   });
   if (s.gold - g.gildCost() >= keep() * 2) g.dispatch({ type: 'forgeGild', symbol: 'bow' });
 }

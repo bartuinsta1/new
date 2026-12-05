@@ -18,14 +18,16 @@ export interface Modifiers {
   gateHp: number;
   kingHp: number;
   curseWard: number;
+  capacity: Partial<Record<ZoneId, number>>;
+  auraBoost: number;
 }
 
 export const NO_MODS: Modifiers = {
-  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0,
+  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0,
 };
 
 export function modifiers(relics: readonly RelicId[], reg: Registry): Modifiers {
-  const m: Modifiers = { ...NO_MODS, symbolWeight: {}, zone: {}, role: {} };
+  const m: Modifiers = { ...NO_MODS, symbolWeight: {}, zone: {}, role: {}, capacity: {} };
   const add = (bag: StatBonus, stat: UnitStat, n: number) => (bag[stat] = (bag[stat] ?? 0) + n);
   for (const id of relics) {
     for (const e of reg.relic(id).effects) {
@@ -39,6 +41,8 @@ export function modifiers(relics: readonly RelicId[], reg: Registry): Modifiers 
         case 'gateHp': m.gateHp += e.amount; break;
         case 'kingHp': m.kingHp += e.amount; break;
         case 'curseWard': m.curseWard = Math.min(1, m.curseWard + e.amount); break;
+        case 'zoneCapacity': m.capacity[e.zone] = (m.capacity[e.zone] ?? 0) + e.amount; break;
+        case 'auraBoost': m.auraBoost += e.amount; break;
       }
     }
   }

@@ -34,6 +34,11 @@ export const SPRITES: Record<string, string[]> = {
   'unit.paladin': ['...G.G.G....', '...GGGGG....', '...GSSSG....', '...SkkkS....', '...SSSSS....', '.G..SSS..ww.', '.GGGGGGGGwgw', '.GwwwgwwwwGw', 'GGGwgggwwwgw', '.GwwwgwwwGw.', '..wwwgwwww..', '..GGGGGGGG..', '...SS..SS...', '...SS..SS...', '..kkk..kkk..'],
   'unit.revenant': ['....kkkk....', '...kpppk....', '...kRkRk....', '...kpppk....', '....kkk.....', '.r..ppp.....', '.rkpppppkk..', '.rkpPpppkpk.', 'rRrpppppkpk.', '.wkpppppkk..', '..kppppp....', '..kkkkkkk...', '...pp..pp...', '...pp..pp...', '..kkk..kkk..'],
 
+  'sym.boulder': ['........', '..SSSS..', '.SSwSSS.', 'SSwSSSsS', 'SSSSSsSS', 'SsSSSSSs', '.sSSsSs.', '..ssss..'],
+  'sym.banner': ['n.......', 'nBBBBBB.', 'nBGGBBB.', 'nBBGGBB.', 'nBBBBBB.', 'nBB.BBB.', 'nB...BB.', 'n.......'],
+  'unit.catapult': ['..........n.', '.........nSn', '........n.n.', '.......n....', '......n.....', '.....n......', '....n.......', '...nNn......', '..nNNNn.....', '.nNNNNNNNNn.', 'nNNnNNNnNNNn', 'nnnnnnnnnnnn', '.kk......kk.', 'kSSk....kSSk', '.kk......kk.'],
+  'unit.bannerman': ['n...BBBBBB..', 'n...BGGBBB..', 'n...BBGGBB..', 'n...BBBBBB..', 'n...SSSS....', 'n..SkkkkS...', 'n..SSSSSS...', 'nwBBBBBBBB..', 'n.BBBBGBBB..', 'n.BBBGGGBB..', 'n.BBBBGBBB..', 'n.ssssssss..', 'n..ss..ss...', 'n..ss..ss...', 'n.kkk..kkk..'],
+
   // ---- enemies (10×12, facing right)
   'enemy.raider': ['...xxxx...', '..xyyyyx..', '..xwkwky..', '...wwww...', '..rrrrrr.S', '.rRrrrrrS.', '.rrrrrrS..', '.wrrrrrr..', '..rrrrrr..', '..xx..xx..', '..xx..xx..', '.kkk.kkk..'],
   'enemy.runner': ['..........', '...yyyy...', '..ywkwky..', '...wwww...', '...rrrr..S', '..rRrrr.S.', '.rrrrrrS..', 'w.rrrr....', '..rrrr....', '.xx...xx..', 'xx.....xx.', 'kk.....kk.'],

@@ -2,11 +2,11 @@
 // Pure: the renderer shows these as tooltips, tests check them. Turkish copy.
 
 import type { Game } from './game';
-import type { EnemyId, NightDef, SymbolId, UnitInstance, ZoneId } from './types';
+import type { EnemyId, NightDef, SymbolId, UnitInstance, UnitRole, ZoneId } from './types';
 import { ZONES } from './types';
 
 export const ZONE_NAMES: Record<ZoneId, string> = { wall: 'Sur', gate: 'Kapı', courtyard: 'Avlu', tower: 'Kule' };
-const ROLE_NAMES = { melee: 'Yakın dövüş', ranged: 'Menzilli', healer: 'Şifacı', splash: 'Alan hasarı' } as const;
+const ROLE_NAMES: Record<UnitRole, string> = { melee: 'Yakın dövüş', ranged: 'Menzilli', healer: 'Şifacı', splash: 'Alan hasarı', support: 'Destek' };
 const STAT_NAMES = { hp: 'can', atk: 'saldırı', range: 'menzil' } as const;
 
 export interface Info {
@@ -29,7 +29,10 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? ' · kahraman' : ''}`);
   const perSec = (10 / def.cooldown).toFixed(1);
   const verb = def.role === 'healer' ? 'iyileştirme' : 'hasar';
-  lines.push(`Can ${Math.max(0, Math.round(u.hp))}/${st.maxHp} · ${verb} ${st.atk} (sn'de ${perSec})`);
+  if (def.role === 'support') {
+    lines.push(`Can ${Math.max(0, Math.round(u.hp))}/${st.maxHp} · saldırmaz`);
+    lines.push(`Aynı bölgedeki birimlere +%${Math.round((def.aura ?? 0) * u.tier * (1 + g.mods().auraBoost) * 100)} saldırı.`);
+  } else lines.push(`Can ${Math.max(0, Math.round(u.hp))}/${st.maxHp} · ${verb} ${st.atk} (sn'de ${perSec})`);
   if (def.role === 'ranged' || def.role === 'splash') lines.push(`Menzil ${st.range}${def.splash ? ` · alan ${def.splash}` : ''}`);
   const bonuses = ZONES.filter((z) => def.zoneBonus[z]).map((z) => `${ZONE_NAMES[z]}: ${bonusText(def.zoneBonus[z]!)}`);
   if (bonuses.length) lines.push(`Güçlü: ${bonuses.join(' · ')}`);

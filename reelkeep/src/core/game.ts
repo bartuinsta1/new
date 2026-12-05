@@ -15,7 +15,7 @@ import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, Slot, UnitInstance } from './types';
-import { effectiveStats, findMerge, slotCapacity, slotCount } from './units';
+import { effectiveStats, findMerge, slotCapacity, slotCount, zoneAura } from './units';
 
 export const SAVE_VERSION = 1;
 
@@ -114,8 +114,16 @@ export class Game {
     return kingMax(this.reg, this.mods());
   }
 
+  /** Stats as they fight right now: zone, relics and banner auras included. */
   unitStats(u: UnitInstance) {
-    return effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance, this.mods());
+    const m = this.mods();
+    const st = effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance, m);
+    const aura = zoneAura(this.state.units, u.slot, this.reg, m);
+    return aura ? { ...st, atk: Math.round(st.atk * (1 + aura)) } : st;
+  }
+
+  slotCapacity(slot: Slot): number {
+    return slotCapacity(slot, this.balance, this.mods());
   }
 
   removeCost(): number {
@@ -372,7 +380,7 @@ export class Game {
     const u = this.unit(uid);
     if (!u) return fail('Birim bulunamadı.');
     if (u.slot === slot) return OK;
-    if (slotCount(s, slot) >= slotCapacity(slot, this.balance)) return fail('Bu bölge dolu.');
+    if (slotCount(s, slot) >= this.slotCapacity(slot)) return fail('Bu bölge dolu.');
     const from = u.slot;
     u.slot = slot;
     u.hp = this.unitStats(u).maxHp;

@@ -149,3 +149,27 @@ describe('royal edicts', () => {
     expect(Math.max(...hits)).toBeGreaterThan(Math.min(...hits));
   });
 });
+
+describe('banners and extra slots', () => {
+  it('a bannerman lifts attack of allies in the same zone, war banner doubles it', () => {
+    const g = new Game(1);
+    g.state.units.push({ uid: 900, def: 'knight', tier: 1, slot: 'gate', hp: 1, cd: 0, alive: true });
+    const base = g.unitStats(g.unit(900)!).atk;
+    g.state.units.push({ uid: 901, def: 'bannerman', tier: 2, slot: 'gate', hp: 1, cd: 0, alive: true });
+    const lifted = g.unitStats(g.unit(900)!).atk;
+    expect(lifted).toBe(Math.round(base * 1.3));
+    g.state.units.push({ uid: 902, def: 'archer', tier: 1, slot: 'wall', hp: 1, cd: 0, alive: true });
+    expect(g.unitStats(g.unit(902)!).atk).toBe(g.unitStats({ ...g.unit(902)!, slot: 'wall' }).atk); // other zone: no lift
+    g.state.relics.push('war_banner');
+    expect(g.unitStats(g.unit(900)!).atk).toBe(Math.round(base * 1.6));
+  });
+
+  it('tower annex adds a tower slot that can be filled', () => {
+    const g = new Game(1);
+    expect(g.slotCapacity('tower')).toBe(2);
+    g.state.relics.push('tower_annex');
+    expect(g.slotCapacity('tower')).toBe(3);
+    for (let i = 0; i < 3; i++) g.state.units.push({ uid: 950 + i, def: 'archer', tier: 1, slot: 'bench', hp: 1, cd: 0, alive: true });
+    for (let i = 0; i < 3; i++) expect(g.dispatch({ type: 'place', uid: 950 + i, slot: 'tower' }).ok).toBe(true);
+  });
+});

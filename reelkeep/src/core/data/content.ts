@@ -12,6 +12,8 @@ export const SYMBOLS: SymbolDef[] = [
   { id: 'cross', name: 'Haç', kind: 'unit', unit: 'priest', price: 5, gildable: true, sprite: 'sym.cross' },
   { id: 'potion', name: 'Şişe', kind: 'unit', unit: 'alchemist', price: 5, gildable: true, sprite: 'sym.potion' },
   { id: 'crown', name: 'Taç', kind: 'unit', unit: 'paladin', price: 14, gildable: true, sprite: 'sym.crown' },
+  { id: 'boulder', name: 'Taş', kind: 'unit', unit: 'catapult', price: 7, gildable: true, sprite: 'sym.boulder' },
+  { id: 'banner', name: 'Sancak', kind: 'unit', unit: 'bannerman', price: 6, gildable: true, sprite: 'sym.banner' },
   { id: 'skull', name: 'Kafatası', kind: 'curse', lineUnit: 'revenant', sprite: 'sym.skull' },
   { id: 'coin', name: 'Altın', kind: 'gold', price: 4, gildable: true, sprite: 'sym.coin' },
 ];
@@ -46,6 +48,16 @@ export const UNITS: UnitDef[] = [
     id: 'alchemist', name: 'Simyacı', role: 'splash',
     hp: 22, atk: 6, range: 70, cooldown: 14, splash: 14,
     zoneBonus: { tower: { atk: 0.4 }, wall: { range: 10 } }, sprite: 'unit.alchemist',
+  },
+  {
+    id: 'catapult', name: 'Mancınık', role: 'splash',
+    hp: 30, atk: 20, range: 150, cooldown: 30, splash: 22,
+    zoneBonus: { tower: { range: 30, atk: 0.25 } }, sprite: 'unit.catapult',
+  },
+  {
+    id: 'bannerman', name: 'Sancaktar', role: 'support',
+    hp: 50, atk: 0, range: 0, cooldown: 10, aura: 0.15,
+    zoneBonus: { gate: { hp: 0.3 }, courtyard: { hp: 0.3 } }, sprite: 'unit.bannerman',
   },
   {
     id: 'paladin', name: 'Kahraman Paladin', role: 'melee', hero: true,
@@ -178,6 +190,12 @@ export const RELICS: RelicDef[] = [
   { id: 'iron_hinge', name: 'Demir Menteşe', desc: 'Kapı canı +%50.', effects: [{ type: 'gateHp', amount: 0.5 }], sprite: 'relic.hinge' },
   { id: 'throne_shield', name: 'Taht Kalkanı', desc: 'Kral +6 can.', effects: [{ type: 'kingHp', amount: 6 }], sprite: 'sym.shield' },
   { id: 'holy_water', name: 'Kutsal Su', desc: 'Lanetin düşmana etkisi yarıya iner.', effects: [{ type: 'curseWard', amount: 0.5 }], sprite: 'sym.potion' },
+  { id: 'siege_master', name: 'Kuşatma Ustası', desc: 'Alan hasarı verenler +40 menzil, +%25 saldırı.', effects: [{ type: 'roleStat', role: 'splash', stat: 'range', amount: 40 }, { type: 'roleStat', role: 'splash', stat: 'atk', amount: 0.25 }], sprite: 'sym.boulder' },
+  { id: 'war_banner', name: 'Savaş Sancağı', desc: 'Sancaktarların etkisi iki katına çıkar.', effects: [{ type: 'auraBoost', amount: 1 }], sprite: 'sym.banner' },
+  { id: 'stonemason', name: 'Taşçı Loncası', desc: 'Taş ve Sancak sembolleri 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'boulder', weight: 2 }, { type: 'symbolWeight', symbol: 'banner', weight: 2 }], sprite: 'relic.hinge' },
+  { id: 'hero_crest', name: 'Kahraman Arması', desc: 'Taç sembolü 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'crown', weight: 2 }], sprite: 'sym.crown' },
+  { id: 'tower_annex', name: 'Kule Eklentisi', desc: 'Kulede +1 yuva.', effects: [{ type: 'zoneCapacity', zone: 'tower', amount: 1 }], sprite: 'relic.flag' },
+  { id: 'wide_court', name: 'Geniş Avlu', desc: 'Avluda +1 yuva, avludakiler +%15 can.', effects: [{ type: 'zoneCapacity', zone: 'courtyard', amount: 1 }, { type: 'zoneStat', zone: 'courtyard', stat: 'hp', amount: 0.15 }], sprite: 'sym.shield' },
   { id: 'iron_discipline', name: 'Demir Disiplin', desc: 'Yakın dövüşçüler +%25 saldırı ve can.', effects: [{ type: 'roleStat', role: 'melee', stat: 'atk', amount: 0.25 }, { type: 'roleStat', role: 'melee', stat: 'hp', amount: 0.25 }], sprite: 'sym.sword' },
 ];
 
