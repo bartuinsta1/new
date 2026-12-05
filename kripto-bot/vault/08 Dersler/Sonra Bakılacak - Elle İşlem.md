@@ -55,3 +55,13 @@ Alır almaz borsaya emirleri koy:
 - Kâr/zarar: fiyattaki her %1 düşüş ≈ +0,20 $, her %1 yükseliş ≈ -0,20 $ (komisyon/fonlama hariç)
 - Plan: 3 saat sonra (~20:10 TR) ekran görüntüsüyle kontrol.
 - Ara kontrol (~19:15 TR): fiyat **0,4679** → **+1,14 $** (marja göre %+11,4). Gün dibi 0,4350'ye inmişti (o an +2,46 $ idi). Günün zirvesi hâlâ 1,13 (girişten önce oluşmuştu); tasfiye seviyesi 0,73'e yaklaşılmadı.
+
+## Sanal pozisyon — RITUAL/USD short
+- Açılış: 5 Ara ~19:06 TR, giriş **0,05156** (gün -%33,7; A 0,07775 · Y 0,08245 · D 0,05036)
+- Grafik: Kasım tabanı ~0,03–0,05 → Aralık başı ~0,42 → tekrar 0,05. EVAA ile aynı pompala-boşalt.
+- Yön: **SHORT**, izole, **10 $ marj × 2x** = 20 $ pozisyon (~388 RITUAL)
+- Tasfiye ≈ **0,076** (girişin ~%47 üstü) — günün zirvesi 0,0825 bunun ÜSTÜNDE, risk gerçek.
+- **Stop: 0,068** (+%32 → ≈ -6,4 $), tasfiyeden önce çık.
+- **Hedef: 0,040** (Kasım tabanı, -%22 → ≈ +4,4 $)
+- Not: EVAA'dan zayıf kurulum — çoğu düşüş zaten olmuş, tabana az yer kaldı, risk/ödül < 1.
+- Kontrol: ~22:06 TR
