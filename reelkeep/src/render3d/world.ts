@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { KingDie } from './kingdie';
+import { KIT_SCALE, loadRuins, type RuinsKit } from './ruins';
 import {
   BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, EffectComposer, EffectPass, HueSaturationEffect,
   NoiseEffect, RenderPass, VignetteEffect, BlendFunction,
@@ -292,6 +293,12 @@ export class World3D {
   private ray = new THREE.Raycaster();
   private actors = new Map<string, Actor>();
   private kingDie: KingDie | null = null;
+  /** procedural castle parts, hidden once the Blender ruins kit has loaded */
+  private procCastle: THREE.Object3D[] = [];
+  private kit: RuinsKit | null = null;
+  private doorMats: THREE.MeshToonMaterial[] = [];
+  /** where the die lands: the top of the Kader Sunağı altar (null until the kit loads) */
+  private altarTop: THREE.Vector3 | null = null;
   /** Which ruler sits on the throne (picks the king's look). */
   rulerKey = 'unit.ruler0';
   /** The die settled: its logical screen position (480×160 scene space). */
@@ -456,6 +463,76 @@ export class World3D {
 
     this.buildCastle();
     this.buildProps();
+    loadRuins(toonRamp()).then((k) => this.applyRuins(k), (err) => console.warn('ruins kit failed to load; keeping the plain castle', err));
+  }
+
+  private proc<T extends THREE.Object3D>(o: T): T {
+    this.procCastle.push(o);
+    return o;
+  }
+
+  /** Swap the plain boxes for the Blender ruined-monastery kit, placed on the same layout. */
+  private applyRuins(kit: RuinsKit) {
+    this.kit = kit;
+    for (const o of this.procCastle) o.visible = false;
+    const g = new THREE.Group();
+    g.name = 'ruins';
+    this.scene.add(g);
+    const put = (name: string, at: THREE.Vector3, o: { s?: number; sy?: number; ry?: number; parent?: THREE.Object3D } = {}) => {
+      const p = kit.piece(name);
+      const k = KIT_SCALE * (o.s ?? 1);
+      p.scale.set(k, k * (o.sy ?? 1), k);
+      p.position.copy(at);
+      if (o.ry) p.rotation.y = o.ry;
+      (o.parent ?? g).add(p);
+      return p;
+    };
+    const ground = (sx: number, z: number) => this.at(sx, GROUND_Y, z).setY(this.groundY);
+    const M = KIT_SCALE;
+    // curtain wall: arch over the gate, then a straight run and a crumbled end towards the road
+    const gx = this.gateDoor.position.x;
+    const wz = -4 - 0.69 * M; // front face of the wall at z = -4, like the old wall
+    const span = 5.24 * M;
+    put('wall_arch', new THREE.Vector3(gx, 0, wz));
+    put('wall_straight', new THREE.Vector3(gx - span, 0, wz));
+    put('wall_broken', new THREE.Vector3(gx - 2 * span, 0, wz));
+    // keep tower: front face at z = -10, centred where the old tower stood on screen
+    const tz = -10 - 2.39 * M;
+    const tower = put('keep_tower', ground(416, tz), { s: 0.92 });
+    // the king's window glows (and flashes red when he is hurt) through the old glow material
+    const win = tower.getObjectByName('keep_tower_window_glow') as THREE.Mesh | undefined;
+    if (win) { win.material = this.kingGlow.material; this.kingGlow.visible = false; }
+    // the gate: the kit door rides on the old door (which keeps its hit shakes and break logic)
+    (this.gateDoor.material as THREE.Material).visible = false;
+    const door = put('gate_door', new THREE.Vector3(-0.44 * M, 0, 0.2), { parent: this.gateDoor });
+    door.scale.multiplyScalar(1 / Math.max(0.01, this.gateDoor.scale.y));
+    door.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !m.userData.ink) { const mat = (m.material as THREE.MeshToonMaterial).clone(); this.doorMats.push(mat); m.material = mat; }
+    });
+    // overgrowth on the walls
+    put('vine_a', new THREE.Vector3(gx - span - 30, 86 - 2.62 * M + 4, -3.2));
+    put('vine_b', new THREE.Vector3(gx - 40, 86 - 1.67 * M + 2, -3.1), { s: 0.9 });
+    put('vine_a', new THREE.Vector3(gx - 2 * span + 18, 70 - 2.62 * M, -3.0), { s: 0.8 });
+    put('vine_b', ground(452, -9.6).setY(110 - 1.67 * M), { s: 0.8 });
+    // courtyard: ritual circle, the Kader Sunağı altar, candles
+    put('ritual_circle', ground(384, -4), { s: 0.85, sy: 0.35 });
+    const altar = put('altar', ground(392, 13), { s: 0.9 });
+    this.altarTop = altar.position.clone().setY(0.88 * M * 0.9);
+    put('candle_cluster_a', ground(372, 15), { s: 0.9 });
+    put('candle_cluster_b', ground(414, -7));
+    put('candle_cluster_c', ground(408, 16), { s: 0.8 });
+    put('candle_cluster_c', ground(268, -2), { s: 0.7 });
+    // the road side: skull posts, mushrooms, rubble from the broken wall
+    put('skull_post', ground(36, -10), { s: 0.75 });
+    put('skull_post', ground(176, -7), { s: 0.7, ry: 0.4 });
+    put('mushroom_cluster_a', ground(118, -2));
+    put('mushroom_cluster_b', ground(222, -1), { s: 0.9 });
+    put('mushroom_cluster_c', ground(470, -6));
+    put('mushroom_cluster_c', ground(14, 1), { s: 0.8 });
+    put('wall_broken_chunk_1', ground(96, 0));
+    put('wall_broken_chunk_2', ground(140, 1), { ry: 0.7 });
+    put('wall_broken_chunk_3', ground(160, -1), { ry: 1.9 });
   }
 
   private buildCastle() {
@@ -468,12 +545,12 @@ export class World3D {
     const wallTex = stone.clone(); wallTex.repeat.set((wr - wl) / 46, wallTop / 46); wallTex.needsUpdate = true;
     const wall = new THREE.Mesh(new THREE.BoxGeometry(wr - wl, wallTop, depth), toon(wallTex));
     wall.position.set((wl + wr) / 2, wallTop / 2, fz - depth / 2);
-    s.add(inked(wall, 0.5));
+    s.add(this.proc(inked(wall, 0.5)));
     // battlements on the front edge
     for (let bx = wl + 3; bx < wr - 2; bx += 8) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 3), toon('#9893ad'));
       m.position.set(bx, wallTop + 2.5, fz - 1.5);
-      s.add(inked(m, 0.4));
+      s.add(this.proc(inked(m, 0.4)));
     }
     this.debris.addBox(new THREE.Vector3((wl + wr) / 2, wallTop / 2, fz - depth / 2), new THREE.Vector3(wr - wl, wallTop, depth));
 
@@ -483,7 +560,7 @@ export class World3D {
     const gh = this.at(gsx, 104, fz + 0.2).y;
     const arch = new THREE.Mesh(new THREE.PlaneGeometry(gr - gl + 3, gh + 3), new THREE.MeshBasicMaterial({ color: '#140c14', fog: true }));
     arch.position.set((gl + gr) / 2, (gh + 3) / 2, fz + 0.1);
-    s.add(arch);
+    s.add(this.proc(arch));
     this.gateTex = [0, 1, 2, 3].map((k) => woodTex(k));
     this.gateDoor = new THREE.Mesh(new THREE.PlaneGeometry(gr - gl, gh), toon(this.gateTex[0]!));
     this.gateDoor.geometry.translate(0, gh / 2, 0);
@@ -496,20 +573,20 @@ export class World3D {
     const tTex = stone.clone(); tTex.repeat.set((tr - tl) / 46, towerTop / 46); tTex.needsUpdate = true;
     const tower = new THREE.Mesh(new THREE.BoxGeometry(tr - tl, towerTop, 16), toon(tTex));
     tower.position.set((tl + tr) / 2, towerTop / 2, -10 - 8);
-    s.add(inked(tower, 0.5));
+    s.add(this.proc(inked(tower, 0.5)));
     for (let bx = tl + 3; bx < tr - 2; bx += 8) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 3), toon('#9893ad'));
       m.position.set(bx, towerTop + 2.5, -11.5);
-      s.add(inked(m, 0.4));
+      s.add(this.proc(inked(m, 0.4)));
     }
     this.debris.addBox(new THREE.Vector3((tl + tr) / 2, towerTop / 2, -18), new THREE.Vector3(tr - tl, towerTop, 16));
     // turret with a red cone roof at the back corner
     const tur = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 26, 12), toon('#8f8aa3'));
     tur.position.set(tr - 10, towerTop + 13, -22);
-    s.add(inked(tur, 0.5));
+    s.add(this.proc(inked(tur, 0.5)));
     const roof = new THREE.Mesh(new THREE.ConeGeometry(11, 20, 12), toon('#b23a3a'));
     roof.position.set(tr - 10, towerTop + 36, -22);
-    s.add(inked(roof, 0.5));
+    s.add(this.proc(inked(roof, 0.5)));
     // king's window: warm glow, flashes red when the king is hurt
     const wy = this.at(434, 93, -9.8).y;
     this.kingGlow = new THREE.Mesh(new THREE.PlaneGeometry(22, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), fog: false, toneMapped: false }));
@@ -517,7 +594,7 @@ export class World3D {
     s.add(this.kingGlow);
     const crown = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ map: tex(spriteCanvas('sym.crown')), transparent: true, fog: false }));
     crown.position.set((tl + tr) / 2, wy - 1, -9.6);
-    s.add(crown);
+    s.add(this.proc(crown));
 
     // flags
     const flagGeo = new THREE.PlaneGeometry(14, 8, 10, 2);
@@ -525,10 +602,10 @@ export class World3D {
     for (const [fx, fy, fzz, col] of [[tr - 10, towerTop + 56, -22, '#c94a3a']] as const) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 22, 6), toon('#5e3a26'));
       pole.position.set(fx, fy - 7, fzz);
-      s.add(pole);
+      s.add(this.proc(pole));
       const f = new THREE.Mesh(flagGeo.clone(), toon(col, { side: THREE.DoubleSide }));
       f.position.set(fx, fy + 1, fzz);
-      s.add(f);
+      s.add(this.proc(f));
       this.flags.push(f);
     }
 
@@ -759,7 +836,15 @@ export class World3D {
     on('gateBroken', () => {
       const p = this.gateDoor.position.clone();
       const h = this.gateDoor.geometry.parameters.height, w = this.gateDoor.geometry.parameters.width;
-      for (let i = 0; i < 8; i++) {
+      if (this.kit) {
+        for (let i = 1; i <= 4; i++) {
+          const piece = this.kit.piece(`gate_door_broken_${i}`);
+          piece.scale.setScalar(KIT_SCALE);
+          piece.position.set(p.x - w / 2 + (i - 0.5) * (w / 4), 0, p.z + 1);
+          this.scene.add(piece);
+          this.debris.throw(piece, new THREE.Vector3(-20 - Math.random() * 30, 24 + Math.random() * 20, 10 + Math.random() * 20), 2.6);
+        }
+      } else for (let i = 0; i < 8; i++) {
         const plank = new THREE.Mesh(new THREE.BoxGeometry(w / 4, h / 2.2, 1), toon('#7a4e2c'));
         plank.position.set(p.x - w / 2 + (i % 4 + 0.5) * (w / 4), (i < 4 ? 0.25 : 0.75) * h, p.z + 1);
         this.scene.add(plank);
@@ -778,7 +863,7 @@ export class World3D {
       if (!k || !this.kingDie) return;
       const at = this.act(k, 'throw');
       const faces = game.state.die.map((f) => game.reg.symbol(f).sprite);
-      this.later(at, () => this.kingDie!.throw(this.handPos(k, 2), this.at(380, GROUND_Y, 24), faces, e.face, 13));
+      this.later(at, () => this.kingDie!.throw(this.handPos(k, 2), this.altarTop?.clone() ?? this.at(380, GROUND_Y, 24), faces, e.face, 13));
     });
     on('auraPulse', (e) => {
       const a = this.actors.get(`e${e.eid}`);
@@ -1244,12 +1329,16 @@ export class World3D {
     const mat = this.gateDoor.material as THREE.MeshToonMaterial;
     const want = this.gateTex[Math.min(3, stage + (ratio < 0.15 && ratio > 0 ? 1 : 0))]!;
     if (mat.map !== want) { mat.map = want; mat.needsUpdate = true; }
+    const dark = [1, 0.82, 0.66, 0.5][Math.min(3, stage)]!;
+    for (const dm of this.doorMats) dm.color.setRGB(dark, dark * 0.95, dark * 0.95);
     this.gateKick = Math.max(0, this.gateKick - dt * 5);
     this.gateDoor.rotation.z = Math.sin(this.now * 60) * 0.02 * this.gateKick;
     this.gateDoor.scale.set(1 - 0.04 * this.gateKick, 1, 1);
     // king window
     this.kingHurt = Math.max(0, this.kingHurt - dt * 1.5);
     (this.kingGlow.material as THREE.MeshBasicMaterial).color.setRGB(2.4 + this.kingHurt * 2, 1.6 - this.kingHurt * 1.2, 0.6 - this.kingHurt * 0.4).multiplyScalar(0.5 + 0.5 * k + 0.1 * Math.sin(this.now * 7));
+    // candle flames: always lit, brighter after dusk, each flickering on its own
+    this.kit?.glows.forEach((m, i) => m.color.setRGB(3, 1.6, 0.5).multiplyScalar((0.55 + 0.45 * k) * (0.85 + 0.15 * Math.sin(this.now * (9 + (i % 3)) + i * 1.7))));
     // ambient life: fireflies at night, drifting pollen in the day, embers from torches
     this.ambientTimer -= dt;
     if (this.ambientTimer <= 0) {

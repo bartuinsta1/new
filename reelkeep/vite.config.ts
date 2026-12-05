@@ -5,6 +5,8 @@ import { defineConfig } from 'vite';
 // single-file build can inline it.
 export default defineConfig({
   base: './',
+  // Blender models; imported with ?inline so they live inside the JS bundle
+  assetsInclude: ['**/*.glb'],
   build: {
     chunkSizeWarningLimit: 6000,
     rollupOptions: { output: { inlineDynamicImports: true } },
