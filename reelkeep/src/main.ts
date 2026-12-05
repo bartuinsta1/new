@@ -2,6 +2,8 @@
 // Renderer reads state every frame. Debug hooks: window.__game, F9 bug report,
 // ?seed=123 in the URL, ?replay=<base64 bug report> to reproduce a bug.
 
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/600.css';
 import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
@@ -17,6 +19,10 @@ import {
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
 import { drawTitle, type TitleView } from './render/title';
+
+// canvas text does not trigger @font-face loading by itself on every browser
+void document.fonts?.load('8px "Pixelify Sans"').catch(() => undefined);
+void document.fonts?.load('600 8px "Pixelify Sans"').catch(() => undefined);
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;

@@ -13,6 +13,8 @@ npm test           # tüm testler + 200 oyunluk bot simülasyonu ve denge raporu
 npm run build      # tip kontrolü + üretim derlemesi
 ```
 
+Masaüstü (Steam) sürümü için: [desktop/README.md](desktop/README.md)
+
 ## Kontroller
 
 | Eylem | Fare | Klavye |

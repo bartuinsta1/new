@@ -1,0 +1,23 @@
+{
+  "name": "reelkeep-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Reelkeep desktop build (Electron)",
+  "main": "main.cjs",
+  "scripts": {
+    "build:app": "cd .. && npm run build && rm -rf desktop/app && cp -r dist desktop/app",
+    "start": "npm run build:app && electron .",
+    "dist": "npm run build:app && electron-builder --win --linux --dir"
+  },
+  "build": {
+    "appId": "com.reelkeep.game",
+    "productName": "Reelkeep",
+    "files": ["main.cjs", "app/**/*"],
+    "win": { "target": "dir" },
+    "linux": { "target": "dir" }
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  }
+}
