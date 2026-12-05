@@ -66,6 +66,7 @@ export class ReelShow {
   constructor(private game: Game, private benchPos: (uid: number) => { x: number; y: number } | null) {
     const bus = game.bus;
     bus.on('spun', (e) => { this.begin(); this.fateSpin = e.fate ?? ''; });
+    bus.on('phaseChanged', (e) => { if (e.phase === 'day') this.streak = 0; });
     bus.on('dieThrown', (e) => { this.dieSym = e.symbol; this.dieWait = 0; this.dieFly = 999; });
     bus.on('lineWon', (e) => { if (this.collecting) this.lines.push({ cells: e.line, symbol: e.symbol }); });
     bus.on('clusterWon', (e) => { if (this.collecting) this.clusters.push({ symbol: e.symbol, count: e.count }); });
@@ -136,7 +137,7 @@ export class ReelShow {
     STOP.forEach((_, c) => this.cue(this.stops[c]!, 'reelStop'));
     const R = this.reveal();
     const won = this.lines.length > 0 || this.clusters.length > 0;
-    this.streak = won ? this.streak + 1 : 0;
+    this.streak = this.lines.length > 0 ? this.streak + 1 : 0; // same rule as the core's streak bonus
 
     this.lines.forEach((l, i) => {
       const at = R + i * LINE_GAP;
