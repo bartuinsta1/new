@@ -47,3 +47,10 @@ Alır almaz borsaya emirleri koy:
 - 10,006'dan long emri hiç dolmazdı (fiyat oraya yaklaşmadı).
 - Uzun grafik: Kasım başında ~0,3 → Aralık başı ~20 $ → tekrar ~0,47. Tam pompala-boşalt döngüsü.
 - Ders: çöküş sonrası küçük yeşil mum "dönüş" değildi; kural (BTC vetosu + skor ≥ 50) girmemeyi söylüyordu ve doğru çıktı.
+
+## Sanal pozisyon (kâğıt üstünde) — EVAA/USDT short
+- Açılış: 5 Ara ~17:10 TR, giriş **0,4961** (son görülen fiyat)
+- Yön: **SHORT**, izole marj, **10 $ marj × 2x** = 20 $ pozisyon (~40,3 EVAA)
+- Tasfiye: yaklaşık **0,73** (girişin ~%47 üstü; borsa bakım marjına göre biraz değişir)
+- Kâr/zarar: fiyattaki her %1 düşüş ≈ +0,20 $, her %1 yükseliş ≈ -0,20 $ (komisyon/fonlama hariç)
+- Plan: 3 saat sonra (~20:10 TR) ekran görüntüsüyle kontrol.
