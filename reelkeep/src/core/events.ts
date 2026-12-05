@@ -21,7 +21,7 @@ export type GameEvent =
   | { type: 'unitHealed'; uid: number; target: number; amount: number }
   | { type: 'enemyAttacked'; eid: number; target: 'unit' | 'gate' | 'king'; uid?: number; damage: number }
   | { type: 'unitFell'; uid: number }
-  | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number }
+  | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number; x: number }
   | { type: 'gateBroken' }
   | { type: 'enemiesEnraged' }
   | { type: 'bossSummoned'; eid: number; count: number }

@@ -200,7 +200,7 @@ export function collectDead(s: RunState, reg: Registry, bus: EventBus): void {
     const def = reg.enemy(e.def);
     s.gold += def.bounty;
     s.stats.kills++;
-    bus.emit({ type: 'enemyDied', eid: e.eid, def: e.def, bounty: def.bounty });
+    bus.emit({ type: 'enemyDied', eid: e.eid, def: e.def, bounty: def.bounty, x: e.x });
     bus.emit({ type: 'goldChanged', gold: s.gold, delta: def.bounty, reason: 'bounty' });
   }
 }

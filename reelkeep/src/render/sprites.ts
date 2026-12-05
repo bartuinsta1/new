@@ -73,6 +73,24 @@ export const SPRITES: Record<string, string[]> = {
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** Returns a cached canvas for the sprite at 1× scale (draw with imageSmoothing off). */
+/** A solid white silhouette of a sprite, for hit flashes. */
+export function flashCanvas(key: string): HTMLCanvasElement {
+  const id = `flash:${key}`;
+  const hit = cache.get(id);
+  if (hit) return hit;
+  const src = spriteCanvas(key);
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height;
+  const x = c.getContext('2d')!;
+  x.drawImage(src, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = '#fff4dc';
+  x.fillRect(0, 0, c.width, c.height);
+  cache.set(id, c);
+  return c;
+}
+
 export function spriteCanvas(key: string): HTMLCanvasElement {
   const hit = cache.get(key);
   if (hit) return hit;

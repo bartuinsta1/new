@@ -5,6 +5,7 @@ import { toScreenX, GROUND_Y } from './layout';
 
 export interface FloatText { x: number; y: number; text: string; color: string; age: number; life: number }
 export interface Bolt { x1: number; y1: number; x2: number; y2: number; color: string; age: number; life: number }
+export interface Particle { x: number; y: number; vx: number; vy: number; color: string; age: number; life: number }
 
 export class Fx {
   texts: FloatText[] = [];
@@ -15,6 +16,14 @@ export class Fx {
   flash = { color: '', age: 999, life: 0.5 };
   toast = { text: '', age: 999 };
   spinAnim = 999; // seconds since last spin
+  particles: Particle[] = [];
+  /** seconds since: a unit/enemy was hit, a unit struck, a unit appeared */
+  hitUnit = new Map<number, number>();
+  hitEnemy = new Map<number, number>();
+  lunge = new Map<number, number>();
+  pop = new Map<number, number>();
+  phaseAge = 999;
+  private seed = 1;
 
   constructor(game: Game, private unitPos: (uid: number) => { x: number; y: number } | null) {
     const bus = game.bus;
@@ -28,7 +37,22 @@ export class Fx {
       if (e.symbol === 'crown') this.flashScreen('#f2d45c', 'TAÇ ÜÇLÜSÜ! Kahraman geldi.');
       if (e.symbol === 'skull') this.flashScreen('#8e2b2b', 'Lanet hattı: Lanetli Şövalye uyandı.');
     });
+    bus.on('unitSummoned', (e) => this.pop.set(e.uid, 0));
+    bus.on('phaseChanged', () => (this.phaseAge = 0));
+    bus.on('unitFell', (e) => {
+      const p = this.unitPos(e.uid);
+      if (p) this.burst(p.x + 6, p.y + 8, ['#8b8599', '#5a5470', '#e8dcc0'], 8);
+    });
+    bus.on('gateBroken', () => this.burst(toScreenX(game.balance.zoneX.gate), GROUND_Y - 18, ['#6b4a2f', '#a07444', '#3a2a2a'], 18));
+    bus.on('enemyDied', (e) => {
+      const boss = game.reg.enemy(e.def).boss;
+      this.burst(toScreenX(e.x) - 5, GROUND_Y - 8, boss ? ['#f2d45c', '#c94a3a', '#e8dcc0'] : ['#c94a3a', '#8e2b2b', '#3a2a2a'], boss ? 40 : 7);
+      if (boss) this.shake = 0.5;
+    });
     bus.on('unitMerged', (e) => {
+      this.pop.set(e.uid, 0);
+      const pm = this.unitPos(e.uid);
+      if (pm) this.burst(pm.x + 6, pm.y + 6, ['#f2d45c', '#c9a227'], 10);
       const p = this.unitPos(e.uid);
       if (p) this.text(p.x + 7, p.y - 4, `★${e.tier}`, '#f2d45c', 1.2);
     });
@@ -42,6 +66,8 @@ export class Fx {
       const en = game.state.enemies.find((x) => x.eid === e.eid);
       if (!from || !en) return;
       const role = game.reg.unit(game.unit(e.uid)?.def ?? 'archer').role;
+      this.hitEnemy.set(e.eid, 0);
+      if (role === 'melee') this.lunge.set(e.uid, 0);
       const ex = toScreenX(en.x), ey = GROUND_Y - 8;
       if (role !== 'melee') this.bolts.push({ x1: from.x + 7, y1: from.y + 6, x2: ex, y2: ey, color: role === 'splash' ? '#7aa35a' : '#e8dcc0', age: 0, life: 0.15 });
       this.text(ex, ey - 10, String(e.damage), '#e8dcc0', 0.5);
@@ -53,6 +79,7 @@ export class Fx {
     bus.on('enemyDied', (e) => this.text(150, 176, `+${e.bounty}`, '#f2d45c', 0.6));
     bus.on('enemyAttacked', (e) => {
       if (e.target === 'gate') this.shake = Math.max(this.shake, 0.12);
+      if (e.uid !== undefined) this.hitUnit.set(e.uid, 0);
       // ranged enemies (crossbows) show their bolt flying to the defender
       const en = game.state.enemies.find((x) => x.eid === e.eid);
       if (!en || !game.reg.enemy(en.def).ranged || e.target !== 'unit' || e.uid === undefined) return;
@@ -96,7 +123,24 @@ export class Fx {
     this.say(text);
   }
 
+  /** Deterministic-looking spray of pixels (cosmetic only: own seed, not the game rng). */
+  burst(x: number, y: number, colors: string[], n: number) {
+    for (let i = 0; i < n; i++) {
+      this.seed = (this.seed * 16807) % 2147483647;
+      const a = (this.seed % 628) / 100;
+      const sp = 20 + (this.seed % 40);
+      this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 25, color: colors[i % colors.length]!, age: 0, life: 0.5 + (this.seed % 30) / 100 });
+    }
+    if (this.particles.length > 400) this.particles.splice(0, this.particles.length - 400);
+  }
+
   update(dt: number) {
+    for (const p of this.particles) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; }
+    this.particles = this.particles.filter((p) => p.age < p.life);
+    for (const m of [this.hitUnit, this.hitEnemy, this.lunge, this.pop]) {
+      for (const [k, v] of m) { if (v > 0.4) m.delete(k); else m.set(k, v + dt); }
+    }
+    this.phaseAge += dt;
     for (const t of this.texts) { t.age += dt; t.y -= dt * 14; }
     for (const b of this.bolts) b.age += dt;
     this.texts = this.texts.filter((t) => t.age < t.life);

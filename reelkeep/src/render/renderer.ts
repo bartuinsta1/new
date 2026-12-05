@@ -12,7 +12,7 @@ import {
   pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
-import { PALETTE as C, spriteCanvas } from './sprites';
+import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 
 import { FONT } from './draw';
 export { FONT };
@@ -76,6 +76,8 @@ export class Renderer {
       x.fillRect(i, h, 2, GROUND_Y - h);
     }
     x.fillStyle = '#1a2418'; x.fillRect(0, GROUND_Y, W, SCENE_H - GROUND_Y);
+    // stars at night
+    if (night) for (let i = 0; i < 30; i++) { x.fillStyle = (i + Math.floor(ui.time)) % 5 ? C.s! : C.w!; x.fillRect((i * 97) % W, (i * 37) % 90, 1, 1); }
     x.fillStyle = C.m!; for (let i = 0; i < W; i += 4) x.fillRect(i, GROUND_Y, 2, 1);
     // moat
     x.fillStyle = C.b!; x.fillRect(toScreenX(176), GROUND_Y, 26, 5);
@@ -86,12 +88,16 @@ export class Renderer {
     for (let i = wallL; i < wallR; i += 8) this.stone(i, 62, 5, 6);
     // gate
     const gx = toScreenX(this.game.balance.zoneX.gate) - 6;
-    const gateRatio = this.game.state.gateHp / this.game.balance.gateHp;
+    const gateRatio = Math.min(1, this.game.state.gateHp / this.game.gateMax());
     x.fillStyle = C.k!; x.fillRect(gx - 1, 104, 16, GROUND_Y - 104);
     if (gateRatio > 0) {
       x.fillStyle = gateRatio > 0.5 ? C.n! : '#4a3020';
       x.fillRect(gx, 105 + Math.round((1 - gateRatio) * 20), 14, GROUND_Y - 105 - Math.round((1 - gateRatio) * 20));
       x.fillStyle = C.N!; for (let i = gx + 1; i < gx + 14; i += 4) x.fillRect(i, 106 + Math.round((1 - gateRatio) * 20), 1, 30);
+      // cracks as the gate weakens
+      x.fillStyle = C.k!;
+      if (gateRatio < 0.66) { x.fillRect(gx + 4, 118, 1, 6); x.fillRect(gx + 5, 124, 1, 4); x.fillRect(gx + 3, 128, 1, 3); }
+      if (gateRatio < 0.33) { x.fillRect(gx + 10, 112, 1, 5); x.fillRect(gx + 9, 117, 1, 6); x.fillRect(gx + 11, 123, 1, 5); }
     }
     // keep tower with the reel window and the king
     this.stone(404, 38, 60, GROUND_Y - 38);
@@ -104,6 +110,13 @@ export class Renderer {
     for (const tx of [262, 300, 380]) {
       x.fillStyle = C.n!; x.fillRect(tx, 76, 1, 5);
       x.fillStyle = (Math.floor(ui.time * 8 + tx) % 2) ? C.R! : C.G!; x.fillRect(tx - 1, 73, 3, 3);
+    }
+    // dusk/dawn veil for a moment after the phase flips
+    if (this.fx.phaseAge < 0.8) {
+      x.fillStyle = night ? '#000' : '#f2d45c';
+      x.globalAlpha = (night ? 0.5 : 0.25) * (1 - this.fx.phaseAge / 0.8);
+      x.fillRect(0, 0, W, SCENE_H);
+      x.globalAlpha = 1;
     }
     // zone slots (outlined only in the day, when placing matters)
     if (this.game.state.phase === 'day') {
@@ -141,6 +154,9 @@ export class Renderer {
       const bob = Math.round(Math.sin(ui.time * 10 + e.eid) * 1);
       const sy = GROUND_Y - spr.height * scale + bob;
       x.drawImage(spr, sx, sy, spr.width * scale, spr.height * scale);
+      const hit = this.fx.hitEnemy.get(e.eid);
+      if (hit !== undefined && hit < 0.08) x.drawImage(flashCanvas(def.sprite), sx, sy, spr.width * scale, spr.height * scale);
+      if (e.frenzy) { x.fillStyle = (Math.floor(ui.time * 10) % 2) ? C.R! : C.G!; x.fillRect(sx + spr.width * scale / 2 - 1, sy - 8, 3, 3); }
       this.bar(sx, sy - 3, spr.width * scale, e.hp / e.maxHp, C.R!);
     }
   }
@@ -164,7 +180,16 @@ export class Renderer {
     const st = this.game.unitStats(u);
     x.globalAlpha = u.alive ? 1 : 0.3;
     if (!st.active && u.slot !== 'bench') x.globalAlpha *= 0.6;
-    x.drawImage(spriteCanvas(def.sprite), px, py);
+    const lunge = this.fx.lunge.get(u.uid);
+    const dx = lunge !== undefined && lunge < 0.15 ? -Math.round(Math.sin((lunge / 0.15) * Math.PI) * 3) : 0;
+    const pop = this.fx.pop.get(u.uid);
+    const k = pop !== undefined && pop < 0.25 ? 1 + 0.5 * (1 - pop / 0.25) : 1;
+    const spr = spriteCanvas(def.sprite);
+    const w = Math.round(spr.width * k), h = Math.round(spr.height * k);
+    const dxk = px + dx - Math.round((w - spr.width) / 2), dyk = py - (h - spr.height);
+    x.drawImage(spr, dxk, dyk, w, h);
+    const hit = this.fx.hitUnit.get(u.uid);
+    if (hit !== undefined && hit < 0.1) x.drawImage(flashCanvas(def.sprite), dxk, dyk, w, h);
     x.globalAlpha = 1;
     for (let t = 0; t < u.tier; t++) { x.fillStyle = C.G!; x.fillRect(px + t * 3, py - 2, 2, 2); }
     if (this.game.state.phase === 'night' && u.slot !== 'bench') this.bar(px, py + 16, 12, u.hp / st.maxHp, C.M!);
@@ -176,6 +201,12 @@ export class Renderer {
 
   private effects() {
     const x = this.ctx;
+    for (const p of this.fx.particles) {
+      x.globalAlpha = Math.max(0, 1 - p.age / p.life);
+      x.fillStyle = p.color;
+      x.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+    }
+    x.globalAlpha = 1;
     for (const b of this.fx.bolts) {
       x.strokeStyle = b.color;
       x.globalAlpha = 1 - b.age / b.life;
