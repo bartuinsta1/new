@@ -54,3 +54,4 @@ Alır almaz borsaya emirleri koy:
 - Tasfiye: yaklaşık **0,73** (girişin ~%47 üstü; borsa bakım marjına göre biraz değişir)
 - Kâr/zarar: fiyattaki her %1 düşüş ≈ +0,20 $, her %1 yükseliş ≈ -0,20 $ (komisyon/fonlama hariç)
 - Plan: 3 saat sonra (~20:10 TR) ekran görüntüsüyle kontrol.
+- Ara kontrol (~19:15 TR): fiyat **0,4679** → **+1,14 $** (marja göre %+11,4). Gün dibi 0,4350'ye inmişti (o an +2,46 $ idi). Günün zirvesi hâlâ 1,13 (girişten önce oluşmuştu); tasfiye seviyesi 0,73'e yaklaşılmadı.
