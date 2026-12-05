@@ -17,6 +17,19 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 | 7 | 2. ve 3. Perde (15 gece), 5 yeni düşman (arbaletçi, şaman, zırhlı, Veba Anası, Kara Şövalye), Sonsuz mod, öfke sayacı | ✅ | +7 |
 | 8 | Denge turu 1: bot %80,5 → %62; ölümler 9. ve 13-15. gecelere yayıldı, ilk gece yumuşatıldı | ✅ | |
 
+## Oynamak için
+
+- **Tarayıcıda:** https://claude.ai/artifact/3GYwfFw6WHy88nqehokmhj (özel link; telefonda yatay tut)
+- **Yerelde:** `npm install && npm run dev`
+
+## Sıradaki adımlar (karar senin)
+
+1. **Oyna ve hisset:** İlk 2-3 gece sana nasıl geliyor? Çark çok mu şans, Demirci anlaşılıyor mu? Takıldığın yerde F9'a basıp kaydı bana gönder.
+2. **Sanat yönü:** Şu anki çizimler geçici. Bir tarz seçersen (ör. 16×16 daha detaylı piksel, ya da el çizimi) sadece `sprites.ts` değişir.
+3. **Denge turu 2:** Veba Anası'na özel mekanik, Demirci'ye bağımlılığın azaltılması, Hanedan ödüllerinin zorluğa etkisi.
+4. **Steam yolu:** Electron paketleme + steamworks.js, demo kapsamı (1. Perde), mağaza sayfası görselleri.
+5. **Ayrı repo:** GitHub'da boş bir `reelkeep` reposu açarsan projeyi oraya taşırım.
+
 ## Notlar ve bulgular
 
 - **Sonsuz para açığı** (yedek dolunca otomatik satış altını çevirme maliyetini geçiyordu): kapatıldı.
