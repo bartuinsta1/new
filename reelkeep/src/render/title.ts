@@ -4,7 +4,7 @@
 import { DYNASTY_RULES, lockedRelics, rulerName, treasuryCost, vaultCost, type Dynasty } from '../core/dynasty';
 import type { Content, RelicId } from '../core/types';
 import { button, label, wrap, type Pointer } from './draw';
-import { BTN_START, BTN_TREASURY, BTN_UNLOCK, H, inRect, vaultRect, W } from './layout';
+import { BTN_RESUME, BTN_START, BTN_TREASURY, BTN_UNLOCK, H, inRect, vaultRect, W } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
 
 export interface TitleView {
@@ -12,6 +12,8 @@ export interface TitleView {
   heirloom?: RelicId;
   message: string;
   time: number;
+  canResume: boolean;
+  confirmNew?: boolean;
 }
 
 export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: TitleView, p: Pointer) {
@@ -72,9 +74,10 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   button(x, BTN_UNLOCK, locked ? `RÖLİK AÇ · ${vc} şan` : 'HAZİNE DOLU', !!locked && d.glory >= vc, p, C.m!, 7);
   const tmax = d.treasury >= DYNASTY_RULES.treasuryMax;
   button(x, BTN_TREASURY, tmax ? `HAZİNE ${d.treasury}/${DYNASTY_RULES.treasuryMax}` : `HAZİNE +${DYNASTY_RULES.treasuryGold} altın · ${tc} şan`, !tmax && d.glory >= tc, p, C.n!, 7);
-  button(x, BTN_START, 'HÜKÜMDARLIĞA BAŞLA', true, p, C.r!, 7);
+  button(x, BTN_START, v.canResume ? 'YENİ HÜKÜMDAR' : 'HÜKÜMDARLIĞA BAŞLA', true, p, v.canResume ? C.p! : C.r!, 7);
+  if (v.canResume) button(x, BTN_RESUME, 'KALDIĞIN YERDEN DEVAM', true, p, C.r!, 7);
   if (d.treasury) label(x, `Başlangıç altını +${d.treasury * DYNASTY_RULES.treasuryGold}`, BTN_TREASURY.x + BTN_TREASURY.w / 2, 214, C.S!, 6, 'center');
   if (v.message) label(x, v.message, W / 2, 232, C.G!, 8, 'center');
-  label(x, 'Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır', W / 2, H - 8, C.s!, 6, 'center');
+  label(x, v.canResume ? 'Enter: devam et · M: ses · Hanedan bu tarayıcıda saklanır' : 'Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır', W / 2, H - 8, C.s!, 6, 'center');
   x.restore();
 }

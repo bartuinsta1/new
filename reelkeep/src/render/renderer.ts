@@ -9,7 +9,7 @@ import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import { button as drawButton, label as drawLabel, wrap as drawWrap } from './draw';
 import type { Fx } from './fx';
 import {
-  previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
@@ -28,6 +28,9 @@ export interface UiState {
   endNote: string;
   /** first-run hint text, empty when none */
   hint: string;
+  paused: boolean;
+  confirmAbandon: boolean;
+  volume: number;
 }
 
 export class Renderer {
@@ -364,6 +367,10 @@ export class Renderer {
     x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(W - 110, 0, 110, 16);
     x.drawImage(spriteCanvas(ed.sprite), W - 106, 4);
     this.label(`Ferman: ${ed.name}`, W - 95, 11, s.edictUsed ? C.s! : C.G!, 7);
+    // pause button (phones have no Esc key)
+    const pb = BTN_PAUSE;
+    x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(pb.x - 2, 0, pb.w + 4, 16);
+    x.fillStyle = C.S!; x.fillRect(pb.x + 3, pb.y + 2, 2, 8); x.fillRect(pb.x + 8, pb.y + 2, 2, 8);
     // who comes tonight (day) / how many are left (night)
     const rows = this.preview();
     if (rows.length && (s.phase === 'day' || s.phase === 'night')) {
@@ -486,6 +493,19 @@ export class Renderer {
       x.fillStyle = 'rgba(14,11,20,0.95)'; x.fillRect(W / 2 - 110, ty, 220, 16);
       this.label(this.fx.toast.text, W / 2, ty + 11, C.w!, 8, 'center');
       x.globalAlpha = 1;
+    }
+    if (ui.paused) {
+      x.fillStyle = 'rgba(14,11,20,0.85)'; x.fillRect(0, 0, W, H);
+      this.label('DURAKLATILDI', W / 2, 60, C.G!, 16, 'center');
+      const labels: Record<(typeof PAUSE_ITEMS)[number], string> = {
+        resume: 'DEVAM (Esc)',
+        volume: ui.volume === 0 ? 'SES: KAPALI' : `SES: %${ui.volume * 100}`,
+        speed: `GECE HIZI: ×${ui.speed}`,
+        title: 'KAYDET VE ANA MENÜ',
+        abandon: ui.confirmAbandon ? 'EMİN MİSİN? TEKRAR TIKLA' : 'TAHTI TERK ET',
+      };
+      PAUSE_ITEMS.forEach((it, i) => this.button(pauseRect(i), labels[it], true, ui, it === 'abandon' ? C.r! : it === 'resume' ? C.b! : C.p!));
+      this.label(`Seed ${s.seed} · F9: bug kaydı`, W / 2, H - 10, C.s!, 6, 'center');
     }
     if (s.phase === 'victory' || s.phase === 'defeat') {
       x.fillStyle = 'rgba(14,11,20,0.85)'; x.fillRect(0, 0, W, H);

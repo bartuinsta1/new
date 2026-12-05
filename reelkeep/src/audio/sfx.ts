@@ -10,11 +10,17 @@ export class Sfx {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private last = new Map<CueId, number>();
-  muted = false;
+  private vol = 1;
   private unsub: (() => void) | null = null;
 
-  constructor(muted = false) {
-    this.muted = muted;
+  constructor(volume = 1) {
+    this.vol = volume;
+  }
+
+  get volume() { return this.vol; }
+  set volume(v: number) {
+    this.vol = v;
+    if (this.master) this.master.gain.value = 0.8 * v;
   }
 
   /** Call from a user gesture. */
@@ -24,7 +30,7 @@ export class Sfx {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.8;
+    this.master.gain.value = 0.8 * this.vol;
     this.master.connect(this.ctx.destination);
     const len = this.ctx.sampleRate * 0.5;
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -44,7 +50,7 @@ export class Sfx {
 
   play(cue: CueId) {
     const ac = this.ctx;
-    if (!ac || !this.master || this.muted || ac.state !== 'running') return;
+    if (!ac || !this.master || this.vol <= 0 || ac.state !== 'running') return;
     const now = ac.currentTime;
     const cd = COOLDOWN[cue] ?? 0.03;
     if (now - (this.last.get(cue) ?? -1) < cd) return;

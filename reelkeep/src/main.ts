@@ -2,6 +2,7 @@
 // Renderer reads state every frame. Debug hooks: window.__game, F9 bug report,
 // ?seed=123 in the URL, ?replay=<base64 bug report> to reproduce a bug.
 
+import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
@@ -11,7 +12,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, pauseRect, PAUSE_ITEMS, BTN_PAUSE, BTN_RESUME, BTN_ENDLESS, BTN_FORGE, BTN_START, BTN_TREASURY, BTN_UNLOCK, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -24,33 +25,54 @@ const params = new URLSearchParams(location.search);
 let game: Game;
 let fx: Fx;
 let renderer: Renderer;
-const ui: UiState = { selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false, endNote: '', hint: '' };
+const ui: UiState = { selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false, endNote: '', hint: '', paused: false, confirmAbandon: false, volume: 1 };
 
-// ---------- Hanedan: the dynasty lives in localStorage, between runs ----------
-const SAVE_KEY = 'reelkeep.dynasty.v1';
-function readDynasty(): Dynasty {
-  try { return loadDynasty(JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null'), DEFAULT_CONTENT); }
-  catch { return loadDynasty(null, DEFAULT_CONTENT); }
-}
-function saveDynasty() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(title.dynasty)); } catch { /* private mode: play without saving */ }
-}
-let screen: 'title' | 'game' = 'title';
-const HINTS_KEY = 'reelkeep.hints';
-const hints = new HintTracker(new Set((() => { try { return JSON.parse(localStorage.getItem(HINTS_KEY) ?? '[]') as string[]; } catch { return []; } })()));
-const MUTE_KEY = 'reelkeep.muted';
-const sfx = new Sfx((() => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } })());
+// ---------- what the browser remembers ----------
+const settings = loadSettings();
+ui.speed = settings.speed;
+const hints = new HintTracker(new Set(load<string[]>(KEYS.hints, [])));
+const sfx = new Sfx(settings.volume);
 addEventListener('pointerdown', () => sfx.unlock());
 addEventListener('keydown', () => sfx.unlock());
-function toggleMute() {
-  sfx.muted = !sfx.muted;
-  try { localStorage.setItem(MUTE_KEY, sfx.muted ? '1' : '0'); } catch { /* ignore */ }
-  title.message = sfx.muted ? 'Ses kapalı (M)' : 'Ses açık (M)';
-  fx?.say(title.message);
+
+function saveSettings() {
+  settings.speed = ui.speed;
+  settings.volume = sfx.volume;
+  save(KEYS.settings, settings);
 }
-const title: TitleView = { dynasty: readDynasty(), message: '', time: 0 };
+function cycleVolume() {
+  sfx.volume = sfx.volume >= 1 ? 0.5 : sfx.volume > 0 ? 0 : 1;
+  saveSettings();
+  const msg = sfx.volume === 0 ? 'Ses kapalı (M)' : `Ses %${sfx.volume * 100} (M)`;
+  title.message = msg;
+  if (screen === 'game') fx.say(msg);
+}
+
+// ---------- Hanedan: the dynasty lives between runs ----------
+let screen: 'title' | 'game' = 'title';
+let paused = false;
+const title: TitleView = { dynasty: loadDynasty(load(KEYS.dynasty, null), DEFAULT_CONTENT), message: '', time: 0, canResume: false };
 title.heirloom = title.dynasty.vault.at(-1);
 let credited = 0; // glory already paid out for the current run (victory, then endless)
+let savedLogLength = -1;
+let lastSaveAt = 0;
+
+function saveDynasty() {
+  save(KEYS.dynasty, title.dynasty);
+}
+
+/** The unfinished run, if any, as a replayable report. */
+function savedRun(): SavedRun | null {
+  const r = load<SavedRun | null>(KEYS.run, null);
+  return r && r.report && Array.isArray(r.report.log) ? r : null;
+}
+title.canResume = !!savedRun();
+
+function saveRun() {
+  // a victory is kept (it can still go on into endless mode); a defeat is over
+  save(KEYS.run, game.state.phase === 'defeat' ? null : ({ report: game.bugReport(), credited } satisfies SavedRun));
+  savedLogLength = game.log.length;
+}
 
 function creditRun() {
   const r = recordRun(title.dynasty, game.state, game.totalNights(), credited);
@@ -61,34 +83,76 @@ function creditRun() {
 }
 
 function toTitle() {
+  if (game.state.phase === 'victory' || game.state.phase === 'defeat') save(KEYS.run, null);
+  else saveRun();
   screen = 'title';
+  paused = false;
   title.message = '';
+  title.canResume = !!savedRun();
+}
+
+/** Give up the current run: it ends as a defeat on the night reached. */
+function abandonRun() {
+  if (game.state.phase !== 'victory' && game.state.phase !== 'defeat') creditRun();
+  save(KEYS.run, null);
+  screen = 'title';
+  paused = false;
+  title.canResume = false;
+  title.message = ui.endNote ? `Taht terk edildi. ${ui.endNote}` : '';
 }
 
 function startRun() {
+  save(KEYS.run, null);
   screen = 'game';
+  paused = false;
   newGame(Math.floor(Math.random() * 1e9));
 }
 
-function newGame(seed: number, replay?: BugReport) {
-  game = replay ? Game.replay(replay) : new Game(seed, DEFAULT_CONTENT, runOptions(title.dynasty, title.heirloom));
+function resumeRun() {
+  const r = savedRun();
+  if (!r) return void (title.canResume = false);
+  try {
+    newGame(r.report.seed, r.report, 'resume');
+    credited = r.credited;
+    screen = 'game';
+    paused = game.state.phase === 'night';
+  } catch (err) {
+    // a save from an older version that no longer replays: drop it rather than crash
+    console.warn('Saved run could not be restored', err);
+    save(KEYS.run, null);
+    title.canResume = false;
+    title.message = 'Kayıt bu sürümle açılamadı, yeni bir hükümdarla başla.';
+  }
+}
+
+function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'debug') {
+  game = report ? Game.replay(report) : new Game(seed, DEFAULT_CONTENT, runOptions(title.dynasty, title.heirloom));
   credited = 0;
+  savedLogLength = game.log.length;
   ui.endNote = '';
   sfx.attach(game);
+  const debug = !!report && mode === 'debug';
   game.bus.on('phaseChanged', (e) => {
-    if (!replay && (e.phase === 'victory' || e.phase === 'defeat')) creditRun();
+    if (!debug && (e.phase === 'victory' || e.phase === 'defeat')) creditRun();
+    if (!debug) saveRun();
   });
   fx = new Fx(game, (uid) => renderer.unitPos(uid));
   renderer = new Renderer(ctx, game, fx);
   ui.selected = null;
   ui.forgeOpen = false;
   (window as unknown as { __game: Game }).__game = game;
-  fx.say(replay ? 'Bug kaydı yeniden oynatıldı.' : 'Çarkı çevir, birimleri kaleye yerleştir.');
+  fx.say(debug ? 'Bug kaydı yeniden oynatıldı.' : mode === 'resume' ? 'Kaldığın yerden devam.' : 'Çarkı çevir, birimleri kaleye yerleştir.');
 }
 
 const replayParam = params.get('replay');
 newGame(Number(params.get('seed')) || Math.floor(Math.random() * 1e9), replayParam ? JSON.parse(atob(replayParam)) : undefined);
 if (replayParam || params.get('seed')) screen = 'game'; // debug links skip the title
+addEventListener('visibilitychange', () => {
+  if (document.hidden && screen === 'game') {
+    if (game.state.phase === 'night') paused = true;
+    saveRun();
+  }
+});
 
 // ---------- scaling: integer scale for crisp pixels ----------
 let scale = 1;
@@ -153,6 +217,7 @@ function titleClick(px: number, py: number) {
     title.heirloom = title.heirloom === id ? undefined : id;
     return void (title.message = '');
   }
+  title.confirmNew = false;
   const buy = (r: Dynasty | string, ok: string) => {
     if (typeof r === 'string') return void (title.message = r);
     title.dynasty = r;
@@ -166,13 +231,36 @@ function titleClick(px: number, py: number) {
     return buy(r, `${name} aile hazinesine girdi.`);
   }
   if (inRect(BTN_TREASURY, px, py)) return buy(upgradeTreasury(d), 'Hazine büyüdü: her hükümdar daha zengin başlar.');
-  if (inRect(BTN_START, px, py)) startRun();
+  if (title.canResume && inRect(BTN_RESUME, px, py)) return resumeRun();
+  if (inRect(BTN_START, px, py)) {
+    if (title.canResume && !title.confirmNew) {
+      title.confirmNew = true;
+      return void (title.message = 'Yarım kalan hükümdarlık silinecek. Emin misin? Tekrar tıkla.');
+    }
+    startRun();
+  }
+}
+
+function pauseClick(px: number, py: number) {
+  const i = PAUSE_ITEMS.findIndex((_, k) => inRect(pauseRect(k), px, py));
+  const item = PAUSE_ITEMS[i];
+  if (item === 'resume') paused = false;
+  else if (item === 'volume') cycleVolume();
+  else if (item === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; saveSettings(); }
+  else if (item === 'title') toTitle();
+  else if (item === 'abandon') {
+    if (!ui.confirmAbandon) return void (ui.confirmAbandon = true);
+    abandonRun();
+  }
+  if (item !== 'abandon') ui.confirmAbandon = false;
 }
 
 canvas.addEventListener('click', (e) => {
   const p = toLogical(e);
   if (screen === 'title') return titleClick(p.x, p.y);
+  if (paused) return pauseClick(p.x, p.y);
   const s = game.state;
+  if (inRect(BTN_PAUSE, p.x, p.y) && s.phase !== 'victory' && s.phase !== 'defeat') return void (paused = true, ui.confirmAbandon = false);
   if (s.phase === 'victory' && inRect(BTN_ENDLESS, p.x, p.y)) return void game.dispatch({ type: 'continueEndless' });
   if (s.phase === 'victory' || s.phase === 'defeat') return toTitle();
   if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
@@ -192,7 +280,7 @@ canvas.addEventListener('click', (e) => {
     ui.forgeOpen = false;
     return void game.dispatch({ type: 'startNight' });
   }
-  if (inRect(BTN_SPEED, p.x, p.y)) return void (ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1);
+  if (inRect(BTN_SPEED, p.x, p.y)) { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; return saveSettings(); }
   if (inRect(BTN_SELL, p.x, p.y)) return sellSelected();
 
   const hit = slotAt(p.x, p.y);
@@ -222,9 +310,14 @@ function forgeClick(px: number, py: number) {
 }
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'm' || e.key === 'M') return toggleMute();
+  if (e.key === 'm' || e.key === 'M') return cycleVolume();
+  if (e.key === 'F9' && screen === 'game') { e.preventDefault(); return exportBugReport(); }
   if (screen === 'title') {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startRun(); }
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (title.canResume) resumeRun(); else startRun(); }
+    return;
+  }
+  if (paused) {
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === ' ') { e.preventDefault(); paused = false; }
     return;
   }
   if ((game.state.phase === 'victory' || game.state.phase === 'defeat') && (e.key === 'Enter' || e.key === 'Escape')) return toTitle();
@@ -233,7 +326,10 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: 'edict' });
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
   else if (e.key === 'Delete' || e.key === 's' || e.key === 'S') sellSelected();
-  else if (e.key === 'Escape') { ui.selected = null; ui.forgeOpen = false; }
+  else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+    if ((ui.selected !== null || ui.forgeOpen) && e.key === 'Escape') { ui.selected = null; ui.forgeOpen = false; }
+    else { paused = true; ui.confirmAbandon = false; }
+  }
   else if (e.key === 'd' || e.key === 'D') ui.forgeOpen = game.state.phase === 'day' && !ui.forgeOpen;
   else if (e.key === 'F9') { e.preventDefault(); exportBugReport(); }
 });
@@ -264,8 +360,18 @@ function frame(now: number) {
   }
   const h = hints.update(game.state);
   ui.hint = h.hint?.text ?? '';
-  if (h.changed) try { localStorage.setItem(HINTS_KEY, JSON.stringify([...hints.seen])); } catch { /* ignore */ }
-  if (game.state.phase === 'night') {
+  if (h.changed) save(KEYS.hints, [...hints.seen]);
+  ui.paused = paused;
+  ui.volume = sfx.volume;
+  // autosave during the day after every action, and every few seconds at night
+  if (screen === 'game' && !replayParam) {
+    const night = game.state.phase === 'night';
+    if ((!night && game.log.length !== savedLogLength) || (night && ui.time - lastSaveAt > 5)) {
+      saveRun();
+      lastSaveAt = ui.time;
+    }
+  }
+  if (game.state.phase === 'night' && !paused) {
     acc += dt * ui.speed * TICKS_PER_SECOND;
     const ticks = Math.floor(acc);
     if (ticks > 0) {
