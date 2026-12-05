@@ -59,6 +59,7 @@ export class Renderer {
     this.effects();
     x.restore();
     this.panel(ui);
+    this.fx.reel.drawFlyers(x, ui.time);
     this.hud();
     if (ui.forgeOpen && this.game.state.phase === 'day') this.forge(ui);
     if (this.game.state.relicChoices.length && this.game.state.phase === 'day') this.relicChoice(ui);
@@ -260,29 +261,15 @@ export class Renderer {
     x.fillStyle = U.lineDim; x.fillRect(0, SCENE_H + 3, W, 1);
     for (let i = 0; i < 9; i++) diamond(x, 24 + i * 54, SCENE_H + 1.5, i === 4 ? 3 : 2, i === 4 ? U.red : U.cream, U.ink, 0.8);
 
-    // reel
-    const spinning = this.fx.spinAnim < 0.45;
+    // reel (the reel show reveals the spin column by column)
     panel(x, { x: 4, y: 162, w: 100, h: 104 });
-    for (let i = 0; i < 9; i++) {
-      const r = reelCellRect(i);
-      const col = i % 3;
-      const stillSpinning = spinning && this.fx.spinAnim < 0.15 + col * 0.15;
-      const win = this.fx.winCells.has(i) && !spinning;
-      slot(x, r, win ? 1 : 0, s.gridGilded[i] && !stillSpinning ? U.gold : U.lineDim);
-      if (win) { x.fillStyle = 'rgba(233,185,73,0.22)'; x.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4); }
-      if (s.grid[i] === 'skull' && !stillSpinning) { x.fillStyle = 'rgba(196,38,56,0.22)'; x.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4); }
-      const sym = stillSpinning
-        ? this.game.reg.content.symbols[Math.floor(ui.time * 30 + i * 3) % this.game.reg.content.symbols.length]!.id
-        : s.grid[i]!;
-      const blur = stillSpinning ? Math.sin(ui.time * 60 + i) * 2 : 0;
-      drawSprite(x, this.game.reg.symbol(sym).sprite, r.x + 4, r.y + 4 + blur, 22, 22);
-    }
+    this.fx.reel.drawReel(x, ui.time);
 
     // info column
     const ix = INFO.x;
     this.caps('ALTIN', ix, 172);
     drawSprite(x, 'ui.coin', ix, 176, 10, 10);
-    shadowText(x, String(s.gold), ix + 13, 186, U.gold, font(12));
+    shadowText(x, String(this.fx.reel.gold(s.gold)), ix + 13, 186, U.gold, font(12));
     const intr = this.game.interest();
     if (s.phase === 'day' || s.phase === 'night') shadowText(x, intr ? `faiz +${intr}` : `faiz: ${this.game.balance.interestPer}'da 1`, ix + 13, 195, intr ? U.green : U.mute, font(6));
     this.caps('MÜHÜR', ix, 207);
@@ -298,7 +285,7 @@ export class Renderer {
     bench.forEach((r, i) => {
       const u = benchUnits[i];
       slot(x, r, hoverAmt(`bench:${i}`, !!u && inRect(r, ui.hoverX, ui.hoverY)) * 0.8 + (u && ui.selected === u.uid ? 1 : 0));
-      if (u) this.unit(u, r.x + 11, r.y + 8, ui);
+      if (u && !this.fx.reel.hidden(u.uid)) this.unit(u, r.x + 11, r.y + 8, ui);
     });
 
     // buttons
@@ -544,7 +531,7 @@ export class Renderer {
   private tooltip(ui: UiState) {
     const s = this.game.state;
     if (ui.forgeOpen || s.relicChoices.length || (s.phase !== 'day' && s.phase !== 'night')) return;
-    if (this.fx.spinAnim < 0.45 && ui.hoverY > SCENE_H && ui.hoverX < 104) return;
+    if (this.fx.reel.busy() && ui.hoverY > SCENE_H && ui.hoverX < 104) return;
     const info = this.hoverInfo(ui);
     if (info) this.plate(info, ui.hoverX, ui.hoverY);
   }

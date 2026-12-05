@@ -2,6 +2,7 @@
 
 import type { Game } from '../core/game';
 import { toScreenX, GROUND_Y } from './layout';
+import { ReelShow } from './reelshow';
 
 export interface FloatText { x: number; y: number; text: string; color: string; age: number; life: number }
 export interface Bolt { x1: number; y1: number; x2: number; y2: number; color: string; age: number; life: number }
@@ -23,19 +24,24 @@ export class Fx {
   lunge = new Map<number, number>();
   pop = new Map<number, number>();
   phaseAge = 999;
+  /** the slot reel's reveal (stops, lines, coins, flights) */
+  reel: ReelShow;
   private seed = 1;
 
   constructor(game: Game, private unitPos: (uid: number) => { x: number; y: number } | null) {
     const bus = game.bus;
+    this.reel = new ReelShow(game, unitPos);
+    this.reel.flash = (c, t) => this.flashScreen(c, t);
+    this.reel.say = (t) => this.say(t);
+    this.reel.kick = () => (this.shake = Math.max(this.shake, 0.15));
     bus.on('spun', () => {
       this.spinAnim = 0;
       this.winCells.clear();
       this.winAge = 0;
     });
     bus.on('lineWon', (e) => {
+      // the reel show flashes crown / skull lines when they are revealed
       e.line.forEach((i) => this.winCells.add(i));
-      if (e.symbol === 'crown') this.flashScreen('#f2d45c', 'TAÇ ÜÇLÜSÜ! Kahraman geldi.');
-      if (e.symbol === 'skull') this.flashScreen('#8e2b2b', 'Lanet hattı: Lanetli Şövalye uyandı.');
     });
     bus.on('unitSummoned', (e) => this.pop.set(e.uid, 0));
     bus.on('phaseChanged', () => (this.phaseAge = 0));
@@ -58,7 +64,7 @@ export class Fx {
     });
     bus.on('unitAutoSold', () => this.say('Yedek dolu: birim kaçtı.'));
     bus.on('goldChanged', (e) => {
-      if (e.reason === 'bounty' || e.delta === 0) return;
+      if (e.reason === 'bounty' || e.delta === 0 || e.reason === 'coins' || e.reason === 'coinLine') return; // coins fly to the purse instead
       this.text(150, 176, `${e.delta > 0 ? '+' : ''}${e.delta}`, e.delta > 0 ? '#f2d45c' : '#c94a3a', 0.9);
     });
     bus.on('unitAttacked', (e) => {
@@ -152,5 +158,6 @@ export class Fx {
     this.flash.age += dt;
     this.toast.age += dt;
     this.spinAnim += dt;
+    this.reel.update(dt);
   }
 }

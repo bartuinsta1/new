@@ -12,6 +12,8 @@ export class Sfx {
   private last = new Map<CueId, number>();
   private vol = 1;
   private unsub: (() => void) | null = null;
+  /** return true to hold a cue back (the reel show replays it in time with its reveal) */
+  gate: (cue: CueId) => boolean = () => false;
 
   constructor(volume = 1) {
     this.vol = volume;
@@ -44,7 +46,7 @@ export class Sfx {
     const isBoss = (id: string) => !!game.reg.content.enemies.find((e) => e.id === id)?.boss;
     this.unsub = game.bus.onAny((e) => {
       const cue = cueFor(e, isBoss);
-      if (cue) this.play(cue);
+      if (cue && !this.gate(cue)) this.play(cue);
     });
   }
 

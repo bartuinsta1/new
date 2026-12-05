@@ -170,6 +170,8 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
     if (!debug) saveRun();
   });
   fx = new Fx(game, (uid) => renderer.unitPos(uid));
+  fx.reel.play = (c) => sfx.play(c);
+  sfx.gate = (c) => fx.reel.holds(c);
   renderer = new Renderer(ctx, game, fx, !!world);
   world?.attach(game, fx);
   ui.selected = null;

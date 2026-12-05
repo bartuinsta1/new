@@ -8,7 +8,9 @@ export type CueId =
   | 'spin' | 'line' | 'cluster' | 'summon' | 'merge' | 'place' | 'sell' | 'coin' | 'curse' | 'seal'
   | 'night' | 'day' | 'victory' | 'defeat' | 'shoot' | 'hit' | 'heal' | 'gateHit' | 'unitFell'
   | 'enemyDied' | 'bossDied' | 'gateBroken' | 'enrage' | 'kingHurt' | 'nightWon' | 'forge' | 'relic'
-  | 'relicPick' | 'edict' | 'error' | 'bossHorn' | 'aura' | 'frenzy';
+  | 'relicPick' | 'edict' | 'error' | 'bossHorn' | 'aura' | 'frenzy'
+  // played by the reel show (render/reelshow.ts), not by a game event
+  | 'reelStop' | 'tease' | 'nearMiss' | 'jackpot';
 
 /** One tone. Frequencies in Hz, times in seconds from cue start. */
 export interface Note {
@@ -61,7 +63,7 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
 
 /** Minimum seconds between two plays of the same cue (combat fires many events). */
 export const COOLDOWN: Partial<Record<CueId, number>> = {
-  shoot: 0.07, hit: 0.09, gateHit: 0.12, heal: 0.25, enemyDied: 0.06, coin: 0.05, curse: 0.1, error: 0.2, place: 0.05,
+  reelStop: 0.04, shoot: 0.07, hit: 0.09, gateHit: 0.12, heal: 0.25, enemyDied: 0.06, coin: 0.05, curse: 0.1, error: 0.2, place: 0.05,
 };
 
 // notes: C4 262, D4 294, E4 330, G4 392, A4 440, C5 523, E5 659, G5 784, C6 1047
@@ -98,5 +100,9 @@ export const RECIPES: Record<CueId, Note[]> = {
   error: [{ f: 130, t: 0, d: 0.12, wave: 'square', v: 0.05 }],
   bossHorn: [{ f: 110, t: 0, d: 0.5, wave: 'sawtooth', v: 0.07 }, { f: 147, t: 0.3, d: 0.6, wave: 'sawtooth', v: 0.07 }],
   aura: [{ f: 200, t: 0, d: 0.4, wave: 'noise', v: 0.06 }, { f: 98, t: 0, d: 0.4, wave: 'sine', v: 0.06, to: 82 }],
+  reelStop: [{ f: 200, t: 0, d: 0.05, wave: 'noise', v: 0.1 }, { f: 130, t: 0, d: 0.06, wave: 'triangle', v: 0.1, to: 90 }],
+  tease: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ f: 330 + i * 40, t: i * 0.075, d: 0.06, wave: 'square' as const, v: 0.035 + i * 0.004 })),
+  nearMiss: [{ f: 330, t: 0, d: 0.12, wave: 'triangle', v: 0.09, to: 300 }, { f: 247, t: 0.13, d: 0.3, wave: 'triangle', v: 0.09, to: 196 }],
+  jackpot: [523, 659, 784, 1047, 784, 1047, 1319].map((f, i) => ({ f, t: i * 0.07, d: i === 6 ? 0.5 : 0.08, wave: 'square' as const, v: 0.07 })),
   frenzy: [{ f: 82, t: 0, d: 0.6, wave: 'sawtooth', v: 0.1, to: 196 }, { f: 400, t: 0.1, d: 0.4, wave: 'noise', v: 0.1 }],
 };
