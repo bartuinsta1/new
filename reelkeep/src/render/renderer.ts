@@ -12,7 +12,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, ZOOM_C, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -58,6 +58,8 @@ export class Renderer {
     x.save();
     x.imageSmoothingEnabled = false;
     if (this.fx.shake > 0) x.translate(Math.round(Math.sin(ui.time * 90) * 2), 0);
+    const zs = sceneZoom.s;
+    if (zs !== 1) { x.translate(ZOOM_C.x, ZOOM_C.y); x.scale(zs, zs); x.translate(-ZOOM_C.x, -ZOOM_C.y); }
     this.scene(ui);
     this.enemies(ui);
     this.zoneUnits(ui);
@@ -588,10 +590,12 @@ export class Renderer {
   private hoverInfo(ui: UiState): Info | null {
     const g = this.game;
     const s = g.state;
-    const hx = ui.hoverX, hy = ui.hoverY;
+    let hx = ui.hoverX, hy = ui.hoverY;
     const rows = this.preview();
     const pi = rows.findIndex((_, i) => inRect(previewRect(i, rows.length), hx, hy));
     if (pi >= 0) return enemyInfo(g, rows[pi]!.enemy);
+    // scene objects are hit-tested in layout space (the scene layer may be zoomed out)
+    ({ x: hx, y: hy } = toSceneSpace(hx, hy));
     for (const e of [...s.enemies].reverse()) {
       if (inRect(this.enemyRect(e), hx, hy)) return enemyInfo(g, e.def, e.hp, e.maxHp);
     }
@@ -604,7 +608,7 @@ export class Renderer {
     for (let i = 0; i < 9; i++) {
       if (inRect(reelCellRect(i), hx, hy) && s.grid[i]) return symbolInfo(g, s.grid[i]!);
     }
-    return this.buttonInfo(hx, hy);
+    return this.buttonInfo(ui.hoverX, ui.hoverY);
   }
 
   /** What each button does, in plain words (shown on hover). */

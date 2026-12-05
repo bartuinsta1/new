@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -196,6 +196,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   fx.reel.externalDie = !!world;
   if (world) {
     world.rulerKey = rulerLook(title.dynasty.ruler);
+    world.heirKey = rulerLook(title.dynasty.ruler + 1);
     world.onDieLand = (p) => fx.reel.dieLand(p);
   }
   sfx.gate = (c) => fx.reel.holds(c);
@@ -204,6 +205,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   ui.selected = null;
   ui.forgeOpen = false;
   (window as unknown as { __game: Game }).__game = game;
+  sceneZoom.s = zoomForNight(game.state.night);
   (window as unknown as { __world?: unknown }).__world = world;
   fx.say(debug ? 'Bug kaydı yeniden oynatıldı.' : mode === 'resume' ? 'Kaldığın yerden devam.' : 'Çarkı çevir, birimleri kaleye yerleştir.');
 }
@@ -238,7 +240,8 @@ function toLogical(e: MouseEvent) {
   return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
 }
 
-function slotAt(px: number, py: number): { slot: Slot; index: number } | null {
+function slotAt(sx: number, sy: number): { slot: Slot; index: number } | null {
+  const { x: px, y: py } = toSceneSpace(sx, sy);
   for (const slot of [...ZONES, 'bench'] as Slot[]) {
     const i = slotRects(slot, game.balance, game.slotCapacity(slot)).findIndex((r) => inRect(r, px, py));
     if (i >= 0) return { slot, index: i };
@@ -483,6 +486,8 @@ function frame(now: number) {
     }
   }
   tutorial.update(dt, game, fx.reel.busy());
+  // the camera pulls back a little more each night (eased, so dawn reveals it)
+  sceneZoom.s += (zoomForNight(game.state.night) - sceneZoom.s) * Math.min(1, dt * 0.8);
   if (game.state.phase === 'night' && !paused && !tutorial.modal) {
     acc += dt * ui.speed * TICKS_PER_SECOND;
     const ticks = Math.floor(acc);

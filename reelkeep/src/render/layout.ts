@@ -126,3 +126,26 @@ export const pauseRect = (i: number): Rect => ({ x: 22, y: 92 + i * 24, w: 176, 
 export function previewRect(i: number, _n: number): Rect {
   return { x: 8 + i * 30, y: 44, w: 28, h: 16 };
 }
+
+// ---------- scene zoom ----------
+// As the nights go on the camera pulls back, revealing the village the king protects.
+// The 3D camera widens its field of view and the 2D scene layer (slots, bars, effects)
+// scales by the same factor about ZOOM_C, so the two stay aligned. HUD and panel don't scale.
+
+/** Current scene scale (1 = layout scale, < 1 = zoomed out). */
+export const sceneZoom = { s: 1 };
+/** Point that stays fixed while zooming: centre of the ground line. */
+export const ZOOM_C = { x: W / 2, y: GROUND_Y };
+/** How far the camera has pulled back by a given night. */
+export const zoomForNight = (night: number) => Math.max(0.78, 1 - 0.016 * (Math.max(1, night) - 1));
+/** Screen point → layout (unzoomed) scene point; panel points pass through unchanged. */
+export function toSceneSpace(px: number, py: number): { x: number; y: number } {
+  if (py >= SCENE_H) return { x: px, y: py };
+  const s = sceneZoom.s;
+  return { x: ZOOM_C.x + (px - ZOOM_C.x) / s, y: ZOOM_C.y + (py - ZOOM_C.y) / s };
+}
+/** Layout scene point → screen point. */
+export function fromSceneSpace(px: number, py: number): { x: number; y: number } {
+  const s = sceneZoom.s;
+  return { x: ZOOM_C.x + (px - ZOOM_C.x) * s, y: ZOOM_C.y + (py - ZOOM_C.y) * s };
+}

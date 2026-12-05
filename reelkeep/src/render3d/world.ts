@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { KingDie } from './kingdie';
 import { KIT_SCALE, loadRuins, type RuinsKit } from './ruins';
+import { buildVillage, type GrowItem, type Village } from './village';
 import {
   BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, EffectComposer, EffectPass, HueSaturationEffect,
   NoiseEffect, RenderPass, VignetteEffect, BlendFunction,
@@ -21,7 +22,7 @@ import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { GLOW_EYES, MOODS, rigFor, type Mood, type PartTex, type Rig } from '../render/art';
 import type { Fx } from '../render/fx';
-import { GROUND_Y, SCENE_H, slotRects, toScreenX, W } from '../render/layout';
+import { GROUND_Y, SCENE_H, sceneZoom, slotRects, toScreenX, W, ZOOM_C } from '../render/layout';
 import { spriteCanvas } from '../render/sprites';
 import { ACTION_DUR, attackStyle, CADENCE, GAIT, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
 import { Vfx, xEyeTex } from './vfx';
@@ -409,6 +410,7 @@ export class World3D {
   private altarTop: THREE.Vector3 | null = null;
   /** Which ruler sits on the throne (picks the king's look). */
   rulerKey = 'unit.ruler0';
+  heirKey = 'unit.ruler1';
   /** The die settled: its logical screen position (480×160 scene space). */
   onDieLand: (p: { x: number; y: number }) => void = () => {};
   private projectiles: Projectile[] = [];
@@ -426,6 +428,7 @@ export class World3D {
   /** current environment colours, eased towards the act's day/night palette */
   private pal?: Record<PalKey, THREE.Color>;
   private actMotes: ActPalette['motes'] = 'motes';
+  private smokeTimer = 0;
   private fogNear = 330;
   private fogFar = 900;
   private sun = new THREE.DirectionalLight('#fff1d6', 2.0);
@@ -498,12 +501,31 @@ export class World3D {
     this.camera.lookAt(this.camTarget);
     this.camera.updateMatrixWorld();
     this.groundY = 0;
+    // layout space is defined by this camera; zooming only changes the rendered one
+    this.baseCam = this.camera.clone();
+    this.baseCam.updateMatrixWorld();
+  }
+  private baseCam?: THREE.PerspectiveCamera;
+  private zoomApplied = 1;
+
+  /** Widen the view by the scene zoom, keeping the ground line's centre fixed on screen. */
+  private applyZoom() {
+    const s = sceneZoom.s;
+    if (Math.abs(s - this.zoomApplied) < 1e-4) return;
+    this.zoomApplied = s;
+    const base = this.baseCam!.fov * Math.PI / 180;
+    this.camera.fov = 2 * Math.atan(Math.tan(base / 2) / s) * 180 / Math.PI;
+    this.camera.updateProjectionMatrix();
+    // a field-of-view change scales about the screen centre; shift so ZOOM_C stays put
+    const d = (1 - s) * (ZOOM_C.y - SCENE_H / 2);
+    this.camera.projectionMatrix.elements[9] = (2 * d) / SCENE_H;
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
   }
 
   /** World point on the plane z=const under logical screen pixel (sx, sy) of the scene area. */
   at(sx: number, sy: number, z: number): THREE.Vector3 {
     const ndc = new THREE.Vector2((sx / W) * 2 - 1, 1 - (sy / SCENE_H) * 2);
-    this.ray.setFromCamera(ndc, this.camera);
+    this.ray.setFromCamera(ndc, this.baseCam ?? this.camera);
     const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -z);
     const out = new THREE.Vector3();
     this.ray.ray.intersectPlane(plane, out);
@@ -578,6 +600,8 @@ export class World3D {
 
     this.buildCastle();
     this.buildProps();
+    this.village = buildVillage(s, { toon: (c) => toon(c), inked, ground: (sx, z) => this.at(sx, GROUND_Y, z).setY(this.groundY) });
+    this.growth.push(...this.village.items);
     loadRuins(toonRamp()).then((k) => this.applyRuins(k), (err) => console.warn('ruins kit failed to load; keeping the plain castle', err));
   }
 
@@ -648,6 +672,59 @@ export class World3D {
     put('wall_broken_chunk_1', ground(96, 0));
     put('wall_broken_chunk_2', ground(140, 1), { ry: 0.7 });
     put('wall_broken_chunk_3', ground(160, -1), { ry: 1.9 });
+    // the castle grows with the kingdom: a watchtower in act II, the broken wall rebuilt in act III
+    const watch = put('keep_tower', ground(128, -70), { s: 0.55 });
+    this.growth.push({ obj: watch, night: 7, label: 'Batıya bir gözcü kulesi dikildi.' });
+    const rebuilt = put('wall_straight', new THREE.Vector3(gx - 2 * span, 0, wz));
+    const ruinBits = g.children.filter((c) => c.name.startsWith('wall_broken'));
+    this.growth.push({ obj: rebuilt, night: 11, label: 'Yıkık sur yeniden örüldü.', hides: ruinBits });
+    this.growDirty = true;
+  }
+
+  // ---------- growth: the village and castle build up over the nights ----------
+  private village?: Village;
+  private growth: (GrowItem & { hides?: THREE.Object3D[] })[] = [];
+  private growDirty = true;
+  private growNight = -1;
+  private pops: { obj: THREE.Object3D; t0: number; base: THREE.Vector3 }[] = [];
+
+  private updateGrowth() {
+    const night = this.game.state.night;
+    if (night === this.growNight && !this.growDirty) {
+      if (this.pops.length) this.animatePops();
+      return;
+    }
+    // a fresh run (or the kit just arrived) snaps into place; a new dawn pops things in
+    const instant = this.growDirty || night < this.growNight || this.growNight < 0;
+    this.growDirty = false;
+    this.growNight = night;
+    let said = false;
+    for (const it of this.growth) {
+      const show = night >= it.night;
+      const o = it.obj;
+      o.userData.base ??= o.scale.clone();
+      if (show && !o.visible || show && instant) {
+        o.visible = true;
+        if (!instant) {
+          this.pops.push({ obj: o, t0: this.now + Math.random() * 0.3, base: o.userData.base });
+          o.scale.setScalar(0.001);
+          this.later(0.25, () => this.burst(o.position.clone().add(new THREE.Vector3(0, 4, 0)), ['#c9b8a0', '#e8dcc0', '#8a7a6a'], 14, { speed: 26, grav: 40, size: 2.4 }));
+          if (it.label && !said) { said = true; this.later(0.6, () => this.fx?.say(it.label!)); }
+        } else o.scale.copy(o.userData.base);
+      } else if (!show) o.visible = false;
+      it.hides?.forEach((h) => (h.visible = !show));
+    }
+    this.animatePops();
+  }
+
+  private animatePops() {
+    this.pops = this.pops.filter((p) => {
+      const t = (this.now - p.t0) / 0.7;
+      if (t < 0) return true;
+      const k = t >= 1 ? 1 : 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);
+      p.obj.scale.copy(p.base).multiplyScalar(Math.max(0.001, k));
+      return t < 1;
+    });
   }
 
   private buildCastle() {
@@ -788,7 +865,8 @@ export class World3D {
       s.add(g);
     };
     for (let i = 0; i < 26; i++) pine(-40 + rand() * 330, -30 - rand() * 90, 26 + rand() * 30);
-    for (let i = 0; i < 10; i++) pine(W + 10 + rand() * 120, -20 - rand() * 80, 30 + rand() * 30);
+    // right of the keep is the village clearing: only a few pines far behind it
+    for (let i = 0; i < 6; i++) pine(W + 20 + rand() * 160, -200 - rand() * 60, 34 + rand() * 30);
     // a few foreground trees frame the shot (left edge)
     pine(-30, 40, 60); pine(-8, 62, 46);
 
@@ -856,6 +934,7 @@ export class World3D {
     this.vfx.clear();
     for (const r of this.rays) { this.scene.remove(r.sp); r.sp.material.dispose(); }
     this.rays = [];
+    this.growDirty = true;
     this.kingDie ??= new KingDie(this.scene, softDotCache());
     this.kingDie.clear();
     this.kingDie.onLand = (at) => {
@@ -981,6 +1060,7 @@ export class World3D {
       this.kingHurt = 1;
       const k = this.actors.get('king');
       if (k) { this.act(k, 'hurt'); this.react(k, 'fear', 1.2, k.bubble ? undefined : '!'); }
+      this.react(this.actors.get('heir'), 'fear', 1.6, 'sweat');
     });
     on('dieThrown', (e) => {
       const k = this.actors.get('king');
@@ -1018,7 +1098,7 @@ export class World3D {
       }
     });
     on('nightWon', () => {
-      for (const a of this.actors.values()) if ((a.id.startsWith('u') || a.id === 'king') && !a.state.down) {
+      for (const a of this.actors.values()) if ((a.id.startsWith('u') || a.id === 'king' || a.id === 'heir') && !a.state.down) {
         startAction(a.state, 'cheer', a.clock + Math.random() * 0.3);
         this.react(a, 'joy', 2.6, Math.random() < 0.35 ? 'star' : undefined);
       }
@@ -1298,6 +1378,7 @@ export class World3D {
     this.updateProjectiles(dt);
     this.kingDie?.update(dt);
     this.updateRays();
+    this.updateGrowth();
     this.debris.step(dt, this.scene);
     this.updateEnvironment(dt, s.phase === 'night');
     this.updateParticles(dt);
@@ -1312,6 +1393,7 @@ export class World3D {
       this.camBase.z,
     );
     this.camera.lookAt(this.camTarget.x + Math.sin(this.now * 0.21) * 1.2, this.camTarget.y, this.camTarget.z);
+    this.applyZoom();
     this.chromaKick = Math.max(0, this.chromaKick - dt * 2.5);
     this.chroma.offset.set(0.004 * this.chromaKick, 0.002 * this.chromaKick);
     this.mood += (this.moodTarget - this.mood) * Math.min(1, dt * 7);
@@ -1401,6 +1483,18 @@ export class World3D {
     king.scale = king.rig.scale * PUPPET * 1.45;
     king.pos.copy(this.at(446, GROUND_Y, 4));
     king.state.walking = false;
+    // the heir: the next ruler, a child at the king's side; the die passes to them
+    let heir = this.actors.get('heir');
+    if (heir && heir.rig.key !== this.heirKey) { this.removeActor(heir); this.actors.delete('heir'); heir = undefined; }
+    if (!heir) {
+      heir = this.makeActor('heir', this.heirKey, -1, false);
+      this.actors.set('heir', heir);
+      this.act(heir, 'pop');
+    }
+    heir.seen = true;
+    heir.scale = heir.rig.scale * PUPPET * 0.85;
+    heir.pos.copy(this.at(470, GROUND_Y, -4));
+    heir.state.walking = false;
     for (const a of [...this.actors.values()]) {
       if (!a.seen) {
         // sold / benched / merged away: a little puff, no corpse
@@ -1564,6 +1658,18 @@ export class World3D {
     // king window
     this.kingHurt = Math.max(0, this.kingHurt - dt * 1.5);
     (this.kingGlow.material as THREE.MeshBasicMaterial).color.setRGB(2.4 + this.kingHurt * 2, 1.6 - this.kingHurt * 1.2, 0.6 - this.kingHurt * 0.4).multiplyScalar(0.5 + 0.5 * k + 0.1 * Math.sin(this.now * 7));
+    // village windows light up after dusk; chimneys smoke
+    this.village?.windows.forEach((m, i) => {
+      const f = 0.85 + 0.15 * Math.sin(this.now * (3 + (i % 4)) + i * 2.1);
+      m.color.setRGB(0.16 + (2.8 - 0.16) * k * f, 0.12 + (1.6 - 0.12) * k * f, 0.14 + (0.5 - 0.14) * k * f);
+    });
+    this.smokeTimer -= dt;
+    if (this.smokeTimer <= 0 && this.village) {
+      this.smokeTimer = 0.35;
+      const live = this.village.chimneys.filter((c) => c.owner.visible && c.owner.scale.y > 0.5);
+      const c = live[Math.floor(Math.random() * live.length)];
+      if (c) this.burst(c.owner.localToWorld(c.at.clone()), ['#b8b0b8', '#8a8090', '#d8d0d8'], 1, { speed: 3, grav: -9, size: 3.2, life: 2.6, drag: 0.6 });
+    }
     // candle flames: always lit, brighter after dusk, each flickering on its own
     this.kit?.glows.forEach((m, i) => m.color.setRGB(3, 1.6, 0.5).multiplyScalar((0.55 + 0.45 * k) * (0.85 + 0.15 * Math.sin(this.now * (9 + (i % 3)) + i * 1.7))));
     // ambient life: fireflies at night, drifting pollen in the day, embers from torches

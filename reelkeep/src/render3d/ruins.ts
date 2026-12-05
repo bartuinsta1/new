@@ -13,7 +13,7 @@ import dieUrl from '../assets/models/die_altar.glb?inline';
 export const KIT_SCALE = 20;
 
 /** Ink outline: the back faces pushed out along their normals (inverted hull). */
-function outlineMat(width: number): THREE.MeshBasicMaterial {
+export function outlineMat(width: number): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: '#1b1020', side: THREE.BackSide, fog: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.inkW = { value: width };
