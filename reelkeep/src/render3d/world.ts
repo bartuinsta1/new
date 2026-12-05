@@ -92,6 +92,28 @@ function puppetMat(map: THREE.Texture): THREE.ShaderMaterial {
 }
 
 /** Plane mesh for a part, with its pivot moved to the origin. */
+type PalKey = 'top' | 'bottom' | 'fog' | 'sun' | 'hemi' | 'under' | 'grass';
+const PAL_KEYS: PalKey[] = ['top', 'bottom', 'fog', 'sun', 'hemi', 'under', 'grass'];
+interface ActPalette { day: Record<PalKey, string>; night: Record<PalKey, string>; fog: [number, number]; motes: 'motes' | 'spores' | 'ash' }
+/** Act I autumn dusk, Act II plague mist, Act III burning ash. */
+const ACT_PAL: ActPalette[] = [
+  {
+    day: { top: '#5a4a8a', bottom: '#f0a878', fog: '#8a6a8a', sun: '#ffe2b8', hemi: '#d9c8ff', under: '#5a3a4a', grass: '#ffffff' },
+    night: { top: '#0f0c22', bottom: '#3a2a5a', fog: '#1e1a3a', sun: '#8fa6ff', hemi: '#6a78c8', under: '#1a1428', grass: '#ffffff' },
+    fog: [330, 900], motes: 'motes',
+  },
+  {
+    day: { top: '#4a5a5a', bottom: '#c8d0a0', fog: '#7a8a72', sun: '#eef2c8', hemi: '#c8dcc0', under: '#3a4a3a', grass: '#d8e0b8' },
+    night: { top: '#0a1414', bottom: '#24382a', fog: '#16241c', sun: '#8ac8a0', hemi: '#5a8a78', under: '#101a14', grass: '#c0d0b0' },
+    fog: [240, 720], motes: 'spores',
+  },
+  {
+    day: { top: '#5a2a2a', bottom: '#f08a58', fog: '#8a5a52', sun: '#ffc890', hemi: '#e8b8a8', under: '#4a2a26', grass: '#e0c8b0' },
+    night: { top: '#1a0a0c', bottom: '#6a2a1e', fog: '#3a1a18', sun: '#ffa070', hemi: '#c8807a', under: '#2a1410', grass: '#d0b0a0' },
+    fog: [300, 860], motes: 'ash',
+  },
+];
+
 /** Puppet heads are drawn a touch bigger than the body for a chibi read. */
 const HEAD_BIG = 1.16;
 
@@ -393,6 +415,12 @@ export class World3D {
   private groundY = 0;
   private debris: Debris;
   private sky!: THREE.ShaderMaterial;
+  private groundMat?: THREE.MeshToonMaterial;
+  /** current environment colours, eased towards the act's day/night palette */
+  private pal?: Record<PalKey, THREE.Color>;
+  private actMotes: ActPalette['motes'] = 'motes';
+  private fogNear = 330;
+  private fogFar = 900;
   private sun = new THREE.DirectionalLight('#fff1d6', 2.0);
   private hemi = new THREE.HemisphereLight('#c9b8ff', '#3a2a3a', 1.2);
   private torches: { light: THREE.PointLight; flame: THREE.Sprite; base: number }[] = [];
@@ -531,6 +559,7 @@ export class World3D {
     // ground + road
     rng = 4242;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 900), toon(groundTex()));
+    this.groundMat = ground.material as THREE.MeshToonMaterial;
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(W / 2, this.groundY, -250);
     s.add(ground);
@@ -1466,15 +1495,27 @@ export class World3D {
     this.nightK += ((night ? 1 : 0) - this.nightK) * Math.min(1, dt * 1.6);
     const k = this.nightK;
     const lerpC = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-    this.sky.uniforms.top!.value.copy(lerpC('#5a4a8a', '#0f0c22'));
-    this.sky.uniforms.bottom!.value.copy(lerpC('#f0a878', '#3a2a5a'));
-    (this.scene.fog as THREE.Fog).color.copy(lerpC('#8a6a8a', '#1e1a3a'));
-    this.renderer.setClearColor((this.scene.fog as THREE.Fog).color);
-    this.sun.color.copy(lerpC('#ffe2b8', '#8fa6ff'));
+    // each act has its own light: autumn dusk, plague mist, burning ash
+    const actN = this.game.nightDef()?.act ?? 1;
+    const ap = ACT_PAL[(Math.max(1, actN) - 1) % ACT_PAL.length]!;
+    const ease = this.pal ? Math.min(1, dt * 1.2) : 1;
+    this.pal ??= Object.fromEntries(PAL_KEYS.map((key) => [key, new THREE.Color()])) as Record<PalKey, THREE.Color>;
+    for (const key of PAL_KEYS) this.pal[key].lerp(lerpC(ap.day[key], ap.night[key]), ease);
+    const pc = this.pal;
+    this.sky.uniforms.top!.value.copy(pc.top);
+    this.sky.uniforms.bottom!.value.copy(pc.bottom);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.copy(pc.fog);
+    this.fogNear += (ap.fog[0] - this.fogNear) * ease; this.fogFar += (ap.fog[1] - this.fogFar) * ease;
+    fog.near = this.fogNear; fog.far = this.fogFar;
+    this.renderer.setClearColor(fog.color);
+    this.sun.color.copy(pc.sun);
     this.sun.intensity = 1.7 - 0.9 * k;
-    this.hemi.color.copy(lerpC('#d9c8ff', '#6a78c8'));
-    this.hemi.groundColor.copy(lerpC('#5a3a4a', '#1a1428'));
+    this.hemi.color.copy(pc.hemi);
+    this.hemi.groundColor.copy(pc.under);
     this.hemi.intensity = 1.05 - 0.25 * k;
+    this.groundMat?.color.copy(pc.grass);
+    this.actMotes = ap.motes;
     (this.stars.material as THREE.PointsMaterial).opacity = k * (0.75 + 0.25 * Math.sin(this.now * 3));
     (this.moon.material as THREE.SpriteMaterial).color.copy(lerpC('#ffd8a0', '#dfe8ff'));
     this.moon.position.y = 220 + 90 * k;
@@ -1520,11 +1561,18 @@ export class World3D {
     this.ambientTimer -= dt;
     if (this.ambientTimer <= 0) {
       this.ambientTimer = 0.08;
+      const m = this.actMotes;
+      if (m === 'ash') {
+        // ash drifts down by day and night; embers rise at night
+        this.burst(new THREE.Vector3(Math.random() * W * 1.2 - 40, 90 + Math.random() * 40, -40 + Math.random() * 70), k > 0.5 ? ['#ff9a4a', '#ffcf6a'] : ['#b8b0b8', '#8a8090'], 1, { speed: 3, grav: k > 0.5 ? -6 : 7, glow: k > 0.5, size: k > 0.5 ? 1.2 : 1.4, life: 4, drag: 0.3 });
+      } else if (m === 'spores') {
+        this.burst(new THREE.Vector3(Math.random() * W, 2 + Math.random() * 40, -30 + Math.random() * 60), k > 0.5 ? ['#a8ff6a', '#6ad68a'] : ['#c8e89a', '#e8f2c0'], 1, { speed: 2, grav: -1.5, glow: true, size: 1.4, life: 3.2, drag: 0.2 });
+      }
       if (k > 0.5) {
-        this.burst(new THREE.Vector3(Math.random() * W, 4 + Math.random() * 30, -20 + Math.random() * 50), ['#d8ff8a', '#fff2b0'], 1, { speed: 3, grav: -1, glow: true, size: 1.6, life: 2.6, drag: 0.2 });
+        if (m === 'motes') this.burst(new THREE.Vector3(Math.random() * W, 4 + Math.random() * 30, -20 + Math.random() * 50), ['#d8ff8a', '#fff2b0'], 1, { speed: 3, grav: -1, glow: true, size: 1.6, life: 2.6, drag: 0.2 });
         const t = this.torches[Math.floor(Math.random() * this.torches.length)]!;
         this.burst(t.flame.position.clone(), ['#ffb04a', '#ff7a2a'], 1, { speed: 4, grav: -20, glow: true, size: 1.1, life: 1.1, drag: 0.5 });
-      } else {
+      } else if (m === 'motes') {
         this.burst(new THREE.Vector3(Math.random() * W, 10 + Math.random() * 60, -40 + Math.random() * 60), ['#fff6dc'], 1, { speed: 2, grav: -0.5, glow: true, size: 0.9, life: 3, drag: 0.1 });
       }
     }
