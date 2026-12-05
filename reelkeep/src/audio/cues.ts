@@ -8,7 +8,7 @@ export type CueId =
   | 'spin' | 'line' | 'cluster' | 'summon' | 'merge' | 'place' | 'sell' | 'coin' | 'curse' | 'seal'
   | 'night' | 'day' | 'victory' | 'defeat' | 'shoot' | 'hit' | 'heal' | 'gateHit' | 'unitFell'
   | 'enemyDied' | 'bossDied' | 'gateBroken' | 'enrage' | 'kingHurt' | 'nightWon' | 'forge' | 'relic'
-  | 'relicPick' | 'edict' | 'error';
+  | 'relicPick' | 'edict' | 'error' | 'bossHorn' | 'aura' | 'frenzy';
 
 /** One tone. Frequencies in Hz, times in seconds from cue start. */
 export interface Note {
@@ -44,6 +44,9 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'enemyDied': return isBoss(e.def) ? 'bossDied' : 'enemyDied';
     case 'gateBroken': return 'gateBroken';
     case 'enemiesEnraged': return 'enrage';
+    case 'bossSummoned': return 'bossHorn';
+    case 'auraPulse': return 'aura';
+    case 'bossFrenzy': return 'frenzy';
     case 'kingDamaged': return 'kingHurt';
     case 'nightWon': return 'nightWon';
     case 'offersRolled': return null;
@@ -92,4 +95,7 @@ export const RECIPES: Record<CueId, Note[]> = {
   relicPick: [{ f: 523, t: 0, d: 0.1, wave: 'sine', v: 0.08 }, { f: 784, t: 0.08, d: 0.1, wave: 'sine', v: 0.08 }, { f: 1047, t: 0.16, d: 0.4, wave: 'sine', v: 0.08 }],
   edict: [{ f: 294, t: 0, d: 0.25, wave: 'sawtooth', v: 0.06 }, { f: 392, t: 0.2, d: 0.4, wave: 'sawtooth', v: 0.06 }],
   error: [{ f: 130, t: 0, d: 0.12, wave: 'square', v: 0.05 }],
+  bossHorn: [{ f: 110, t: 0, d: 0.5, wave: 'sawtooth', v: 0.07 }, { f: 147, t: 0.3, d: 0.6, wave: 'sawtooth', v: 0.07 }],
+  aura: [{ f: 200, t: 0, d: 0.4, wave: 'noise', v: 0.06 }, { f: 98, t: 0, d: 0.4, wave: 'sine', v: 0.06, to: 82 }],
+  frenzy: [{ f: 82, t: 0, d: 0.6, wave: 'sawtooth', v: 0.1, to: 196 }, { f: 400, t: 0.1, d: 0.4, wave: 'noise', v: 0.1 }],
 };

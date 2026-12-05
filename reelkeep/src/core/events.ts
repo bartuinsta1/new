@@ -24,6 +24,9 @@ export type GameEvent =
   | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number }
   | { type: 'gateBroken' }
   | { type: 'enemiesEnraged' }
+  | { type: 'bossSummoned'; eid: number; count: number }
+  | { type: 'auraPulse'; eid: number; damage: number; hits: number }
+  | { type: 'bossFrenzy'; eid: number }
   | { type: 'kingDamaged'; hp: number; damage: number }
   | { type: 'nightWon'; night: number; reward: number }
   | { type: 'offersRolled'; offers: { symbol: SymbolId; price: number }[] }

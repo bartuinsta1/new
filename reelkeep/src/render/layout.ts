@@ -25,7 +25,7 @@ export const BTN_FORGE: Rect = { x: 428, y: 236, w: 44, h: 26 };
 
 // ---- Relic choice cards and owned-relic icons
 export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 34, w: 140, h: 116 });
-export const relicIconRect = (i: number): Rect => ({ x: 244 + i * 11, y: 4, w: 10, h: 10 });
+export const relicIconRect = (i: number): Rect => ({ x: 244 + (i % 8) * 11, y: 4 + Math.floor(i / 8) * 13, w: 10, h: 10 });
 
 // ---- Blacksmith overlay (covers the scene during the day)
 export const FORGE_PANEL: Rect = { x: 6, y: 18, w: 468, h: 140 };
@@ -91,3 +91,8 @@ export function vaultRect(i: number, count: number): Rect {
 export const BTN_UNLOCK: Rect = { x: 36, y: 184, w: 128, h: 20 };
 export const BTN_TREASURY: Rect = { x: 176, y: 184, w: 128, h: 20 };
 export const BTN_START: Rect = { x: 316, y: 184, w: 128, h: 20 };
+
+// ---------- night preview (top left: enemies come from the left) ----------
+export function previewRect(i: number, _n: number): Rect {
+  return { x: 40 + i * 30, y: 19, w: 28, h: 14 };
+}

@@ -75,6 +75,11 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
     if (spriteKeys && !spriteKeys.has(e.sprite)) errs.push(`enemy "${e.id}" → missing sprite "${e.sprite}"`);
   }
   if (c.nights.length === 0) errs.push('no nights defined');
+  for (const e of c.enemies) {
+    if (e.summon && !enemyIds.has(e.summon.enemy)) errs.push(`enemy "${e.id}" summons missing enemy "${e.summon.enemy}"`);
+    if (e.summon && e.summon.every <= 0) errs.push(`enemy "${e.id}" has bad summon timing`);
+    if (e.frenzyBelow !== undefined && (e.frenzyBelow <= 0 || e.frenzyBelow >= 1)) errs.push(`enemy "${e.id}" frenzyBelow must be between 0 and 1`);
+  }
   for (const n of c.nights) {
     if (n.groups.length === 0) errs.push(`night "${n.id}" has no spawn groups`);
     for (const g of n.groups) {

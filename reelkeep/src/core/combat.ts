@@ -79,6 +79,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   const enrageTick = b.enrageAfter * TICKS_PER_SECOND;
   if (s.tick === enrageTick && s.enemies.length) bus.emit({ type: 'enemiesEnraged' });
   const fury = s.tick > enrageTick ? 1 + (b.enragePerSecond * (s.tick - enrageTick)) / TICKS_PER_SECOND : 1;
+  const spawned: EnemyInstance[] = [];
   for (const e of s.enemies) {
     const def = reg.enemy(e.def);
     const gateUp = s.gateHp > 0;
@@ -86,11 +87,46 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       s.units.filter((u) => u.alive && u.slot === slot).sort((a, c) => a.uid - c.uid)[0];
 
     // healers pulse on a fixed rhythm whether walking or fighting
-    if (def.heal && s.tick % (def.cooldown * 2) === 0) {
+    const pulse = s.tick > 0 && s.tick % (def.cooldown * 2) === 0;
+    if (def.heal && pulse) {
       for (const o of s.enemies) {
         if (o.hp > 0 && o.hp < o.maxHp && Math.abs(o.x - e.x) <= b.healRadius) o.hp = Math.min(o.maxHp, o.hp + def.heal);
       }
     }
+    // boss: plague aura hurts everyone fighting at the gate and in the courtyard
+    if (def.aura && pulse && e.hp > 0) {
+      let hits = 0;
+      const dmg = Math.round(def.aura * fury);
+      for (const u of s.units) {
+        if (!u.alive || (u.slot !== 'gate' && u.slot !== 'courtyard')) continue;
+        u.hp -= dmg;
+        hits++;
+        if (u.hp <= 0) {
+          u.hp = 0;
+          u.alive = false;
+          bus.emit({ type: 'unitFell', uid: u.uid });
+        }
+      }
+      if (hits) bus.emit({ type: 'auraPulse', eid: e.eid, damage: dmg, hits });
+    }
+    // boss: reinforcements, as strong as the boss's night
+    if (def.summon && e.hp > 0 && s.tick > 0 && s.tick % Math.round(def.summon.every * TICKS_PER_SECOND) === 0) {
+      const sdef = reg.enemy(def.summon.enemy);
+      const mult = e.maxHp / def.hp;
+      const n = 2;
+      for (let i = 0; i < n; i++) {
+        const hp = Math.round(sdef.hp * mult);
+        spawned.push({ eid: s.nextUid++, def: sdef.id, x: b.spawnX - i * 8, hp, maxHp: hp, cd: 0 });
+      }
+      bus.emit({ type: 'bossSummoned', eid: e.eid, count: n });
+    }
+    // boss: frenzy below a share of hp
+    if (def.frenzyBelow && !e.frenzy && e.hp > 0 && e.hp < e.maxHp * def.frenzyBelow) {
+      e.frenzy = true;
+      bus.emit({ type: 'bossFrenzy', eid: e.eid });
+    }
+    const rage = e.frenzy ? 2 : 1;
+    const speed = def.speed * (e.frenzy ? 1.5 : 1);
 
     let stopX: number;
     let target: { kind: 'unit'; unit: UnitInstance } | { kind: 'gate' } | { kind: 'king' };
@@ -115,7 +151,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     }
 
     if (e.x < stopX) {
-      e.x = Math.min(stopX, e.x + def.speed * DT);
+      e.x = Math.min(stopX, e.x + speed * DT);
       continue;
     }
     if (e.cd > 0) e.cd--;
@@ -124,7 +160,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
 
     if (target.kind === 'unit') {
       const u = target.unit;
-      const dmg = Math.round(def.atk * fury);
+      const dmg = Math.round(def.atk * fury * rage);
       u.hp -= dmg;
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
       if (u.hp <= 0) {
@@ -133,7 +169,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
         bus.emit({ type: 'unitFell', uid: u.uid });
       }
     } else if (target.kind === 'gate') {
-      const dmg = Math.round(def.atk * fury);
+      const dmg = Math.round(def.atk * fury * rage);
       s.gateHp = Math.max(0, s.gateHp - dmg);
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: dmg });
       if (s.gateHp === 0) bus.emit({ type: 'gateBroken' });
@@ -143,6 +179,10 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: def.kingDamage });
       if (s.kingHp === 0) return { nightOver: true, kingDead: true };
     }
+  }
+  for (const e of spawned) {
+    s.enemies.push(e);
+    bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });
   }
 
   s.tick++;

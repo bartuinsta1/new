@@ -4,11 +4,12 @@
 import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
+import { enemyInfo, nightPreview, sortPreview, symbolInfo, unitInfo, type Info } from '../core/describe';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import { button as drawButton, label as drawLabel, wrap as drawWrap } from './draw';
 import type { Fx } from './fx';
 import {
-  relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, FORGE_PANEL, forgeOfferRects, forgePoolRects, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
@@ -56,6 +57,7 @@ export class Renderer {
     if (ui.forgeOpen && this.game.state.phase === 'day') this.forge(ui);
     if (this.game.state.relicChoices.length && this.game.state.phase === 'day') this.relicChoice(ui);
     this.relicTooltip(ui);
+    this.tooltip(ui);
     this.overlays(ui);
   }
 
@@ -345,7 +347,9 @@ export class Renderer {
     x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(0, 0, 240, 16);
     const night = this.game.nightDef() ?? this.game.reg.content.nights[this.game.totalNights() - 1];
     const act = s.endless ? '∞' : ['I', 'II', 'III', 'IV'][(night?.act ?? 1) - 1] ?? '';
-    this.label(`${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}`, 4, 11, s.endless ? C.G! : C.w!, 8);
+    const title = `${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}`;
+    x.font = `8px ${FONT}`;
+    this.label(title, 4, 11, s.endless ? C.G! : C.w!, x.measureText(title).width > 108 ? 6 : 8);
     x.drawImage(spriteCanvas('ui.heart'), 118, 4);
     this.label(`${s.kingHp}/${this.game.kingMax()}`, 128, 11, C.R!, 8);
     this.label('KAPI', 160, 11, C.S!, 7);
@@ -360,6 +364,86 @@ export class Renderer {
     x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(W - 110, 0, 110, 16);
     x.drawImage(spriteCanvas(ed.sprite), W - 106, 4);
     this.label(`Ferman: ${ed.name}`, W - 95, 11, s.edictUsed ? C.s! : C.G!, 7);
+    // who comes tonight (day) / how many are left (night)
+    const rows = this.preview();
+    if (rows.length && (s.phase === 'day' || s.phase === 'night')) {
+      const last = previewRect(rows.length - 1, rows.length);
+      x.fillStyle = 'rgba(14,11,20,0.75)'; x.fillRect(0, 17, last.x + last.w + 4, 18);
+      this.label(s.phase === 'day' ? 'BU GECE' : 'KALAN', 4, 28, C.S!, 6);
+      rows.forEach((r, i) => {
+        const rect = previewRect(i, rows.length);
+        const def = this.game.reg.enemy(r.enemy);
+        const spr = spriteCanvas(def.sprite);
+        const k = Math.min(1, 12 / spr.height);
+        x.drawImage(spr, rect.x, rect.y + 13 - spr.height * k, spr.width * k, spr.height * k);
+        this.label(`×${r.count}`, rect.x + spr.width * k + 2, rect.y + 11, def.boss ? C.R! : C.w!, 7);
+      });
+    }
+  }
+
+  /** Enemy groups shown in the HUD: tonight's waves by day, the ones still coming or alive by night. */
+  preview() {
+    const s = this.game.state;
+    if (s.phase === 'night') {
+      const m = new Map<string, number>();
+      for (const e of s.enemies) m.set(e.def, (m.get(e.def) ?? 0) + 1);
+      for (const p of s.pending) m.set(p.enemy, (m.get(p.enemy) ?? 0) + 1);
+      return sortPreview(this.game, [...m.entries()].map(([enemy, count]) => ({ enemy, count }))).slice(0, 6);
+    }
+    return sortPreview(this.game, nightPreview(this.game.nightDef())).slice(0, 6);
+  }
+
+  /** Screen box of an enemy as drawn (shared by drawing and hover). */
+  enemyRect(e: { def: string; x: number }): Rect {
+    const def = this.game.reg.enemy(e.def);
+    const spr = spriteCanvas(def.sprite);
+    const sc = def.boss ? 2 : 1;
+    return { x: toScreenX(e.x) - spr.width * sc, y: GROUND_Y - spr.height * sc, w: spr.width * sc, h: spr.height * sc };
+  }
+
+  // ---------- tooltips ----------
+
+  private hoverInfo(ui: UiState): Info | null {
+    const g = this.game;
+    const s = g.state;
+    const hx = ui.hoverX, hy = ui.hoverY;
+    const rows = this.preview();
+    const pi = rows.findIndex((_, i) => inRect(previewRect(i, rows.length), hx, hy));
+    if (pi >= 0) return enemyInfo(g, rows[pi]!.enemy);
+    for (const e of [...s.enemies].reverse()) {
+      if (inRect(this.enemyRect(e), hx, hy)) return enemyInfo(g, e.def, e.hp, e.maxHp);
+    }
+    for (const slot of [...ZONES, 'bench'] as const) {
+      const rects = slotRects(slot, g.balance);
+      const units = s.units.filter((u) => u.slot === slot).sort((a, b) => a.uid - b.uid);
+      const i = rects.findIndex((r) => inRect(r, hx, hy));
+      if (i >= 0 && units[i]) return unitInfo(g, units[i]!);
+    }
+    for (let i = 0; i < 9; i++) {
+      if (inRect(reelCellRect(i), hx, hy) && s.grid[i]) return symbolInfo(g, s.grid[i]!);
+    }
+    return null;
+  }
+
+  private tooltip(ui: UiState) {
+    const s = this.game.state;
+    if (ui.forgeOpen || s.relicChoices.length || (s.phase !== 'day' && s.phase !== 'night')) return;
+    if (this.fx.spinAnim < 0.45 && ui.hoverY > SCENE_H && ui.hoverX < 104) return;
+    const info = this.hoverInfo(ui);
+    if (!info) return;
+    const x = this.ctx;
+    x.font = `7px ${FONT}`;
+    const w = Math.min(230, Math.max(90, ...info.lines.map((l) => Math.ceil(x.measureText(l).width) + 10), info.title.length * 6 + 10));
+    const h = 14 + info.lines.length * 9;
+    let tx = ui.hoverX + 10, ty = ui.hoverY + 10;
+    if (tx + w > W - 2) tx = ui.hoverX - w - 6;
+    if (ty + h > H - 2) ty = ui.hoverY - h - 6;
+    tx = Math.max(2, Math.round(tx)); ty = Math.max(2, Math.round(ty));
+    x.fillStyle = 'rgba(14,11,20,0.96)'; x.fillRect(tx, ty, w, h);
+    const edge = info.color === 'red' ? C.R! : info.color === 'green' ? C.M! : C.g!;
+    x.strokeStyle = edge; x.strokeRect(tx + 0.5, ty + 0.5, w - 1, h - 1);
+    this.label(info.title, tx + 5, ty + 10, info.color === 'red' ? C.R! : C.G!, 8);
+    info.lines.forEach((l, i) => this.label(l, tx + 5, ty + 20 + i * 9, C.w!, 7));
   }
 
   private overlays(ui: UiState) {

@@ -1,0 +1,99 @@
+// Plain-language descriptions of units, enemies, symbols and the coming night.
+// Pure: the renderer shows these as tooltips, tests check them. Turkish copy.
+
+import type { Game } from './game';
+import type { EnemyId, NightDef, SymbolId, UnitInstance, ZoneId } from './types';
+import { ZONES } from './types';
+
+export const ZONE_NAMES: Record<ZoneId, string> = { wall: 'Sur', gate: 'Kapı', courtyard: 'Avlu', tower: 'Kule' };
+const ROLE_NAMES = { melee: 'Yakın dövüş', ranged: 'Menzilli', healer: 'Şifacı', splash: 'Alan hasarı' } as const;
+const STAT_NAMES = { hp: 'can', atk: 'saldırı', range: 'menzil' } as const;
+
+export interface Info {
+  title: string;
+  lines: string[];
+  color?: 'gold' | 'red' | 'green';
+}
+
+/** "+30% saldırı" style text for a zone bonus. */
+function bonusText(b: Partial<Record<'hp' | 'atk' | 'range', number>>): string {
+  return (Object.entries(b) as ['hp' | 'atk' | 'range', number][])
+    .map(([k, v]) => (k === 'range' ? `+${v} ${STAT_NAMES[k]}` : `+%${Math.round(v * 100)} ${STAT_NAMES[k]}`))
+    .join(', ');
+}
+
+export function unitInfo(g: Game, u: UnitInstance): Info {
+  const def = g.reg.unit(u.def);
+  const st = g.unitStats(u);
+  const lines: string[] = [];
+  lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? ' · kahraman' : ''}`);
+  const perSec = (10 / def.cooldown).toFixed(1);
+  const verb = def.role === 'healer' ? 'iyileştirme' : 'hasar';
+  lines.push(`Can ${Math.max(0, Math.round(u.hp))}/${st.maxHp} · ${verb} ${st.atk} (sn'de ${perSec})`);
+  if (def.role === 'ranged' || def.role === 'splash') lines.push(`Menzil ${st.range}${def.splash ? ` · alan ${def.splash}` : ''}`);
+  const bonuses = ZONES.filter((z) => def.zoneBonus[z]).map((z) => `${ZONE_NAMES[z]}: ${bonusText(def.zoneBonus[z]!)}`);
+  if (bonuses.length) lines.push(`Güçlü: ${bonuses.join(' · ')}`);
+  if (def.role === 'melee') lines.push('Sadece kapıda ve avluda savaşır.');
+  if (def.upkeepKingDamage) lines.push(`Her gece krala ${def.upkeepKingDamage} hasar verir (lanet bedeli).`);
+  if (u.slot !== 'bench' && !st.active) lines.push('Burada savaşamaz!');
+  if (u.slot === 'bench') lines.push('Yedekte: savaşmaz.');
+  lines.push(`Satış: ${g.balance.sellValue[u.tier] ?? 0} altın`);
+  return { title: def.name, lines, color: !u.alive ? 'red' : undefined };
+}
+
+export function enemyTraits(g: Game, id: EnemyId): string[] {
+  const d = g.reg.enemy(id);
+  const t: string[] = [];
+  if (d.boss) t.push('BOSS');
+  if (d.siege) t.push('Kuşatma: muhafızları yok sayar, kapıya vurur.');
+  if (d.ranged) t.push('Menzilli: sur ve kule birimlerini uzaktan vurur.');
+  if (d.armor) t.push(`Zırh ${d.armor}: her vuruştan ${d.armor} hasar düşer.`);
+  if (d.heal) t.push(`Şifacı: yakındaki düşmanları ${d.heal} iyileştirir.`);
+  if (d.aura) t.push(`Zehir: kapı ve avludaki herkese ${d.aura} hasar.`);
+  if (d.summon) t.push(`Her ${d.summon.every} sn takviye ${g.reg.enemy(d.summon.enemy).name} çağırır.`);
+  if (d.frenzyBelow) t.push(`Canı %${Math.round(d.frenzyBelow * 100)} altına inince çılgına döner.`);
+  return t;
+}
+
+export function enemyInfo(g: Game, id: EnemyId, hp?: number, maxHp?: number): Info {
+  const d = g.reg.enemy(id);
+  const lines = [
+    `${hp !== undefined ? `Can ${Math.max(0, Math.ceil(hp))}/${maxHp}` : `Can ${d.hp}`} · saldırı ${d.atk} · hız ${d.speed}`,
+    `Krala ${d.kingDamage} hasar · ödül ${d.bounty} altın`,
+    ...enemyTraits(g, id),
+  ];
+  return { title: d.name, lines, color: d.boss ? 'red' : undefined };
+}
+
+export function symbolInfo(g: Game, id: SymbolId): Info {
+  const sym = g.reg.symbol(id);
+  const b = g.balance;
+  const count = g.state.pool[id] ?? 0;
+  const gild = g.state.gilded[id] ?? 0;
+  const lines: string[] = [];
+  if (sym.kind === 'unit' && sym.unit) {
+    lines.push(`${b.clusterSize}+ tane: ${g.reg.unit(sym.unit).name} çağırır.`);
+    lines.push(`Hat: ${g.reg.unit(sym.lineUnit ?? sym.unit).name} ★${b.lineTier}.`);
+  } else if (sym.kind === 'gold') {
+    lines.push(`Her biri ${b.coinGold} altın, hat ${b.coinLineGold} altın.`);
+  } else {
+    lines.push('Lanet: bu gece düşmanların canı artar.');
+    if (sym.lineUnit) lines.push(`Hat: ${g.reg.unit(sym.lineUnit).name} çağırır.`);
+  }
+  lines.push(`Çarkta ${count} tane${gild ? ` (${gild} varaklı)` : ''}.`);
+  return { title: sym.name, lines, color: sym.kind === 'curse' ? 'red' : sym.kind === 'gold' ? 'gold' : undefined };
+}
+
+export interface PreviewRow { enemy: EnemyId; count: number }
+
+/** What comes tonight, biggest threat (boss) first, then by count. */
+export function nightPreview(night: NightDef | undefined): PreviewRow[] {
+  if (!night) return [];
+  const m = new Map<EnemyId, number>();
+  for (const gr of night.groups) m.set(gr.enemy, (m.get(gr.enemy) ?? 0) + gr.count);
+  return [...m.entries()].map(([enemy, count]) => ({ enemy, count }));
+}
+
+export function sortPreview(g: Game, rows: PreviewRow[]): PreviewRow[] {
+  return [...rows].sort((a, b) => Number(!!g.reg.enemy(b.enemy).boss) - Number(!!g.reg.enemy(a.enemy).boss) || b.count - a.count);
+}

@@ -70,6 +70,12 @@ export interface EnemyDef {
   heal?: number;
   /** Flat damage removed from every defender hit (min 1 damage). */
   armor?: number;
+  /** Boss: calls reinforcements every `every` seconds while alive. */
+  summon?: { enemy: EnemyId; every: number };
+  /** Boss: every pulse, damages all defenders standing at the gate and in the courtyard. */
+  aura?: number;
+  /** Boss: below this share of hp, attack doubles and speed rises by half (once). */
+  frenzyBelow?: number;
   sprite: SpriteKey;
 }
 
@@ -199,6 +205,7 @@ export interface EnemyInstance {
   hp: number;
   maxHp: number;
   cd: number;
+  frenzy?: boolean;
 }
 
 export interface PendingSpawn {

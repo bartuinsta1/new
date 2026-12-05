@@ -64,12 +64,12 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'runner', name: 'Akıncı', hp: 24, atk: 3, speed: 22, cooldown: 8, bounty: 1, kingDamage: 1, sprite: 'enemy.runner' },
   { id: 'brute', name: 'Zırhlı Kaba', hp: 140, atk: 9, speed: 7, cooldown: 14, bounty: 2, kingDamage: 2, sprite: 'enemy.brute' },
   { id: 'ram', name: 'Koçbaşı', hp: 260, atk: 28, speed: 5, cooldown: 20, bounty: 4, kingDamage: 5, siege: true, sprite: 'enemy.ram' },
-  { id: 'baron', name: 'Yağmacı Baron', hp: 1800, atk: 26, speed: 6, cooldown: 12, bounty: 20, kingDamage: 10, boss: true, sprite: 'enemy.baron' },
+  { id: 'baron', name: 'Yağmacı Baron', hp: 1800, atk: 26, speed: 6, cooldown: 12, bounty: 20, kingDamage: 10, boss: true, summon: { enemy: 'raider', every: 8 }, sprite: 'enemy.baron' },
   { id: 'crossbow', name: 'Arbaletçi', hp: 34, atk: 6, speed: 11, cooldown: 14, bounty: 2, kingDamage: 1, ranged: 60, sprite: 'enemy.crossbow' },
   { id: 'shaman', name: 'Veba Rahibi', hp: 50, atk: 3, speed: 9, cooldown: 16, bounty: 3, kingDamage: 1, heal: 8, sprite: 'enemy.shaman' },
   { id: 'man_at_arms', name: 'Zırhlı Asker', hp: 70, atk: 7, speed: 9, cooldown: 12, bounty: 2, kingDamage: 2, armor: 4, sprite: 'enemy.man_at_arms' },
-  { id: 'plague_mother', name: 'Veba Anası', hp: 2600, atk: 22, speed: 5, cooldown: 12, bounty: 30, kingDamage: 10, heal: 25, boss: true, sprite: 'enemy.plague_mother' },
-  { id: 'black_knight', name: 'Kara Şövalye', hp: 3800, atk: 34, speed: 6, cooldown: 10, bounty: 50, kingDamage: 15, armor: 10, boss: true, sprite: 'enemy.black_knight' },
+  { id: 'plague_mother', name: 'Veba Anası', hp: 2600, atk: 22, speed: 5, cooldown: 12, bounty: 30, kingDamage: 10, heal: 25, aura: 4, boss: true, sprite: 'enemy.plague_mother' },
+  { id: 'black_knight', name: 'Kara Şövalye', hp: 3800, atk: 34, speed: 6, cooldown: 10, bounty: 50, kingDamage: 15, armor: 10, frenzyBelow: 0.5, boss: true, sprite: 'enemy.black_knight' },
 ];
 
 export const NIGHTS: NightDef[] = [
@@ -156,7 +156,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'shaman', count: 4, start: 9, every: 4 },
     { enemy: 'ram', count: 3, start: 12, every: 6 },
   ] },
-  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 3.1, groups: [
+  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 2.85, groups: [
     { enemy: 'man_at_arms', count: 10, start: 2, every: 2 },
     { enemy: 'crossbow', count: 8, start: 5, every: 2 },
     { enemy: 'shaman', count: 3, start: 8, every: 5 },

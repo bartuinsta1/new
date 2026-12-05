@@ -65,6 +65,9 @@ export class Fx {
       this.say(`Kral yaralandı: ${e.hp} can kaldı.`);
     });
     bus.on('enemiesEnraged', () => this.flashScreen('#c94a3a', 'Düşman öfkelendi: saldırıları güçleniyor!'));
+    bus.on('bossSummoned', () => this.say('Boss takviye çağırdı!'));
+    bus.on('auraPulse', (e) => { this.text(214, 110, `-${e.damage} zehir`, '#7aa35a', 0.8); });
+    bus.on('bossFrenzy', (e) => this.flashScreen('#c94a3a', `${game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'black_knight').name} çılgına döndü!`));
     bus.on('nightWon', (e) => this.say(`Gece atlatıldı! +${e.reward} altın`));
     bus.on('forgeBought', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarka eklendi.`));
     bus.on('forgeRemoved', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarktan söküldü.`));
