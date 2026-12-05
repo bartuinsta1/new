@@ -41,3 +41,9 @@ Alır almaz borsaya emirleri koy:
 - Coin birkaç günde ~16–20 $ tepeden ~0,47'ye çökmüş (≈ %-97), sonra küçük sıçrama.
 - Bot kurallarına göre: BTC 24s %-15 → VETO. Ayrıca bot sadece spot işlem yapar, long/kaldıraç yok; MEXC'de de taramıyor.
 - 3 saat sonra (17:08 TR) tekrar bakılacak.
+
+### Sonuç (17:05 TR)
+- Fiyat **0,4961** (14:06'da 0,5504) → 0,55'ten long açılsaydı **%-9,9** (kaldıraçsız; 10 $'la ≈ -1 $). %15 stop (0,468) henüz çalışmamış olurdu.
+- 10,006'dan long emri hiç dolmazdı (fiyat oraya yaklaşmadı).
+- Uzun grafik: Kasım başında ~0,3 → Aralık başı ~20 $ → tekrar ~0,47. Tam pompala-boşalt döngüsü.
+- Ders: çöküş sonrası küçük yeşil mum "dönüş" değildi; kural (BTC vetosu + skor ≥ 50) girmemeyi söylüyordu ve doğru çıktı.
