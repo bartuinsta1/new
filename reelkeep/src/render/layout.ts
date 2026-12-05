@@ -63,14 +63,18 @@ export function slotRects(slot: Slot, b: Balance, capacity?: number): Rect[] {
   }
   const n = capacity ?? b.zoneCapacity[slot];
   const zone = ZONE_ANCHORS[slot];
-  return Array.from({ length: n }, (_, i) => ({ x: zone.x + i * (UNIT_W + 2), y: zone.y, w: UNIT_W, h: UNIT_H }));
+  const step = SLOT_STEP[slot];
+  return Array.from({ length: n }, (_, i) => ({ x: zone.x + i * step, y: zone.y, w: UNIT_W, h: UNIT_H }));
 }
+
+/** Distance between neighbouring slots: wide enough that 3D puppets don't merge into one. */
+const SLOT_STEP: Record<ZoneId, number> = { wall: 17, gate: 19, courtyard: 21, tower: 18 };
 
 /** Top-left of each zone's first slot on screen. */
 export const ZONE_ANCHORS: Record<ZoneId, { x: number; y: number; label: string }> = {
   wall: { x: 252, y: 48, label: 'SUR' },
   gate: { x: 290, y: GROUND_Y - UNIT_H, label: 'KAPI' },
-  courtyard: { x: 352, y: GROUND_Y - UNIT_H, label: 'AVLU' },
+  courtyard: { x: 356, y: GROUND_Y - UNIT_H, label: 'AVLU' },
   tower: { x: 420, y: 22, label: 'KULE' },
 };
 

@@ -87,3 +87,10 @@ Tüm 2D arayüz `src/render/ui.ts` kitiyle çizilir; ekranlar yalnızca bu primi
 - **HUD:** kral canı kalp sırası (1 kalp = 2 can), ortada gece kurdelesi, sağda ferman + röliker, solda "Bu gece" listesi, altta boss barı.
 - **Menüler:** duraklatma ve modallar açıkken 3D dünya griye döner ve kararır (`World3D.moodTarget`).
 - **Başlık ekranı:** solda yırtık parşömen şerit (logo, dikey menü, siluet kalabalığı), sağda koyu Hanedan paneli.
+
+## Dövüş hareketi
+
+- Her karakterin kendi saldırısı var (`puppet.ts` → `STYLE`): mızrakçı dürter, şövalye yay çizer, kalkanlı kalkanla vurur, paladin zıplayıp yere çakar, lanetli şövalye ileri ışınlanır; akıncı baltayı tepeden indirir, koşucu iki kez hançerler, kaba kuvvet ve baron yere çakar, arbaletçi geri teper, koçbaşı geri çekilip kapıya bindirir.
+- Her saldırının bir "isabet anı" var (`IMPACT`); vuruş izi, isabet yıldızı ve hasar tam o anda çıkar.
+- İsabette iki taraf da kısa süre donar (hit-stop), kamera sarsılır. Darbe salınımı kesmez, sadece parlatır.
+- Ölümde ✕ gözler, şok halkası ve yerde şafağa kadar kalan kan lekesi (`vfx.ts`).

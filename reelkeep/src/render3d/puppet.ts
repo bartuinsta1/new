@@ -6,7 +6,10 @@
 // squash & stretch on landings and impacts, overlapping action (the head lags
 // the body), and per-actor phase offsets so a crowd never moves in lockstep.
 
-export type ActionKind = 'strike' | 'shoot' | 'cast' | 'fling' | 'hurt' | 'pop' | 'cheer' | 'ram';
+export type ActionKind =
+  | 'strike' | 'shoot' | 'cast' | 'fling' | 'hurt' | 'pop' | 'cheer' | 'ram'
+  // character attack styles (see STYLE): each reads differently at a glance
+  | 'slash' | 'thrust' | 'chop' | 'bash' | 'slam' | 'stab' | 'bow' | 'xbow' | 'throw' | 'banner' | 'lunge';
 export type RigKind = 'humanoid' | 'catapult' | 'ram';
 
 export interface PuppetState {
@@ -17,6 +20,8 @@ export interface PuppetState {
   action?: { kind: ActionKind; t0: number; dur: number };
   /** units knocked out for the rest of the night */
   down?: { t0: number };
+  /** last hit that could not interrupt a swing: still flashes */
+  flashAt?: number;
 }
 
 export interface Pose {
@@ -24,6 +29,7 @@ export interface Pose {
   headX: number; headY: number; headRot: number;
   weaponRot: number; weaponX: number; weaponY: number;
   offRot: number;
+  offX: number;
   backRot: number;
   footL: [number, number, number];
   footR: [number, number, number];
@@ -35,8 +41,28 @@ export interface Pose {
 }
 
 export const ACTION_DUR: Record<ActionKind, number> = {
-  strike: 0.42, shoot: 0.5, cast: 0.65, fling: 0.8, hurt: 0.28, pop: 0.5, cheer: 0.9, ram: 0.6,
+  strike: 0.42, shoot: 0.5, cast: 0.65, fling: 0.8, hurt: 0.3, pop: 0.5, cheer: 0.9, ram: 0.7,
+  slash: 0.48, thrust: 0.44, chop: 0.6, bash: 0.44, slam: 0.82, stab: 0.46, bow: 0.58, xbow: 0.56, throw: 0.62, banner: 0.8, lunge: 0.56,
 };
+
+/** Fraction of an action where the blow lands / the shot leaves (VFX + hit timing). */
+export const IMPACT: Record<ActionKind, number> = {
+  strike: 0.5, shoot: 0.6, cast: 0.5, fling: 0.48, hurt: 0, pop: 0, cheer: 0, ram: 0.6,
+  slash: 0.5, thrust: 0.46, chop: 0.52, bash: 0.45, slam: 0.56, stab: 0.32, bow: 0.6, xbow: 0.52, throw: 0.5, banner: 0.5, lunge: 0.5,
+};
+
+/** Which attack each character uses. Units and raiders all read differently. */
+export const STYLE: Record<string, ActionKind> = {
+  'unit.spearman': 'thrust', 'unit.knight': 'slash', 'unit.shieldbearer': 'bash', 'unit.paladin': 'slam',
+  'unit.revenant': 'lunge', 'unit.archer': 'bow', 'unit.catapult': 'fling', 'unit.priest': 'cast',
+  'unit.alchemist': 'throw', 'unit.bannerman': 'banner',
+  'enemy.raider': 'chop', 'enemy.runner': 'stab', 'enemy.brute': 'slam', 'enemy.man_at_arms': 'slash',
+  'enemy.crossbow': 'xbow', 'enemy.shaman': 'cast', 'enemy.plague_mother': 'cast', 'enemy.ram': 'ram',
+  'enemy.black_knight': 'chop', 'enemy.baron': 'slam',
+};
+export const attackStyle = (key: string, fallback: ActionKind = 'slash'): ActionKind => STYLE[key] ?? fallback;
+const ATTACKS = new Set<ActionKind>(['strike', 'shoot', 'cast', 'fling', 'ram', 'slash', 'thrust', 'chop', 'bash', 'slam', 'stab', 'bow', 'xbow', 'throw', 'banner', 'lunge']);
+export const isAttack = (k: ActionKind) => ATTACKS.has(k);
 
 // ---- easing
 export const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -60,7 +86,8 @@ export function keys(t: number, k: [number, number][], ease: (t: number) => numb
 
 export function startAction(s: PuppetState, kind: ActionKind, now: number, durScale = 1): void {
   // a hurt never cancels a swing that is already landing (keeps attacks readable)
-  if (kind === 'hurt' && s.action && s.action.kind !== 'hurt' && s.action.kind !== 'pop' && now - s.action.t0 < s.action.dur * 0.6) {
+  if (kind === 'hurt' && s.action && isAttack(s.action.kind) && now - s.action.t0 < s.action.dur * 0.8) {
+    s.flashAt = now;
     return;
   }
   s.action = { kind, t0: now, dur: ACTION_DUR[kind] * durScale };
@@ -69,7 +96,7 @@ export function startAction(s: PuppetState, kind: ActionKind, now: number, durSc
 export function rest(): Pose {
   return {
     x: 0, y: 0, rot: 0, sx: 1, sy: 1, headX: 0, headY: 0, headRot: 0,
-    weaponRot: 0, weaponX: 0, weaponY: 0, offRot: 0, backRot: 0,
+    weaponRot: 0, weaponX: 0, weaponY: 0, offRot: 0, offX: 0, backRot: 0,
     footL: [-2.4, 0, 0], footR: [2.2, 0, 0], blink: false, flash: 0, grow: 1, alpha: 1,
   };
 }
@@ -133,12 +160,17 @@ export function pose(s: PuppetState, now: number, kind: RigKind = 'humanoid', he
     }
   }
 
+  if (s.flashAt !== undefined) {
+    const f = 1 - (now - s.flashAt) / 0.1;
+    if (f > 0) p.flash = Math.max(p.flash, 0.8 * f); else s.flashAt = undefined;
+  }
+
   // ---- one-shot actions
   const a = s.action;
   if (a) {
     const u = (now - a.t0) / a.dur;
-    if (u >= 1 || u < 0) s.action = undefined;
-    else applyAction(p, a.kind, u, kind);
+    if (u >= 1) s.action = undefined;
+    else if (u >= 0) applyAction(p, a.kind, u, kind);
   }
   return p;
 }
@@ -165,12 +197,13 @@ function applyAction(p: Pose, kind: ActionKind, u: number, rig: RigKind) {
       break;
     }
     case 'cast': {
-      // gather (crouch) → raise staff high and stretch → settle
-      p.weaponRot += keys(u, [[0, 0], [0.3, 0.5], [0.5, -1.1], [0.8, -0.9], [1, 0]]);
-      p.sy *= keys(u, [[0, 1], [0.3, 0.88], [0.5, 1.14], [0.8, 1.05], [1, 1]]);
-      p.sx *= keys(u, [[0, 1], [0.3, 1.08], [0.5, 0.93], [1, 1]]);
-      p.y += keys(u, [[0, 0], [0.5, 1.6], [1, 0]]);
-      p.headY += keys(u, [[0, 0], [0.5, 0.6], [1, 0]]);
+      // gather (crouch) → float up with the staff raised high → settle
+      p.weaponRot += keys(u, [[0, 0], [0.3, 0.6], [0.5, -1.5], [0.8, -1.2], [1, 0]]);
+      p.sy *= keys(u, [[0, 1], [0.3, 0.82], [0.5, 1.2], [0.8, 1.06], [1, 1]]);
+      p.sx *= keys(u, [[0, 1], [0.3, 1.12], [0.5, 0.9], [1, 1]]);
+      p.y += keys(u, [[0, 0], [0.3, 0], [0.5, 3.4], [0.8, 2.6], [1, 0]]);
+      p.headY += keys(u, [[0, 0], [0.5, 0.8], [1, 0]]);
+      p.headRot += keys(u, [[0, 0], [0.5, -0.2], [1, 0]]);
       break;
     }
     case 'fling': {
@@ -188,18 +221,132 @@ function applyAction(p: Pose, kind: ActionKind, u: number, rig: RigKind) {
       break;
     }
     case 'ram': {
-      // back up, then charge into the gate
-      p.x += keys(u, [[0, 0], [0.45, -3], [0.6, 3.5], [1, 0]]);
-      p.rot += keys(u, [[0, 0], [0.45, -0.04], [0.6, 0.05], [1, 0]]);
+      // back up, then charge into the gate and bounce off
+      p.x += keys(u, [[0, 0], [0.45, -6], [0.6, 6], [0.75, 3], [1, 0]]);
+      p.rot += keys(u, [[0, 0], [0.45, -0.06], [0.6, 0.1], [0.75, -0.04], [1, 0]]);
+      p.sx *= keys(u, [[0, 1], [0.45, 1.05], [0.6, 0.85], [0.75, 1.06], [1, 1]]);
+      p.sy *= keys(u, [[0, 1], [0.6, 1.12], [0.75, 0.96], [1, 1]]);
+      break;
+    }
+    case 'slash': {
+      // big horizontal sword arc: coil back, smear through, hold the follow-through
+      p.weaponRot += keys(u, [[0, 0], [0.4, 2.3], [0.5, -2.3], [0.72, -2.0], [1, 0]]);
+      p.rot += keys(u, [[0, 0], [0.4, -0.22], [0.5, 0.3], [0.72, 0.22], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.4, -1.6], [0.5, 4.2], [0.72, 3.4], [1, 0]]);
+      p.sx *= keys(u, [[0, 1], [0.4, 0.9], [0.5, 1.28], [0.6, 1.05], [1, 1]]);
+      p.sy *= keys(u, [[0, 1], [0.4, 0.88], [0.5, 0.94], [0.72, 1.02], [1, 1]]);
+      p.headRot += keys(u, [[0, 0], [0.4, -0.15], [0.52, 0.2], [1, 0]]);
+      p.offRot += keys(u, [[0, 0], [0.4, 0.4], [0.5, -0.3], [1, 0]]);
+      break;
+    }
+    case 'thrust': {
+      // spear: pull back level, then lunge the whole body behind the point
+      p.weaponRot += keys(u, [[0, 0], [0.3, -1.35], [0.46, -1.45], [0.75, -1.4], [1, 0]]);
+      p.weaponX += keys(u, [[0, 0], [0.3, -3.5], [0.46, 5.5], [0.75, 4], [1, 0]]);
+      p.weaponY += keys(u, [[0, 0], [0.3, -1.5], [0.46, -1.8], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.3, -2.6], [0.46, 5], [0.75, 3.6], [1, 0]]);
+      p.rot += keys(u, [[0, 0], [0.3, -0.12], [0.46, 0.2], [1, 0]]);
+      p.sx *= keys(u, [[0, 1], [0.3, 0.86], [0.46, 1.3], [0.6, 1.06], [1, 1]]);
+      p.sy *= keys(u, [[0, 1], [0.3, 1.06], [0.46, 0.9], [1, 1]]);
+      p.footR = [p.footR[0] + keys(u, [[0, 0], [0.46, 3], [0.8, 2], [1, 0]]), p.footR[1], p.footR[2]];
+      break;
+    }
+    case 'chop': {
+      // overhead axe: rise on the toes with the blade behind the head, then crash down
+      p.weaponRot += keys(u, [[0, 0], [0.42, 2.9], [0.52, -2.1], [0.78, -1.9], [1, 0]]);
+      p.y += keys(u, [[0, 0], [0.42, 2.6], [0.52, 0], [1, 0]]);
+      p.sy *= keys(u, [[0, 1], [0.42, 1.14], [0.52, 0.76], [0.66, 1.04], [1, 1]]);
+      p.sx *= keys(u, [[0, 1], [0.42, 0.9], [0.52, 1.24], [0.66, 0.98], [1, 1]]);
+      p.rot += keys(u, [[0, 0], [0.42, -0.3], [0.52, 0.38], [0.78, 0.3], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.42, -1], [0.52, 3.2], [1, 0]]);
+      p.headRot += keys(u, [[0, 0], [0.42, -0.25], [0.52, 0.3], [1, 0]]);
+      break;
+    }
+    case 'bash': {
+      // shield charge: crouch behind the shield, then ram it forward
+      p.offX += keys(u, [[0, 0], [0.32, -1.5], [0.45, 5], [0.7, 3], [1, 0]]);
+      p.offRot += keys(u, [[0, 0], [0.32, 0.25], [0.45, -0.35], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.32, -2.2], [0.45, 4.6], [0.7, 3], [1, 0]]);
+      p.sx *= keys(u, [[0, 1], [0.32, 0.86], [0.45, 1.3], [0.58, 0.96], [1, 1]]);
+      p.sy *= keys(u, [[0, 1], [0.32, 0.9], [0.45, 0.84], [0.58, 1.05], [1, 1]]);
+      p.rot += keys(u, [[0, 0], [0.32, 0.12], [0.45, 0.22], [1, 0]]);
+      p.weaponRot += keys(u, [[0, 0], [0.32, 0.6], [1, 0]]);
+      break;
+    }
+    case 'slam': {
+      // heavy leap: crouch, jump with the weapon behind the back, crash down and shake
+      p.sy *= keys(u, [[0, 1], [0.3, 0.74], [0.45, 1.22], [0.56, 0.66], [0.7, 1.08], [0.82, 0.97], [1, 1]]);
+      p.sx *= keys(u, [[0, 1], [0.3, 1.2], [0.45, 0.84], [0.56, 1.4], [0.7, 0.95], [1, 1]]);
+      p.y += keys(u, [[0, 0], [0.3, 0], [0.45, 9], [0.56, 0], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.3, -1.4], [0.56, 4.5], [0.8, 4], [1, 0]]);
+      p.weaponRot += keys(u, [[0, 0], [0.3, 1.4], [0.45, 3], [0.56, -2.4], [0.8, -2.2], [1, 0]]);
+      p.rot += keys(u, [[0, 0], [0.3, 0.1], [0.45, -0.25], [0.56, 0.32], [0.8, 0.25], [1, 0]]);
+      p.headY += keys(u, [[0, 0], [0.45, 1], [0.56, -1.2], [0.7, 0], [1, 0]]);
+      break;
+    }
+    case 'stab': {
+      // quick double jab with a hop between
+      p.x += keys(u, [[0, 0], [0.16, -1.5], [0.32, 4], [0.44, 0.6], [0.6, 4.6], [0.78, 0], [1, 0]]);
+      p.weaponRot += keys(u, [[0, 0], [0.16, 0.9], [0.32, -1.5], [0.44, 0.6], [0.6, -1.6], [0.78, 0], [1, 0]]);
+      p.sx *= keys(u, [[0, 1], [0.16, 0.88], [0.32, 1.22], [0.44, 0.94], [0.6, 1.24], [0.8, 1], [1, 1]]);
+      p.y += keys(u, [[0, 0], [0.38, 1.6], [0.5, 0], [1, 0]]);
+      p.rot += keys(u, [[0, 0], [0.32, 0.18], [0.44, -0.05], [0.6, 0.2], [1, 0]]);
+      break;
+    }
+    case 'bow': {
+      // draw (lean back, squash), hold a beat, snap release, recoil
+      p.rot += keys(u, [[0, 0], [0.5, -0.14], [0.6, -0.16], [0.66, 0.12], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.5, -1.2], [0.6, -1.3], [0.68, -2.6], [1, 0]]);
+      p.sy *= keys(u, [[0, 1], [0.5, 0.9], [0.6, 0.89], [0.66, 1.1], [0.8, 0.98], [1, 1]]);
+      p.sx *= keys(u, [[0, 1], [0.5, 1.08], [0.66, 0.94], [1, 1]]);
+      p.weaponRot += keys(u, [[0, 0], [0.5, -0.2], [0.66, 0.28], [1, 0]]);
+      p.headRot += keys(u, [[0, 0], [0.5, -0.12], [0.66, 0.08], [1, 0]]);
+      break;
+    }
+    case 'xbow': {
+      // shoulder it, fire with a big kick up, crank back down
+      p.weaponRot += keys(u, [[0, 0], [0.4, -0.5], [0.52, 0.55], [0.75, -0.2], [1, 0]]);
+      p.rot += keys(u, [[0, 0], [0.4, 0.06], [0.52, -0.26], [0.7, 0.05], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.4, 0.4], [0.52, -3.2], [1, 0]]);
+      p.sy *= keys(u, [[0, 1], [0.4, 0.94], [0.52, 1.1], [0.7, 0.96], [1, 1]]);
+      p.y += keys(u, [[0, 0], [0.52, 1.4], [0.65, 0], [1, 0]]);
+      break;
+    }
+    case 'throw': {
+      // overhand lob with a skip
+      p.weaponRot += keys(u, [[0, 0], [0.38, 2.6], [0.5, -1.6], [0.7, -1.2], [1, 0]]);
+      p.rot += keys(u, [[0, 0], [0.38, -0.22], [0.5, 0.22], [1, 0]]);
+      p.y += keys(u, [[0, 0], [0.38, 0.6], [0.5, 2.6], [0.66, 0], [1, 0]]);
+      p.x += keys(u, [[0, 0], [0.38, -1.2], [0.5, 2], [1, 0]]);
+      p.sy *= keys(u, [[0, 1], [0.38, 0.88], [0.5, 1.14], [0.66, 0.9], [1, 1]]);
+      break;
+    }
+    case 'banner': {
+      // plant and wave the banner twice
+      p.weaponRot += Math.sin(u * Math.PI * 4) * 0.55 * Math.sin(u * Math.PI);
+      p.y += Math.abs(Math.sin(u * Math.PI * 2)) * 2.2;
+      p.sy *= 1 + 0.08 * Math.sin(u * Math.PI * 4);
+      p.headRot += 0.15 * Math.sin(u * Math.PI * 2);
+      break;
+    }
+    case 'lunge': {
+      // the revenant blinks forward through its target and drifts back
+      p.x += keys(u, [[0, 0], [0.36, -2.4], [0.5, 8], [0.78, 6.5], [1, 0]]);
+      p.weaponRot += keys(u, [[0, 0], [0.36, 1.8], [0.5, -2.4], [0.78, -2.1], [1, 0]]);
+      p.sx *= keys(u, [[0, 1], [0.36, 0.8], [0.5, 1.5], [0.62, 1.05], [1, 1]]);
+      p.sy *= keys(u, [[0, 1], [0.36, 1.12], [0.5, 0.78], [0.62, 1], [1, 1]]);
+      p.rot += keys(u, [[0, 0], [0.36, -0.2], [0.5, 0.35], [1, 0]]);
+      p.alpha = keys(u, [[0, 1], [0.44, 1], [0.48, 0.35], [0.56, 1], [1, 1]]);
       break;
     }
     case 'hurt': {
-      p.flash = Math.max(p.flash, 1 - easeOut(clamp01(u * 1.6)));
-      p.sx *= keys(u, [[0, 1.18], [0.3, 0.92], [0.6, 1.03], [1, 1]], easeOut);
-      p.sy *= keys(u, [[0, 0.84], [0.3, 1.08], [0.6, 0.98], [1, 1]], easeOut);
-      p.rot += keys(u, [[0, -0.22], [0.5, 0.05], [1, 0]], easeOut);
-      p.x += keys(u, [[0, -1.6], [1, 0]], easeOut);
-      p.headRot += keys(u, [[0, -0.25], [1, 0]], easeOut);
+      p.flash = Math.max(p.flash, 0.85 * (1 - easeOut(clamp01(u * 3.2))));
+      p.sx *= keys(u, [[0, 1.3], [0.25, 0.86], [0.55, 1.05], [1, 1]], easeOut);
+      p.sy *= keys(u, [[0, 0.74], [0.25, 1.12], [0.55, 0.97], [1, 1]], easeOut);
+      p.rot += keys(u, [[0, -0.36], [0.5, 0.06], [1, 0]], easeOut);
+      p.x += keys(u, [[0, -3], [1, 0]], easeOut);
+      p.headRot += keys(u, [[0, -0.4], [0.5, 0.1], [1, 0]], easeOut);
+      p.blink = u < 0.5; // squeezed-shut eyes
       break;
     }
     case 'pop': {

@@ -218,7 +218,7 @@ export class Renderer {
       if (hit !== undefined && hit < 0.1) x.drawImage(flashCanvas(def.sprite), dxk, dyk, w, h);
     }
     x.globalAlpha = 1;
-    for (let t = 0; t < u.tier; t++) { x.fillStyle = C.G!; x.fillRect(px + t * 3, py - 2, 2, 2); }
+    if (!this.world3d || u.slot === 'bench') for (let t = 0; t < u.tier; t++) diamond(x, px + 1 + t * 5, py - 2, 2, U.gold, U.ink, 0.5);
     if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.bar(px, py + 18, 12, u.hp / st.maxHp, C.M!);
     if (ui.selected === u.uid) {
       x.strokeStyle = C.G!;

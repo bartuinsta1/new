@@ -21,7 +21,8 @@ import { GLOW_EYES, rigFor, type PartTex, type Rig } from '../render/art';
 import type { Fx } from '../render/fx';
 import { GROUND_Y, SCENE_H, slotRects, toScreenX, W } from '../render/layout';
 import { spriteCanvas } from '../render/sprites';
-import { pose, startAction, type PuppetState, type RigKind } from './puppet';
+import { ACTION_DUR, attackStyle, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
+import { Vfx, xEyeTex } from './vfx';
 import { Debris } from './debris';
 
 const ASPECT = W / SCENE_H;
@@ -249,6 +250,10 @@ interface Actor {
   /** world position of the feet */
   pos: THREE.Vector3;
   frenzy: boolean;
+  /** per-actor animation clock: stops briefly on impacts (hit-stop) */
+  clock: number;
+  stop: number;
+  xeyes?: THREE.Group;
 }
 
 interface Projectile {
@@ -313,6 +318,8 @@ export class World3D {
   private hue!: HueSaturationEffect;
   private bc!: BrightnessContrastEffect;
   private mood = 0;
+  private kick = 0;
+  private vfx!: Vfx;
   /** 0 = normal colours, 1 = grey and dim (menus and modals over the world). */
   moodTarget = 0;
 
@@ -335,6 +342,7 @@ export class World3D {
     this.composer.addPass(new EffectPass(this.camera, this.chroma, noise));
 
     this.debris = new Debris();
+    this.vfx = new Vfx(this.scene);
     this.setupCamera();
     this.buildWorld();
     this.setupParticles();
@@ -643,6 +651,7 @@ export class World3D {
     this.projectiles = [];
     this.particles = [];
     this.debris.clear(this.scene);
+    this.vfx.clear();
     this.game = game;
     this.fx = fx;
     const bus = game.bus;
@@ -655,17 +664,18 @@ export class World3D {
       if (!a || !u) return;
       const role = game.reg.unit(u.def).role;
       const target = en ? en.pos.clone().add(new THREE.Vector3(0, 6 * en.scale, 0)) : null;
+      const style = attackStyle(a.rig.key, role === 'ranged' ? 'bow' : role === 'splash' ? 'throw' : 'slash');
+      const at = this.act(a, style);
       if (role === 'melee') {
-        startAction(a.state, 'strike', this.now);
-        if (en) this.later(0.2, () => this.hitEnemy(en, a.facing));
+        this.later(at, () => { if (en) this.impact(a, en, style); });
       } else if (role === 'ranged' && target) {
-        startAction(a.state, 'shoot', this.now);
-        this.later(0.28, () => this.shoot('arrow', this.handPos(a), target, 0.22, 6, () => en && this.hitEnemy(en, a.facing)));
+        this.later(at, () => this.shoot('arrow', this.handPos(a), target, 0.22, 6, () => en && this.hitEnemy(en, a.facing)));
       } else if (role === 'splash' && target) {
         const cat = a.kind === 'catapult';
-        startAction(a.state, 'fling', this.now);
-        this.later(cat ? 0.38 : 0.2, () => this.shoot(cat ? 'boulder' : 'flask', this.handPos(a, cat ? 14 : 3), target, cat ? 0.55 : 0.4, cat ? 40 : 18, () => {
+        this.later(at, () => this.shoot(cat ? 'boulder' : 'flask', this.handPos(a, cat ? 14 : 3), target, cat ? 0.55 : 0.4, cat ? 40 : 18, () => {
           this.burst(target, cat ? ['#9893ad', '#6f6a7d', '#c9b8a0'] : ['#7ad66a', '#b6ff6a', '#3f8a3a'], cat ? 22 : 18, { speed: 30, grav: cat ? 60 : 10, glow: !cat, size: cat ? 2.6 : 3 });
+          this.vfx.shock(target.clone().setY(0), cat ? 9 : 6, 0.3);
+          if (cat) this.kick = Math.max(this.kick, 0.35);
           if (en) this.hitEnemy(en, a.facing);
         }));
       }
@@ -673,7 +683,7 @@ export class World3D {
     on('unitHealed', (e) => {
       const a = this.actors.get(`u${e.uid}`);
       const t = this.actors.get(`u${e.target}`);
-      if (a) startAction(a.state, 'cast', this.now);
+      if (a) this.act(a, 'cast');
       const p = (t ?? a)?.pos;
       if (p) this.burst(p.clone().add(new THREE.Vector3(0, 8, 0)), ['#b6ff6a', '#fff2b0', '#7ad66a'], 10, { speed: 10, grav: -18, glow: true, size: 2.2, life: 0.9 });
     });
@@ -681,19 +691,23 @@ export class World3D {
       const en = this.actors.get(`e${e.eid}`);
       if (!en) return;
       const def = game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'raider');
-      if (en.kind === 'ram') startAction(en.state, 'ram', this.now);
-      else if (def.ranged) startAction(en.state, 'shoot', this.now);
-      else startAction(en.state, 'strike', this.now, en.heavy ? 1.25 : 1);
+      const style = attackStyle(en.rig.key, def.ranged ? 'xbow' : 'slash');
+      const at = this.act(en, style, en.heavy ? 1.15 : 1);
       if (e.target === 'unit' && e.uid !== undefined) {
         const u = this.actors.get(`u${e.uid}`);
         if (!u) return;
-        if (def.ranged) this.later(0.3, () => this.shoot('bolt', this.handPos(en), u.pos.clone().add(new THREE.Vector3(0, 7, 0)), 0.2, 3, () => this.hitUnit(u)));
-        else this.later(0.2, () => this.hitUnit(u));
+        if (def.ranged) this.later(at, () => this.shoot('bolt', this.handPos(en), u.pos.clone().add(new THREE.Vector3(0, 7, 0)), 0.2, 3, () => this.hitUnit(u)));
+        else if (style === 'cast') this.later(at, () => { this.ring(u.pos, '#b6ff6a', 20); this.hitUnit(u); });
+        else this.later(at, () => this.impact(en, u, style));
       } else if (e.target === 'gate') {
-        this.later(en.kind === 'ram' ? 0.36 : 0.2, () => {
+        this.later(at, () => {
           this.gateKick = 1;
           const p = this.gateDoor.position.clone().add(new THREE.Vector3(-3, 6 + Math.random() * 10, 2));
-          this.burst(p, ['#8a5a34', '#6e4426', '#c9a477'], en.kind === 'ram' ? 14 : 5, { speed: 26, grav: 70, size: 1.8 });
+          this.burst(p, ['#8a5a34', '#6e4426', '#c9a477'], en.kind === 'ram' ? 14 : 6, { speed: 26, grav: 70, size: 1.8 });
+          this.swingFx(en, style, p);
+          this.vfx.star(p, en.kind === 'ram' ? 14 : 9);
+          en.stop = en.heavy || en.kind === 'ram' ? 0.12 : 0.06;
+          this.kick = Math.max(this.kick, en.kind === 'ram' ? 0.6 : 0.12);
         });
       }
     });
@@ -712,7 +726,8 @@ export class World3D {
     on('unitFell', (e) => {
       const a = this.actors.get(`u${e.uid}`);
       if (!a) return;
-      a.state.down = { t0: this.now };
+      a.state.down = { t0: a.clock };
+      this.setXEyes(a, true);
       this.burst(a.pos.clone().add(new THREE.Vector3(0, 6, 0)), ['#8b8599', '#5a5470', '#e8dcc0'], 12, { speed: 22, grav: 60, size: 2 });
     });
     on('unitSummoned', (e) => this.pendingPop.add(e.uid));
@@ -741,7 +756,7 @@ export class World3D {
     });
     on('bossSummoned', (e) => {
       const a = this.actors.get(`e${e.eid}`);
-      if (a) { startAction(a.state, 'cast', this.now); this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), ['#c94a3a', '#f2d45c'], 24, { speed: 30, grav: 20, glow: true, size: 2.6 }); }
+      if (a) { this.act(a, 'cast'); this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), ['#c94a3a', '#f2d45c'], 24, { speed: 30, grav: 20, glow: true, size: 2.6 }); }
     });
     on('bossFrenzy', (e) => {
       const a = this.actors.get(`e${e.eid}`);
@@ -754,15 +769,69 @@ export class World3D {
         for (let k = 0; k < 4; k++) this.later(k * 0.06, () => this.burst(p.clone().add(new THREE.Vector3(-10 - k * 6, 30, 4)), ['#ff9a3a', '#ffcf6a', '#2a1a14'], 30, { speed: 30, grav: 120, glow: true, size: 3 }));
         this.chromaKick = 0.7;
       } else if (ed.effect.type === 'rally') {
-        for (const a of this.actors.values()) if (a.id.startsWith('u')) { startAction(a.state, 'cheer', this.now); this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), ['#f2d45c', '#fff2b0'], 8, { speed: 18, grav: -10, glow: true, size: 2 }); }
+        for (const a of this.actors.values()) if (a.id.startsWith('u')) { this.act(a, 'cheer'); this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), ['#f2d45c', '#fff2b0'], 8, { speed: 18, grav: -10, glow: true, size: 2 }); }
       } else {
         this.burst(this.gateDoor.position.clone().add(new THREE.Vector3(0, 12, 3)), ['#f2d45c', '#c9a477', '#fff2b0'], 30, { speed: 20, grav: -8, glow: true, size: 2.2 });
       }
     });
     on('nightWon', () => {
-      for (const a of this.actors.values()) if (a.id.startsWith('u') && !a.state.down) startAction(a.state, 'cheer', this.now + Math.random() * 0.3);
+      for (const a of this.actors.values()) if (a.id.startsWith('u') && !a.state.down) startAction(a.state, 'cheer', a.clock + Math.random() * 0.3);
     });
     on('lineWon', (e) => { if (e.symbol === 'crown') this.chromaKick = 0.5; });
+  }
+
+  /** Start an action on the actor's own clock; returns seconds until it lands. */
+  private act(a: Actor, kind: ActionKind, durScale = 1): number {
+    startAction(a.state, kind, a.clock, durScale);
+    return ACTION_DUR[kind] * durScale * IMPACT[kind];
+  }
+
+  /** A melee blow lands: smear, impact star, hit-stop on both, camera kick. */
+  private impact(from: Actor, to: Actor, style: ActionKind) {
+    if (!this.actors.has(to.id)) return;
+    const hitAt = to.pos.clone().add(new THREE.Vector3(0, 7 * to.scale, 1.5));
+    this.swingFx(from, style, hitAt);
+    this.vfx.star(hitAt, 7 + 3 * from.scale);
+    const heavy = from.heavy || style === 'slam' || style === 'chop';
+    from.stop = to.stop = heavy ? 0.11 : 0.065;
+    this.kick = Math.max(this.kick, heavy ? 0.4 : 0.12);
+    if (to.id.startsWith('e')) this.hitEnemy(to, from.facing); else this.hitUnit(to);
+  }
+
+  /** The weapon trail for an attack style, drawn in front of the attacker. */
+  private swingFx(a: Actor, style: ActionKind, target: THREE.Vector3) {
+    const tone = a.id.startsWith('e') ? 'blood' : 'light';
+    const front = a.pos.clone().add(new THREE.Vector3(a.facing * 6 * a.scale, 7 * a.scale, 2));
+    const mid = front.clone().lerp(target, 0.4);
+    const size = 24 * a.scale;
+    if (style === 'thrust' || style === 'stab') {
+      this.vfx.streak(mid, a.facing, size * 0.9, tone);
+      if (style === 'stab') this.later(0.14, () => this.vfx.streak(mid.clone().add(new THREE.Vector3(0, -2, 0)), a.facing, size * 0.8, tone));
+    } else if (style === 'chop') this.vfx.slash(mid, a.facing, size * 1.1, tone, 'down');
+    else if (style === 'slam') {
+      this.vfx.slash(mid, a.facing, size * 1.2, tone, 'down');
+      const ground = a.pos.clone().add(new THREE.Vector3(a.facing * 8 * a.scale, 0, 0));
+      this.vfx.shock(ground, 10 * a.scale);
+      this.burst(ground.clone().setY(1), ['#8a6e52', '#c9b8a0', '#5a4a3a'], 14, { speed: 30, grav: 80, size: 2 });
+    } else if (style === 'bash' || style === 'ram') this.vfx.shock(a.pos.clone().add(new THREE.Vector3(a.facing * 6 * a.scale, 0, 0)), 5 * a.scale, 0.25);
+    else this.vfx.slash(mid, a.facing, size, tone, 'h');
+  }
+
+  /** ✕ eyes over a puppet's face (knocked out or dying). */
+  private setXEyes(a: Actor, on: boolean) {
+    if (!a.head) return;
+    if (!on) { if (a.xeyes) { a.head.remove(a.xeyes); disposeTree(a.xeyes); a.xeyes = undefined; } return; }
+    if (a.xeyes) return;
+    const g = new THREE.Group();
+    const hp = a.rig.head!;
+    const mat = new THREE.MeshBasicMaterial({ map: xEyeTex(), transparent: true, depthWrite: false });
+    for (const [u, v] of GLOW_EYES) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), mat);
+      m.position.set((u - hp.px) * hp.w, (v - hp.py) * hp.h, 0.5);
+      g.add(m);
+    }
+    a.head.add(g);
+    a.xeyes = g;
   }
 
   private pendingPop = new Set<number>();
@@ -808,7 +877,7 @@ export class World3D {
     const a: Actor = {
       id, rig, kind, root, pivot, head, blink, body, weapon, off, back, footL, footR, glow, shadow,
       state: { seed: (hash(id) % 1000) / 1000, walking: false, speed: 10 },
-      facing, scale: rig.scale * PUPPET, lastX: NaN, seen: true, heavy, pos: new THREE.Vector3(), frenzy: false,
+      facing, scale: rig.scale * PUPPET, lastX: NaN, seen: true, heavy, pos: new THREE.Vector3(), frenzy: false, clock: this.now, stop: 0,
     };
     return a;
   }
@@ -822,6 +891,11 @@ export class World3D {
 
   /** Death: the puppet comes apart and its pieces tumble (rapier), a soul wisp rises. */
   private killActor(a: Actor, dir: number, boss: boolean) {
+    this.setXEyes(a, true);
+    this.vfx.splat(a.pos.clone(), (boss ? 26 : 12) * a.scale);
+    this.vfx.shock(a.pos.clone(), (boss ? 14 : 6) * a.scale, 0.3);
+    this.vfx.star(a.pos.clone().add(new THREE.Vector3(0, 7 * a.scale, 2)), (boss ? 26 : 13) * a.scale);
+    this.kick = Math.max(this.kick, boss ? 1 : 0.18);
     const parts = [a.head, a.body, a.weapon, a.off, a.back].filter(Boolean) as THREE.Mesh[];
     a.root.updateMatrixWorld(true);
     for (const m of parts) {
@@ -846,13 +920,13 @@ export class World3D {
 
   private hitEnemy(a: Actor, dir: number) {
     if (!this.actors.has(a.id)) return;
-    startAction(a.state, 'hurt', this.now);
+    this.act(a, 'hurt');
     this.burst(a.pos.clone().add(new THREE.Vector3(1 * dir, 7 * a.scale, 1)), ['#fff2dc', '#c94a3a'], 5, { speed: 26, grav: 50, size: 1.6 });
   }
 
   private hitUnit(a: Actor) {
     if (!this.actors.has(a.id)) return;
-    startAction(a.state, 'hurt', this.now);
+    this.act(a, 'hurt');
     this.burst(a.pos.clone().add(new THREE.Vector3(0, 7, 1)), ['#fff2dc', '#8b8599'], 4, { speed: 22, grav: 50, size: 1.5 });
   }
 
@@ -923,9 +997,11 @@ export class World3D {
     this.debris.step(dt, this.scene);
     this.updateEnvironment(dt, s.phase === 'night');
     this.updateParticles(dt);
+    this.vfx.update(dt, s.phase !== 'night');
 
     // camera: gentle breathing drift + shake
-    const shake = this.fx?.shake ?? 0;
+    this.kick = Math.max(0, this.kick - dt * 3.5);
+    const shake = (this.fx?.shake ?? 0) + this.kick * 0.6;
     this.camera.position.set(
       this.camBase.x + Math.sin(this.now * 0.21) * 1.2 + (shake > 0 ? (Math.random() - 0.5) * shake * 6 : 0),
       this.camBase.y + Math.sin(this.now * 0.17) * 0.6 + (shake > 0 ? (Math.random() - 0.5) * shake * 4 : 0),
@@ -959,14 +1035,14 @@ export class World3D {
         if (!a) {
           a = this.makeActor(id, key, -1, false);
           this.actors.set(id, a);
-          startAction(a.state, 'pop', this.now);
+          this.act(a, 'pop');
         }
-        if (this.pendingPop.delete(u.uid)) startAction(a.state, 'pop', this.now);
+        if (this.pendingPop.delete(u.uid)) this.act(a, 'pop');
         a.seen = true;
         a.scale = a.rig.scale * PUPPET * (1 + 0.08 * (u.tier - 1));
-        a.pos.copy(this.at(r.x + r.w / 2, r.y + r.h, ZONE_Z[z]));
-        if (u.alive && a.state.down) a.state.down = undefined;
-        if (!u.alive && !a.state.down) a.state.down = { t0: this.now - 1 };
+        a.pos.copy(this.at(r.x + r.w / 2, r.y + r.h, ZONE_Z[z] + (i % 2 ? -2.5 : 2.5)));
+        if (u.alive && a.state.down) { a.state.down = undefined; this.setXEyes(a, false); }
+        if (!u.alive && !a.state.down) { a.state.down = { t0: a.clock - 1 }; this.setXEyes(a, true); }
         a.state.walking = false;
       });
     }
@@ -978,7 +1054,7 @@ export class World3D {
       if (!a) {
         a = this.makeActor(id, def.sprite, 1, !!def.boss || e.def === 'brute');
         this.actors.set(id, a);
-        startAction(a.state, 'pop', this.now);
+        this.act(a, 'pop');
       }
       a.seen = true;
       const spr = spriteCanvas(def.sprite);
@@ -1007,7 +1083,8 @@ export class World3D {
     const night = this.nightK;
     const day = new THREE.Color(1, 0.97, 0.93), dark = new THREE.Color(0.62, 0.66, 0.95);
     for (const a of this.actors.values()) {
-      const p = pose(a.state, this.now, a.kind, a.heavy);
+      if (a.stop > 0) a.stop -= dt; else a.clock += dt;
+      const p = pose(a.state, a.clock, a.kind, a.heavy);
       const sc = a.scale * p.grow;
       a.root.position.set(a.pos.x, a.pos.y, a.pos.z);
       a.pivot.position.set(p.x * a.facing * a.scale, p.y * a.scale, 0);
@@ -1019,7 +1096,7 @@ export class World3D {
         if (a.head) { a.head.position.set(r.neck[0] + p.headX, r.neck[1] + p.headY, 0.3); a.head.rotation.z = p.headRot; }
         if (a.blink) { a.blink.position.copy(a.head!.position); a.blink.rotation.z = p.headRot; a.blink.visible = p.blink; a.head!.visible = !p.blink; }
         if (a.weapon) { a.weapon.position.set(r.hand[0] + p.weaponX, r.hand[1] + p.weaponY, 0.5); a.weapon.rotation.z = -p.weaponRot - (r.key === 'unit.bannerman' ? 0 : 0.25); }
-        if (a.off) { a.off.position.set(3.4, 5.2, 0.7); a.off.rotation.z = p.offRot; }
+        if (a.off) { a.off.position.set(3.4 + p.offX, 5.2, 0.7); a.off.rotation.z = p.offRot; }
         if (a.back) { a.back.position.set(-0.5, 8.6, -0.6); a.back.rotation.z = p.backRot; }
         a.footL.position.set(p.footL[0], p.footL[1], -0.3); a.footL.rotation.z = p.footL[2];
         a.footR.position.set(p.footR[0], p.footR[1], 0.15); a.footR.rotation.z = p.footR[2];
@@ -1049,7 +1126,6 @@ export class World3D {
       a.shadow.position.set(a.pos.x, a.pos.y + 0.08, a.pos.z);
       (a.shadow.material as THREE.MeshBasicMaterial).opacity = p.alpha;
     }
-    void dt;
   }
 
   private updateProjectiles(dt: number) {

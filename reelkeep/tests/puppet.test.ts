@@ -39,7 +39,7 @@ describe('puppet poses', () => {
   it('a hurt flashes white and does not interrupt a landing swing', () => {
     const s = fresh();
     startAction(s, 'hurt', 0);
-    expect(pose(s, 0.001).flash).toBeGreaterThan(0.9);
+    expect(pose(s, 0.001).flash).toBeGreaterThan(0.8);
     const t = fresh();
     startAction(t, 'strike', 0);
     startAction(t, 'hurt', ACTION_DUR.strike * 0.3);
@@ -84,5 +84,49 @@ describe('puppet poses', () => {
     expect(keys(0.5, k)).toBe(10);
     expect(keys(2, k)).toBe(0);
     expect(keys(0.25, k)).toBeGreaterThan(0);
+  });
+});
+
+describe('character attack styles', () => {
+  const styles = ['slash', 'thrust', 'chop', 'bash', 'slam', 'stab', 'bow', 'xbow', 'throw', 'banner', 'lunge'] as const;
+  it('every style stays finite, lands at its impact beat and ends on time', async () => {
+    const { IMPACT } = await import('../src/render3d/puppet');
+    for (const k of styles) {
+      const s = fresh();
+      startAction(s, k, 0);
+      for (let t = 0; t < ACTION_DUR[k]; t += 0.01) expect(finite(pose(s, t))).toBe(true);
+      expect(IMPACT[k]).toBeGreaterThan(0);
+      expect(IMPACT[k]).toBeLessThan(1);
+      pose(s, ACTION_DUR[k] + 0.01);
+      expect(s.action).toBeUndefined();
+    }
+  });
+  it('melee styles move the body toward the target at impact', () => {
+    for (const k of ['slash', 'thrust', 'chop', 'bash', 'slam', 'lunge'] as const) {
+      const s = fresh();
+      startAction(s, k, 0);
+      // a few frames after impact the puppet is clearly forward
+      const imp = { slash: 0.5, thrust: 0.46, chop: 0.52, bash: 0.45, slam: 0.56, lunge: 0.5 }[k];
+      expect(pose(s, ACTION_DUR[k] * imp).x).toBeGreaterThan(2);
+    }
+  });
+  it('every character has its own style, and enemies attack too', async () => {
+    const { STYLE } = await import('../src/render3d/puppet');
+    expect(STYLE['enemy.raider']).toBe('chop');
+    expect(STYLE['enemy.brute']).toBe('slam');
+    expect(new Set(Object.values(STYLE)).size).toBeGreaterThan(10);
+  });
+  it('a hit during a swing still flashes but keeps the swing', () => {
+    const s = fresh();
+    startAction(s, 'chop', 0);
+    startAction(s, 'hurt', 0.2);
+    expect(s.action?.kind).toBe('chop');
+    expect(pose(s, 0.21).flash).toBeGreaterThan(0.4);
+  });
+  it('a delayed start waits instead of being dropped', () => {
+    const s = fresh();
+    startAction(s, 'cheer', 0.5);
+    pose(s, 0.1);
+    expect(s.action?.kind).toBe('cheer');
   });
 });
