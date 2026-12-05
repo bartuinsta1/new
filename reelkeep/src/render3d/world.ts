@@ -21,7 +21,7 @@ import { GLOW_EYES, rigFor, type PartTex, type Rig } from '../render/art';
 import type { Fx } from '../render/fx';
 import { GROUND_Y, SCENE_H, slotRects, toScreenX, W } from '../render/layout';
 import { spriteCanvas } from '../render/sprites';
-import { ACTION_DUR, attackStyle, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
+import { ACTION_DUR, attackStyle, CADENCE, GAIT, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
 import { Vfx, xEyeTex } from './vfx';
 import { Debris } from './debris';
 
@@ -254,6 +254,10 @@ interface Actor {
   clock: number;
   stop: number;
   xeyes?: THREE.Group;
+  /** smoothed screen x and speed (enemies), time of the last sim step */
+  dispX: number;
+  spd: number;
+  lastMoveAt: number;
 }
 
 interface Projectile {
@@ -876,8 +880,8 @@ export class World3D {
     this.scene.add(root);
     const a: Actor = {
       id, rig, kind, root, pivot, head, blink, body, weapon, off, back, footL, footR, glow, shadow,
-      state: { seed: (hash(id) % 1000) / 1000, walking: false, speed: 10 },
-      facing, scale: rig.scale * PUPPET, lastX: NaN, seen: true, heavy, pos: new THREE.Vector3(), frenzy: false, clock: this.now, stop: 0,
+      state: { seed: (hash(id) % 1000) / 1000, walking: false, speed: 10, gait: GAIT[key] ?? (kind === 'humanoid' ? 'hop' : 'roll'), stride: (hash(id) % 100) / 10, walkAmt: 0 },
+      facing, scale: rig.scale * PUPPET, lastX: NaN, seen: true, heavy, pos: new THREE.Vector3(), frenzy: false, clock: this.now, stop: 0, dispX: NaN, spd: 0, lastMoveAt: -9,
     };
     return a;
   }
@@ -1061,12 +1065,23 @@ export class World3D {
       const sc = def.boss ? 2 : 1;
       const sx = toScreenX(e.x) - (spr.width * sc) / 2;
       const lane = ENEMY_Z + ((hash(id) % 7) - 3) * 1.2;
-      a.pos.copy(this.at(sx, GROUND_Y, lane));
-      a.pos.y = 0;
-      const moved = Number.isFinite(a.lastX) ? Math.abs(e.x - a.lastX) : 0;
-      a.state.walking = moved > 1e-4 || (a.state.walking && dt === 0);
-      a.state.speed = Math.min(60, (moved / Math.max(dt, 1e-3)) * 1.6);
+      // the sim moves in whole ticks; glide the puppet between them so it never stutters
+      const prev = a.dispX;
+      if (!Number.isFinite(a.dispX) || Math.abs(sx - a.dispX) > 40) a.dispX = sx;
+      else a.dispX += (sx - a.dispX) * (1 - Math.exp(-dt * 14));
+      const v = Number.isFinite(prev) && dt > 0 ? Math.abs(a.dispX - prev) / dt : 0;
+      a.spd += (v - a.spd) * (1 - Math.exp(-dt * 6));
+      if (Number.isFinite(a.lastX) && Math.abs(e.x - a.lastX) > 1e-4) a.lastMoveAt = this.now;
       a.lastX = e.x;
+      a.pos.copy(this.at(a.dispX, GROUND_Y, lane));
+      a.pos.y = 0;
+      const walking = this.now - a.lastMoveAt < 0.25 && a.spd > 0.6;
+      a.state.walking = walking;
+      a.state.walkAmt = (a.state.walkAmt ?? 0) + ((walking ? 1 : 0) - (a.state.walkAmt ?? 0)) * (1 - Math.exp(-dt * 9));
+      a.state.speed = a.spd;
+      // footsteps follow distance travelled, not wall time: no foot sliding, no phase jumps
+      const gait = a.state.gait ?? 'hop';
+      a.state.stride = (a.state.stride ?? 0) + dt * Math.PI * CADENCE[gait] * Math.min(2.6, Math.max(0.6, a.spd / 22)) * (walking ? 1 : 0.4);
       if (e.frenzy) a.frenzy = true;
     }
     for (const a of [...this.actors.values()]) {

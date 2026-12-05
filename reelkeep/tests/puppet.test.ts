@@ -130,3 +130,31 @@ describe('character attack styles', () => {
     expect(s.action?.kind).toBe('cheer');
   });
 });
+
+describe('gaits', () => {
+  const gaits = ['hop', 'march', 'trudge', 'scurry', 'glide'] as const;
+  it('every gait is finite, blends in from standing and lifts the feet', async () => {
+    for (const g of gaits) {
+      const s: PuppetState = { ...fresh(), gait: g, walking: true, walkAmt: 0, stride: 0 };
+      const still = pose(s, 0);
+      s.walkAmt = 1;
+      let lift = 0;
+      for (let ph = 0; ph < Math.PI * 2; ph += 0.1) { s.stride = ph; const p = pose(s, 0); expect(finite(p)).toBe(true); lift = Math.max(lift, p.footL[1], p.footR[1], p.y); }
+      expect(lift).toBeGreaterThan(0.3);
+      expect(finite(still)).toBe(true);
+    }
+  });
+  it('the phase comes from distance travelled, so a speed change never jumps the cycle', () => {
+    const s: PuppetState = { ...fresh(), gait: 'march', walking: true, walkAmt: 1, stride: 1.2, speed: 5 };
+    const a = pose(s, 100);
+    s.speed = 50;
+    const b = pose(s, 100);
+    expect(b.y).toBeCloseTo(a.y, 6);
+  });
+  it('heavy trudge sways more than a march, scurry leans further forward', () => {
+    const sway = (g: 'march' | 'trudge') => Math.max(...Array.from({ length: 40 }, (_, i) => pose({ ...fresh(), gait: g, walking: true, walkAmt: 1, stride: i * 0.16 }, 0).rot));
+    expect(sway('trudge')).toBeGreaterThan(sway('march'));
+    const lean = pose({ ...fresh(), gait: 'scurry', walking: true, walkAmt: 1, stride: 0 }, 0).rot;
+    expect(lean).toBeGreaterThan(0.12);
+  });
+});

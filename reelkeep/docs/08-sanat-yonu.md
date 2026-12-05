@@ -94,3 +94,10 @@ Tüm 2D arayüz `src/render/ui.ts` kitiyle çizilir; ekranlar yalnızca bu primi
 - Her saldırının bir "isabet anı" var (`IMPACT`); vuruş izi, isabet yıldızı ve hasar tam o anda çıkar.
 - İsabette iki taraf da kısa süre donar (hit-stop), kamera sarsılır. Darbe salınımı kesmez, sadece parlatır.
 - Ölümde ✕ gözler, şok halkası ve yerde şafağa kadar kalan kan lekesi (`vfx.ts`).
+
+## Yürüyüş
+
+- Her karakterin bir yürüyüş stili var (`puppet.ts` → `GAIT`): `march` (asker adımı, dizler yukarı), `trudge` (ağır, yana yalpalayan, derin iniş), `scurry` (öne eğik, hızlı, kollar pompalıyor), `glide` (cüppeliler havada süzülür), `hop` (hafif kukla zıplaması), `roll` (tekerlekliler).
+- Adım fazı geçen zamandan değil, kat edilen mesafeden ilerler: ayak kayması ve hız değişince faz sıçraması olmaz.
+- Simülasyon adım adım ilerler; kukla bu adımlar arasında yumuşakça kayar, yürüme/durma geçişi harmanlanır.
+- Duran birimler de stillerine göre bekler: büyücüler süzülür, ağırlar ağır nefes alır, koşucu parmak ucunda yaylanır.

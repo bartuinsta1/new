@@ -12,6 +12,19 @@ export type ActionKind =
   | 'slash' | 'thrust' | 'chop' | 'bash' | 'slam' | 'stab' | 'bow' | 'xbow' | 'throw' | 'banner' | 'lunge';
 export type RigKind = 'humanoid' | 'catapult' | 'ram';
 
+/** How a character walks. Each reads as a different body at a glance. */
+export type Gait = 'hop' | 'march' | 'trudge' | 'scurry' | 'glide' | 'roll';
+export const GAIT: Record<string, Gait> = {
+  'enemy.raider': 'march', 'enemy.runner': 'scurry', 'enemy.brute': 'trudge', 'enemy.man_at_arms': 'march',
+  'enemy.crossbow': 'march', 'enemy.shaman': 'glide', 'enemy.plague_mother': 'glide', 'enemy.ram': 'roll',
+  'enemy.black_knight': 'trudge', 'enemy.baron': 'trudge',
+  'unit.knight': 'march', 'unit.spearman': 'march', 'unit.shieldbearer': 'trudge', 'unit.paladin': 'trudge',
+  'unit.revenant': 'glide', 'unit.archer': 'hop', 'unit.priest': 'glide', 'unit.alchemist': 'hop',
+  'unit.bannerman': 'march', 'unit.catapult': 'roll',
+};
+/** Steps (half-cycles of the phase) per second at a normal walking speed. */
+export const CADENCE: Record<Gait, number> = { hop: 9, march: 8, trudge: 5.2, scurry: 15, glide: 4, roll: 6 };
+
 export interface PuppetState {
   seed: number;
   walking: boolean;
@@ -22,6 +35,11 @@ export interface PuppetState {
   down?: { t0: number };
   /** last hit that could not interrupt a swing: still flashes */
   flashAt?: number;
+  gait?: Gait;
+  /** accumulated walk phase (radians), advanced by the world from distance moved */
+  stride?: number;
+  /** 0..1 blend between standing and walking, eased by the world */
+  walkAmt?: number;
 }
 
 export interface Pose {
@@ -134,29 +152,34 @@ export function pose(s: PuppetState, now: number, kind: RigKind = 'humanoid', he
   p.backRot = 0.04 * Math.sin(t * 1.7);
   p.blink = (t % 3.9) < 0.13;
 
-  // ---- walking: bouncy hop-step with a waddle (paper puppets don't stride, they bob)
-  if (s.walking) {
+  // ---- walking: each gait is its own body language
+  const amt = s.walkAmt ?? (s.walking ? 1 : 0);
+  if (amt > 0.01) {
     const freq = Math.min(16, 6 + s.speed * 0.35) * slow;
-    const ph = t * freq;
-    const hop = Math.abs(Math.sin(ph));
-    if (kind === 'humanoid') {
-      p.y = hop * (heavy ? 1.1 : 1.8);
-      p.rot = 0.13 * Math.sin(ph);
-      const land = 1 - hop; // squash when the feet hit the ground
-      p.sy *= 1 - 0.09 * land ** 4 + 0.05 * hop;
-      p.sx *= 1 + 0.07 * land ** 4;
-      p.footL = [-2.4 + 1.8 * Math.sin(ph), Math.max(0, Math.cos(ph)) * 1.2 - p.y, 0.3 * Math.sin(ph)];
-      p.footR = [2.2 - 1.8 * Math.sin(ph), Math.max(0, -Math.cos(ph)) * 1.2 - p.y, -0.3 * Math.sin(ph)];
-      p.headY += -0.5 * hop;
-      p.headRot += 0.08 * Math.sin(ph - 0.6);
-      p.weaponRot += 0.18 * Math.sin(ph - 0.5);
-      p.backRot += 0.25 * hop;
-    } else {
+    const ph = s.stride ?? t * freq;
+    if (kind === 'humanoid') walkPose(p, s.gait ?? 'hop', ph, amt, heavy, t);
+    else {
       // wheels roll, the frame rattles
-      const roll = -(now * s.speed) / 2.5;
+      const roll = -(s.stride ?? now * s.speed) / 2.5;
       p.footL[2] = roll; p.footR[2] = roll;
-      p.y = 0.35 * Math.abs(Math.sin(ph * 1.3));
-      p.rot = 0.025 * Math.sin(ph);
+      p.y = 0.35 * Math.abs(Math.sin(ph * 1.3)) * amt;
+      p.rot = 0.025 * Math.sin(ph) * amt;
+    }
+  }
+  // standing idles that match the gait
+  const still = 1 - amt;
+  if (still > 0.01 && kind === 'humanoid') {
+    if (s.gait === 'glide') {
+      p.y += (1.3 + 0.7 * Math.sin(t * 1.7)) * still;
+      p.backRot += 0.12 * Math.sin(t * 1.7 - 0.6) * still;
+      p.footL[1] -= 0.5 * still; p.footR[1] -= 0.5 * still;
+    } else if (s.gait === 'trudge') {
+      p.sy *= 1 + 0.025 * Math.sin(t * 1.5) * still;
+      p.rot += 0.03 * Math.sin(t * 0.9) * still;
+      p.weaponRot += 0.25 * still;
+    } else if (s.gait === 'scurry') {
+      p.y += Math.abs(Math.sin(t * 5)) * 0.6 * still;
+      p.headRot += 0.06 * Math.sin(t * 3.1) * still;
     }
   }
 
@@ -362,4 +385,88 @@ function applyAction(p: Pose, kind: ActionKind, u: number, rig: RigKind) {
       break;
     }
   }
+}
+
+/** Walk cycle for a gait. ph: phase in radians (one footstep per π), amt: 0..1 blend in/out. */
+function walkPose(p: Pose, gait: Gait, ph: number, amt: number, heavy: boolean, t: number) {
+  const step = Math.sin(ph);
+  const hop = Math.abs(step);
+  const land = (1 - hop) ** 4; // spikes when a foot hits the ground
+  const feet = (stride: number, lift: number, y: number) => {
+    p.footL = [-2.4 + stride * step * amt, (Math.max(0, Math.cos(ph)) * lift - y) * amt, 0.35 * step * amt];
+    p.footR = [2.2 - stride * step * amt, (Math.max(0, -Math.cos(ph)) * lift - y) * amt, -0.35 * step * amt];
+  };
+  switch (gait) {
+    case 'march': {
+      // upright soldier step: knees up, chin bobbing a beat late, weapon shouldered
+      p.y = hop * 1.3 * amt;
+      p.rot += (0.07 * step + 0.05) * amt;
+      p.sy *= 1 - 0.08 * land * amt + 0.04 * hop * amt;
+      p.sx *= 1 + 0.06 * land * amt;
+      feet(2.2, 2.0, p.y);
+      p.headY += (-0.6 * Math.abs(Math.sin(ph - 0.5))) * amt;
+      p.headRot += 0.06 * Math.sin(ph - 0.7) * amt;
+      p.weaponRot += (0.12 * Math.sin(ph * 2 - 0.4) - 0.15) * amt;
+      p.offRot += 0.1 * step * amt;
+      p.backRot += 0.22 * hop * amt;
+      break;
+    }
+    case 'trudge': {
+      // heavy: slow side-to-side rock, deep landing squash, weapon dragging
+      const rock = Math.sin(ph);
+      p.y = hop ** 1.6 * (heavy ? 0.9 : 1.1) * amt;
+      p.rot += (0.17 * rock + 0.06) * amt;
+      p.x += 0.5 * rock * amt;
+      p.sy *= 1 - 0.14 * land * amt + 0.03 * hop * amt;
+      p.sx *= 1 + 0.12 * land * amt;
+      feet(2.8, 1.1, p.y);
+      p.headY += -1.0 * land * amt;
+      p.headRot += 0.1 * Math.sin(ph - 1) * amt;
+      p.weaponRot += (0.35 + 0.1 * Math.sin(ph - 0.8)) * amt;
+      p.offRot += -0.12 * rock * amt;
+      p.backRot += 0.3 * land * amt;
+      break;
+    }
+    case 'scurry': {
+      // fast and low, leaning in, arms pumping, head jittering
+      p.y = hop * 1.5 * amt;
+      p.rot += (0.2 + 0.08 * step) * amt;
+      p.sy *= 1 - 0.1 * land * amt + 0.06 * hop * amt;
+      p.sx *= 1 + 0.08 * land * amt;
+      feet(1.8, 1.6, p.y);
+      p.headRot += (0.08 * Math.sin(ph * 2) - 0.08) * amt;
+      p.headY += -0.4 * hop * amt;
+      p.weaponRot += 0.55 * Math.sin(ph + 0.6) * amt;
+      p.offRot += -0.4 * Math.sin(ph + 0.6) * amt;
+      p.backRot += 0.35 * hop * amt;
+      break;
+    }
+    case 'glide': {
+      // robed casters hover: slow bob, hem sways, feet barely shuffle
+      const bob = Math.sin(ph * 0.5);
+      p.y = (1.4 + 0.9 * bob) * amt;
+      p.rot += (0.05 * Math.sin(ph * 0.5 + 0.8) + 0.04) * amt;
+      p.sy *= 1 + 0.03 * bob * amt;
+      feet(0.6, 0.4, 0);
+      p.footL[1] -= 0.6 * amt; p.footR[1] -= 0.6 * amt;
+      p.headY += 0.3 * Math.sin(ph * 0.5 - 0.6) * amt;
+      p.headRot += 0.07 * Math.sin(ph * 0.5 - 1) * amt;
+      p.weaponRot += -0.15 * Math.sin(ph * 0.5 + 0.4) * amt;
+      p.backRot += 0.25 * Math.sin(ph * 0.5 - 0.5) * amt;
+      break;
+    }
+    default: {
+      // hop: the light bouncy paper-puppet waddle
+      p.y = hop * (heavy ? 1.1 : 1.8) * amt;
+      p.rot += 0.13 * step * amt;
+      p.sy *= 1 - 0.09 * land * amt + 0.05 * hop * amt;
+      p.sx *= 1 + 0.07 * land * amt;
+      feet(1.8, 1.2, p.y);
+      p.headY += -0.5 * hop * amt;
+      p.headRot += 0.08 * Math.sin(ph - 0.6) * amt;
+      p.weaponRot += 0.18 * Math.sin(ph - 0.5) * amt;
+      p.backRot += 0.25 * hop * amt;
+    }
+  }
+  void t;
 }
