@@ -21,6 +21,8 @@ export const GAIT: Record<string, Gait> = {
   'unit.knight': 'march', 'unit.spearman': 'march', 'unit.shieldbearer': 'trudge', 'unit.paladin': 'trudge',
   'unit.revenant': 'glide', 'unit.archer': 'hop', 'unit.priest': 'glide', 'unit.alchemist': 'hop',
   'unit.bannerman': 'march', 'unit.catapult': 'roll',
+  'unit.penitent': 'glide', 'unit.heretic': 'glide', 'unit.leaky': 'hop', 'unit.flask_cat': 'roll', 'unit.usurer': 'trudge',
+  'unit.vain_ghoul': 'glide', 'unit.weeping': 'march', 'unit.poet': 'hop', 'unit.princess': 'hop',
 };
 /** Steps (half-cycles of the phase) per second at a normal walking speed. */
 export const CADENCE: Record<Gait, number> = { hop: 9, march: 8, trudge: 5.2, scurry: 15, glide: 4, roll: 6 };
@@ -74,6 +76,8 @@ export const STYLE: Record<string, ActionKind> = {
   'unit.spearman': 'thrust', 'unit.knight': 'slash', 'unit.shieldbearer': 'bash', 'unit.paladin': 'slam',
   'unit.revenant': 'lunge', 'unit.archer': 'bow', 'unit.catapult': 'fling', 'unit.priest': 'cast',
   'unit.alchemist': 'throw', 'unit.bannerman': 'banner',
+  'unit.penitent': 'cast', 'unit.heretic': 'cast', 'unit.leaky': 'throw', 'unit.flask_cat': 'fling', 'unit.usurer': 'bash',
+  'unit.vain_ghoul': 'slash', 'unit.weeping': 'slash', 'unit.poet': 'banner', 'unit.princess': 'bow',
   'enemy.raider': 'chop', 'enemy.runner': 'stab', 'enemy.brute': 'slam', 'enemy.man_at_arms': 'slash',
   'enemy.crossbow': 'xbow', 'enemy.shaman': 'cast', 'enemy.plague_mother': 'cast', 'enemy.ram': 'ram',
   'enemy.black_knight': 'chop', 'enemy.baron': 'slam',

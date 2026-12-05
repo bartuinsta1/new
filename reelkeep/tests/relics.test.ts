@@ -22,7 +22,7 @@ function afterFirstNight(extra = {}) {
 describe('relics', () => {
   it('modifiers fold every effect type', () => {
     const m = modifiers(['saint_bone', 'archer_seal', 'treasury', 'scales', 'oracle_die', 'iron_hinge', 'throne_shield', 'holy_water', 'rosary'], reg);
-    expect(m.symbolWeight.cross).toBe(2);
+    expect(m.symbolWeight.cross).toBe(1.5);
     expect(m.zone.wall?.atk).toBeCloseTo(0.3);
     expect(m.role.healer?.atk).toBeCloseTo(0.6);
     expect(m.dawnGold).toBe(5);

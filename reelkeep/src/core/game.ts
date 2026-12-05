@@ -10,7 +10,7 @@ import { DEFAULT_CONTENT } from './data/content';
 import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
 import { EventBus } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollOffers } from './forge';
-import { evaluateGrid, forceLine, rollGrid } from './reel';
+import { cascade, coinPay, countGrid, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
@@ -56,11 +56,15 @@ export class Game {
       gilded: {},
       grid: first.grid,
       gridGilded: first.gilded,
+      runes: [],
+      storm: null,
       offers: [],
       forgeRemoves: 0,
       forgeGilds: 0,
       relics: [],
       relicChoices: [],
+      oddChoice: null,
+      oddsFound: [],
       edict: '',
       edictUsed: false,
       die: [...DEFAULT_DIE],
@@ -128,7 +132,7 @@ export class Game {
   /** Stats as they fight right now: zone, relics and banner auras included. */
   unitStats(u: UnitInstance) {
     const m = this.mods();
-    const st = effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance, m);
+    const st = effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance, m, u, this.state.curse);
     const aura = zoneAura(this.state.units, u.slot, this.reg, m);
     return aura ? { ...st, atk: Math.round(st.atk * (1 + aura)) } : st;
   }
@@ -213,6 +217,7 @@ export class Game {
     const s = this.state;
     const blockedByChoice = ['spin', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild'];
     if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce bir rölik seç.');
+    if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail('Önce tuhaf birleşimden birini seç.');
     switch (cmd.type) {
       case 'chooseRelic': {
         if (s.phase !== 'day') return fail('Rölik sadece gündüz seçilir.');
@@ -225,6 +230,23 @@ export class Game {
         s.kingHp += this.kingMax() - before.king;
         for (const u of s.units) u.hp = this.unitStats(u).maxHp;
         this.bus.emit({ type: 'relicGained', relic: id });
+        return OK;
+      }
+      case 'pickOdd': {
+        if (!s.oddChoice) return fail('Seçilecek tuhaf birleşim yok.');
+        const pair = this.reg.content.oddPairs.find((p) => p.id === s.oddChoice)!;
+        const opt = pair.options[cmd.index];
+        if (!opt) return fail('Böyle bir seçenek yok.');
+        s.oddChoice = null;
+        if ('unit' in opt) this.summon(opt.unit, 1, 'odd');
+        else {
+          const before = { gate: this.gateMax(), king: this.kingMax() };
+          s.relics.push(opt.relic);
+          s.gateHp += this.gateMax() - before.gate;
+          s.kingHp += this.kingMax() - before.king;
+          this.bus.emit({ type: 'relicGained', relic: opt.relic });
+        }
+        this.bus.emit({ type: 'oddPicked', pair: pair.id, index: cmd.index });
         return OK;
       }
       case 'continueEndless':
@@ -262,7 +284,7 @@ export class Game {
       }
       case 'spin':
         if (s.phase !== 'day') return fail('Sadece gündüz çevrilebilir.');
-        if (s.gold < this.spinCost()) return fail('Yeterli altın yok.');
+        if (!s.storm && s.gold < this.spinCost()) return fail('Yeterli altın yok.');
         this.spin();
         return OK;
       case 'place':
@@ -279,6 +301,7 @@ export class Game {
       }
       case 'startNight':
         if (s.phase !== 'day') return fail('Gece zaten başladı.');
+        if (s.storm) return fail('Fırtına dinmeden gece başlamaz: bedava çevirmelerin var.');
         this.startNight();
         return OK;
       case 'forgeBuy': {
@@ -327,52 +350,128 @@ export class Game {
   private spin(): void {
     const s = this.state;
     const b = this.balance;
-    const cost = this.spinCost();
-    this.addGold(-cost, 'spin');
+    const storm = s.storm;
+    const cost = storm ? 0 : this.spinCost();
+    if (cost) this.addGold(-cost, 'spin');
     const goldBefore = s.gold;
     s.stats.spins++;
-    s.spinsToday++;
+    if (!storm) s.spinsToday++;
 
+    const rules = {
+      need: (id: string) => this.need(id),
+      gildWeight: b.gildWeight,
+      symbolWeight: this.mods().symbolWeight,
+      // only unit symbols burst and tumble; coins and skulls stay and are counted on the final grid
+      stays: (id: string) => this.reg.symbol(id).kind !== 'unit',
+    };
     const roll = rollGrid(this.rng, s.pool, s.gilded);
-    // Kader Zarı: the thrown face takes the centre cell (it sits on four lines)
+    // Kader Zarı: the thrown face is sealed into a few cells
     const fate = s.fate ?? undefined;
-    if (fate) {
-      roll.grid[4] = fate;
-      roll.gilded[4] = false;
-      s.fate = null;
-    }
+    const sealed = fate ? stamp(this.rng, roll, fate, b.fateCells) : [];
+    s.fate = null;
+    // Fate Seal: after enough empty spins one unit symbol is forced to a win
     const forced = s.seal >= this.sealMax();
-    if (forced) forceLine(this.rng, roll, s.pool, this.reg);
-    s.grid = roll.grid;
-    s.gridGilded = roll.gilded;
-    this.bus.emit({ type: 'spun', grid: [...roll.grid], cost, forced, ...(fate ? { fate } : {}) });
+    if (forced) {
+      const units = this.unitPool();
+      if (Object.keys(units).length) {
+        const sym = this.rng.weighted(units);
+        const have = roll.grid.filter((x) => x === sym).length;
+        stamp(this.rng, roll, sym, Math.max(0, this.need(sym) - have));
+      }
+    }
+    // the king raises his staff: Curse Runes fall, each showing the omen it can multiply
+    const runes = dropRunes(this.rng, this.omenPool(), !!storm);
+    const crowns = roll.grid.filter((x) => x === 'crown').length;
+    const cas = cascade(this.rng, roll, s.pool, s.gilded, rules);
+    s.grid = cas.final.grid;
+    s.gridGilded = cas.final.gilded;
+    s.runes = runes;
+    this.bus.emit({
+      type: 'spun', grid: [...roll.grid], cost, forced, sealed, runes: runes.map((r) => ({ ...r })),
+      tumbles: cas.tumbles, storm: !!storm, ...(fate ? { fate } : {}),
+    });
 
-    const ev = evaluateGrid(roll.grid, roll.gilded, b.gildWeight, this.mods().symbolWeight);
+    // sum each symbol's wins over the tumbles
+    const points: Record<string, number> = {};
+    const coinCounts: Record<string, number[]> = {};
+    for (const t of cas.tumbles) {
+      for (const w of t.wins) points[w.symbol] = (points[w.symbol] ?? 0) + winPoints(w.count, this.need(w.symbol));
+    }
+    const counts = countGrid(s.grid, s.gridGilded, rules);
+    for (const [symbol, count] of Object.entries(counts)) {
+      if (this.reg.symbol(symbol).kind === 'gold' && count >= b.coinCount) coinCounts[symbol] = [count];
+    }
+    const won = new Set([...Object.keys(points), ...Object.keys(coinCounts)]);
     let summoned = 0;
-
-    for (const { line, symbol } of ev.lines) {
-      this.bus.emit({ type: 'lineWon', line: [...line], symbol });
+    let stormGain = 0;
+    for (const symbol of won) {
       const sym = this.reg.symbol(symbol);
-      if (sym.kind === 'gold') this.addGold(b.coinLineGold, 'coinLine');
-      else if (sym.lineUnit) summoned += this.summon(sym.lineUnit, 1, 'line');
-      else if (sym.unit) summoned += this.summon(sym.unit, b.lineTier, 'line');
-    }
-
-    for (const [symbol, count] of Object.entries(ev.counts)) {
-      const sym = this.reg.symbol(symbol);
-      if (sym.kind === 'gold') this.addGold(b.coinGold * count, 'coins');
-      if (sym.kind === 'curse') {
-        s.curse += count;
-        this.bus.emit({ type: 'curseChanged', curse: s.curse });
-      }
-      if (sym.kind === 'unit' && sym.unit && count >= b.clusterSize) {
-        this.bus.emit({ type: 'clusterWon', symbol, count });
-        for (let i = 0; i < Math.floor(count / b.clusterSize); i++) summoned += this.summon(sym.unit, 1, 'cluster');
+      const mine = runes.filter((r) => r.omen === symbol);
+      const runeSum = mine.reduce((a, r) => a + r.mult, 0);
+      stormGain += runeSum;
+      // gold is never multiplied: it buys spins, and multiplied gold would print them
+      const mult = sym.kind === 'gold' ? 1 : Math.max(1, (storm?.mult ?? 0) + runeSum);
+      const base = sym.kind === 'gold'
+        ? coinCounts[symbol]!.reduce((a, c) => a + coinPay(c, b.coinCount, b.coinPay), 0)
+        : points[symbol]!;
+      this.bus.emit({ type: 'symbolWon', symbol, points: base, mult, runes: mine.map((r) => r.cell) });
+      if (sym.kind === 'gold') this.addGold(base * mult, 'coins');
+      else if (sym.unit) {
+        for (const tier of pointsToTiers(base * mult, b.maxTier, b.summonCap)) summoned += this.summon(sym.unit, tier, 'grid');
       }
     }
+    // big runes (×5 and up) whose omen did not come fade and feed the curse
+    let curse = 0;
+    for (const r of runes) {
+      if (won.has(r.omen)) continue;
+      if (r.mult >= RUNE_CURSE_FROM) curse++;
+      this.bus.emit({ type: 'runeFizzled', cell: r.cell, omen: r.omen, mult: r.mult, curse: r.mult >= RUNE_CURSE_FROM });
+    }
+    // skulls never burst: enough of them on the final grid bring their curse (and wake the dead)
+    for (const [symbol, count] of Object.entries(counts)) {
+      const sym = this.reg.symbol(symbol);
+      if (sym.kind !== 'curse') continue;
+      if (count >= b.skullCount) curse += Math.floor(count) - b.skullCount + 2;
+      if (count >= b.winCount && sym.lineUnit) {
+        this.bus.emit({ type: 'symbolWon', symbol, points: 1, mult: 1, runes: [] });
+        summoned += this.summon(sym.lineUnit, 1, 'grid');
+      }
+    }
+    if (curse) {
+      s.curse += curse;
+      this.bus.emit({ type: 'curseChanged', curse: s.curse });
+    }
 
-    // hot streak: every winning spin in a row pays a little extra
-    s.streak = ev.lines.length ? s.streak + 1 : 0;
+    // Tuhaf Birleşimler: two unrelated symbols that both came through in this spin
+    const came = new Set(won);
+    for (const [symbol, count] of Object.entries(counts)) if (this.reg.symbol(symbol).kind === 'curse' && count >= b.skullCount) came.add(symbol);
+    const pair = this.reg.content.oddPairs.find((p) => !s.oddsFound.includes(p.id) && p.symbols.every((x) => came.has(x)));
+    if (pair && !s.oddChoice) {
+      s.oddChoice = pair.id;
+      s.oddsFound.push(pair.id);
+      this.bus.emit({ type: 'oddOffered', pair: pair.id });
+    }
+
+    // Curse Storm: crowns on a fresh grid start free spins; runes that won build its multiplier
+    if (storm) {
+      storm.mult = Math.min(STORM_MULT_CAP, storm.mult + stormGain);
+      storm.left--;
+      if (crowns >= b.stormRetrigger && storm.extended < STORM_RETRIGGERS) {
+        storm.extended++;
+        storm.left += b.stormExtra;
+        this.bus.emit({ type: 'stormExtended', spins: b.stormExtra, left: storm.left });
+      }
+      if (storm.left <= 0) {
+        s.storm = null;
+        this.bus.emit({ type: 'stormEnded', mult: storm.mult });
+      }
+    } else if (crowns >= b.stormCrowns) {
+      s.storm = { left: b.stormSpins, mult: 0, extended: 0 };
+      this.bus.emit({ type: 'stormStarted', spins: b.stormSpins });
+    }
+
+    // hot streak: every summoning spin in a row pays a little extra
+    s.streak = summoned > 0 ? s.streak + 1 : 0;
     if (s.streak >= 2) {
       const bonus = Math.min(s.streak - 1, STREAK_CAP);
       this.addGold(bonus, 'streak');
@@ -384,8 +483,26 @@ export class Game {
     this.bus.emit({ type: 'sealChanged', seal: s.seal, max: this.sealMax() });
   }
 
+  /** How many of a symbol on the grid win. */
+  need(id: string): number {
+    const sym = this.reg.symbol(id);
+    return sym.kind === 'gold' ? this.balance.coinCount : sym.need ?? this.balance.winCount;
+  }
+
+  /** Unit symbols of the pool, weighted by how many the player owns. */
+  private unitPool(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [id, n] of Object.entries(this.state.pool)) if (n > 0 && this.reg.symbol(id).kind === 'unit') out[id] = n;
+    return out;
+  }
+
+  /** What a rune's omen can show: the unit symbols of the pool, weighted by count. */
+  private omenPool(): Record<string, number> {
+    return this.unitPool();
+  }
+
   /** Adds a unit to the bench, merges, and auto-sells if the bench overflows. Returns 1 if a unit was gained. */
-  private summon(defId: string, tier: number, source: 'line' | 'cluster'): number {
+  private summon(defId: string, tier: number, source: 'grid' | 'odd'): number {
     const s = this.state;
     const def = this.reg.unit(defId);
     const u: UnitInstance = {
@@ -404,12 +521,15 @@ export class Game {
     this.resolveMerges();
 
     if (slotCount(s, 'bench') > this.balance.benchSize) {
-      // still overflowing after merges: sell the newest bench unit
-      const newest = s.units.filter((x) => x.slot === 'bench').sort((a, c) => c.uid - a.uid)[0]!;
-      // overflow is lost (no gold), otherwise a full bench turns spinning into a money printer
-      s.units = s.units.filter((x) => x !== newest);
-      this.bus.emit({ type: 'unitAutoSold', def: newest.def, tier: newest.tier, gold: 0 });
-      return 0;
+      // still overflowing after merges: the weakest bench unit leaves (lowest tier, then the one
+      // with the most copies, then the oldest). Overflow is lost (no gold), otherwise a full bench
+      // turns spinning into a money printer.
+      const bench = s.units.filter((x) => x.slot === 'bench');
+      const copies = (d: string) => bench.filter((x) => x.def === d).length;
+      const gone = [...bench].sort((a, c) => a.tier - c.tier || copies(c.def) - copies(a.def) || a.uid - c.uid)[0]!;
+      s.units = s.units.filter((x) => x !== gone);
+      this.bus.emit({ type: 'unitAutoSold', def: gone.def, tier: gone.tier, gold: 0 });
+      return gone === u ? 0 : 1;
     }
     return 1;
   }
@@ -495,6 +615,9 @@ export class Game {
     this.addGold(reward, 'nightReward');
     const dawnGold = this.mods().dawnGold;
     if (dawnGold) this.addGold(dawnGold, 'relic');
+    // odd units that charge interest
+    const owed = s.units.filter((u) => u.slot !== 'bench').reduce((n, u) => n + (this.reg.unit(u.def).upkeepGold ?? 0), 0);
+    if (owed) this.addGold(-Math.min(s.gold, owed), 'usury');
     const gmax = this.gateMax();
     s.gateHp = Math.min(gmax, s.gateHp + Math.round(gmax * b.gateRepairPerDay));
     s.curse = 0;
@@ -566,7 +689,13 @@ export class Game {
 
 const OK: CommandResult = { ok: true };
 /** Most extra gold a hot streak pays per spin. */
-const STREAK_CAP = 4;
+const STREAK_CAP = 2;
+/** A fizzled rune of this multiplier or more feeds the curse. */
+const RUNE_CURSE_FROM = 5;
+/** A storm's built-up multiplier stops here. */
+const STORM_MULT_CAP = 25;
+/** A storm can be extended this many times. */
+const STORM_RETRIGGERS = 2;
 /** Double-or-nothing can be won this many times in a row before the pot is banked. */
 const GAMBLE_MAX = 3;
 function fail(error: string): CommandResult {

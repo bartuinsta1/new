@@ -12,7 +12,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, ZOOM_C, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, ZOOM_C, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -72,6 +72,8 @@ export class Renderer {
     const relicOn = this.game.state.relicChoices.length > 0 && this.game.state.phase === 'day';
     if (forgeOn) this.forge(ui); else shownFor('forge', false);
     if (relicOn) this.relicChoice(ui); else shownFor('relics', false);
+    const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !this.fx.reel.busy();
+    if (oddOn) this.oddChoice(ui); else shownFor('odd', false);
     this.relicTooltip(ui);
     this.overlays(ui);
   }
@@ -301,10 +303,11 @@ export class Renderer {
     // buttons
     const day = s.phase === 'day';
     const cost = this.game.spinCost();
-    this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
+    if (s.storm) this.button(BTN_SPIN, 'FIRTINA', day, ui, C.p!, 10, { icon: 'reel', sub: `${s.storm.left} bedava · Boşluk` });
+    else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
     this.dieButton(ui);
     this.gambleButton(ui);
-    if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
+    if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length && !s.storm && !s.oddChoice, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
     else {
       const edict = this.game.reg.edict(s.edict);
       this.button(BTN_NIGHT, s.edictUsed ? 'FERMAN OKUNDU' : `FERMAN: ${edict.name}`, s.phase === 'night' && !s.edictUsed, ui, C.g!, 8, { icon: 'scroll', sub: s.edictUsed ? 'yarın gece yine' : 'gecede bir kez · F' });
@@ -414,6 +417,56 @@ export class Renderer {
       dots(x, r.x + 30, r.x + r.w - 30, r.y + 62);
       this.wrap(def.desc, r.x + r.w / 2, r.y + 74, r.w - 22, 9, U.creamDim, 7);
       prompt(x, { x: r.x + 34, y: r.y + r.h - 19, w: r.w - 68, h: 13 }, 'Seç', hov, `relic${j}`);
+      x.restore();
+    });
+  }
+
+  /** Tuhaf Birleşim: the Lord of the Reel offers two odd rewards; pick one. */
+  private oddChoice(ui: UiState) {
+    const x = this.ctx;
+    const g = this.game;
+    const pair = g.reg.content.oddPairs.find((p) => p.id === g.state.oddChoice);
+    if (!pair) return;
+    const t = shownFor('odd', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
+    x.save(); slideIn(x, t, 'top', 30);
+    flourishTitle(x, 'Tuhaf Birleşim · Birini Seç', W / 2, 24, 11);
+    const [a, b] = pair.symbols;
+    drawSprite(x, g.reg.symbol(a).sprite, W / 2 - 23, 31, 10, 10);
+    shadowText(x, '+', W / 2, 40, U.gold, font(9), 'center');
+    drawSprite(x, g.reg.symbol(b).sprite, W / 2 + 13, 31, 10, 10);
+    this.wrap(`Efendi: ${pair.line}`, W / 2, 49, 400, 8, '#c89cf0', 7);
+    x.restore();
+    pair.options.forEach((opt, j) => {
+      const base = { ...oddCardRect(j), y: oddCardRect(j).y + 6 };
+      x.save();
+      if (!dealCard(x, t, 0.15 + j * 0.12, base.x + base.w / 2, base.y + base.h / 2)) return void x.restore();
+      const hov = inRect(oddCardRect(j), ui.hoverX, ui.hoverY);
+      const k = hoverAmt(`odd:${j}`, hov);
+      const r = { ...base, y: base.y - Math.round(k * 3) };
+      x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(r.x + 3, r.y + 4, r.w, r.h);
+      x.fillStyle = U.ink; x.fillRect(r.x, r.y, r.w, r.h);
+      x.fillStyle = '#1a1022'; x.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+      x.strokeStyle = k > 0.05 ? '#c89cf0' : U.line; x.lineWidth = 1 + k * 2;
+      x.strokeRect(r.x + 3.5, r.y + 3.5, r.w - 7, r.h - 7);
+      x.lineWidth = 1;
+      let name: string, text: string;
+      if ('unit' in opt) {
+        const def = g.reg.unit(opt.unit);
+        name = def.name; text = def.quirk ?? '';
+        x.imageSmoothingEnabled = true;
+        x.drawImage(portrait(def.sprite), r.x + 8, r.y + 8, 30, 34);
+      } else {
+        const def = g.reg.relic(opt.relic);
+        name = def.name; text = def.desc;
+        socket(x, r.x + 23, r.y + 24, 13, k);
+        drawSprite(x, def.sprite, r.x + 14, r.y + 15, 18, 18);
+      }
+      shadowText(x, name, r.x + 42, r.y + 22, U.cream, font(name.length > 18 ? 7 : 8));
+      shadowText(x, 'unit' in opt ? '★1 birim · yedeğe gelir' : 'kalıcı lütuf', r.x + 42, r.y + 32, U.creamDim, font(6));
+      dots(x, r.x + 14, r.x + r.w - 14, r.y + 46);
+      this.wrap(text, r.x + r.w / 2, r.y + 57, r.w - 18, 8, U.creamDim, 6.5);
+      prompt(x, { x: r.x + 38, y: r.y + r.h - 17, w: r.w - 76, h: 12 }, 'Seç', hov, `odd${j}`);
       x.restore();
     });
   }
@@ -605,7 +658,7 @@ export class Renderer {
       const i = rects.findIndex((r) => inRect(r, hx, hy));
       if (i >= 0 && units[i]) return unitInfo(g, units[i]!);
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < s.grid.length; i++) {
       if (inRect(reelCellRect(i), hx, hy) && s.grid[i]) return symbolInfo(g, s.grid[i]!);
     }
     return this.buttonInfo(ui.hoverX, ui.hoverY);
@@ -618,8 +671,8 @@ export class Renderer {
     const day = s.phase === 'day';
     const faces = s.die.map((f) => g.reg.symbol(f).name).join(', ');
     const tips: [Rect, Info['title'], string[], Info['color']?][] = [
-      [BTN_SPIN, 'Çevir (Boşluk)', [`${g.spinCost()} altın öde, çark dönsün.`, 'Bir hatta 3 aynı sembol ya da her yerde 3+ birim sembolü', 'yedeğe asker çağırır. Altın sembolü para verir,', 'kafatası bu geceki düşmanları güçlendirir.']],
-      [BTN_DIE, 'Kader Zarı (Z)', ['Hükümdarın zarı: günde bir kez, bedava.', 'Çıkan sembol sonraki çevirmede çarkın tam ortasına', 'oturur; orta hücre dört hatta birden sayılır.', `Yüzler: ${faces}.`, 'Zar varisten varise geçer: ölürken bir yüzünü kazırsın.'], 'gold'],
+      [BTN_SPIN, 'Çevir (Boşluk)', [`${g.spinCost()} altın öde, semboller düşsün.`, `Her yerde ${g.balance.winCount}+ aynı asker (nadirlerde 7) asker çağırır;`, 'kazananlar patlar, yenileri düşer. Rün alametini katlar.', `${g.balance.stormCrowns}+ taç: Lanet Fırtınası, bedava çevirmeler.`]],
+      [BTN_DIE, 'Kader Zarı (Z)', ['Hükümdarın zarı: günde bir kez, bedava.', 'Çıkan sembol sonraki çevirmede ızgaraya 4 kez', 'mühürlenir; kazanmaya çok yaklaştırır.', `Yüzler: ${faces}.`, 'Zar varisten varise geçer: ölürken bir yüzünü kazırsın.'], 'gold'],
       [BTN_NIGHT, day ? 'Geceyi Başlat (Enter)' : 'Ferman (F)', day ? ['Düşmanlar yoldan gelir; birimlerin kendi savaşır.', 'Hazır değilsen önce çevir ve yerleştir.'] : [g.reg.edict(s.edict).desc, 'Her gece yalnız bir kez okunur.'], day ? 'red' : 'gold'],
       [BTN_SPEED, 'Savaş Hızı', ['Gecenin akış hızı: ×1 → ×2 → ×4.']],
       [BTN_SELL, 'Sat (S)', ['Seçili birimi altına çevirir.', 'Önce bir birime tıkla. Sağ tık da satar.']],
@@ -690,7 +743,7 @@ export class Renderer {
       }
     }
     // first-run hint: parchment prompt ribbon under the night title
-    if (ui.hint && !ui.forgeOpen && !s.relicChoices.length && (s.phase === 'day' || s.phase === 'night')) {
+    if (ui.hint && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && (s.phase === 'day' || s.phase === 'night')) {
       x.font = font(7);
       const w = Math.ceil(x.measureText(ui.hint).width) + 30;
       const hx = Math.round(W / 2 - w / 2);

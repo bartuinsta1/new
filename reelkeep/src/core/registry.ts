@@ -98,6 +98,13 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
       if (e.type === 'roleStat' && !c.units.some((u) => u.role === e.role)) errs.push(`relic "${r.id}" → no unit has role "${e.role}"`);
     }
   }
+  for (const p of c.oddPairs ?? []) {
+    for (const sym of p.symbols) if (!symbolIds.has(sym)) errs.push(`odd pair "${p.id}" → missing symbol "${sym}"`);
+    for (const o of p.options) {
+      if ('unit' in o && !c.units.some((u) => u.id === o.unit)) errs.push(`odd pair "${p.id}" → missing unit "${o.unit}"`);
+      if ('relic' in o && !c.relics.some((r) => r.id === o.relic)) errs.push(`odd pair "${p.id}" → missing relic "${o.relic}"`);
+    }
+  }
   if (c.edicts.length === 0) errs.push('no edicts defined');
   for (const e of c.edicts) {
     if (spriteKeys && !spriteKeys.has(e.sprite)) errs.push(`edict "${e.id}" → missing sprite "${e.sprite}"`);
@@ -110,6 +117,6 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
   if (b.sellValue.length <= b.maxTier) errs.push('balance.sellValue needs an entry for every tier');
   const poolSize = Object.values(b.startingPool).reduce((a, n) => a + n, 0);
   if (poolSize < b.minPoolSize) errs.push(`startingPool has ${poolSize} symbols, below minPoolSize ${b.minPoolSize}`);
-  if (b.lineTier > b.maxTier) errs.push('balance.lineTier is above maxTier');
+  if (b.coinPay.length !== 3) errs.push('balance.coinPay needs three tiers');
   return errs;
 }

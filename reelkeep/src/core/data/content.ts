@@ -2,18 +2,18 @@
 // Every id reference (symbol → unit, night → enemy, def → sprite) is checked
 // by `validateContent` and by tests/registry.test.ts.
 
-import type { Balance, Content, EdictDef, EnemyDef, NightDef, RelicDef, SymbolDef, UnitDef } from '../types';
+import type { Balance, Content, EdictDef, EnemyDef, NightDef, OddPairDef, RelicDef, SymbolDef, UnitDef } from '../types';
 
 export const SYMBOLS: SymbolDef[] = [
   { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', price: 3, gildable: true, sprite: 'sym.shield' },
   { id: 'spear', name: 'Mızrak', kind: 'unit', unit: 'spearman', price: 3, gildable: true, sprite: 'sym.spear' },
   { id: 'bow', name: 'Yay', kind: 'unit', unit: 'archer', price: 3, gildable: true, sprite: 'sym.bow' },
-  { id: 'sword', name: 'Kılıç', kind: 'unit', unit: 'knight', price: 5, gildable: true, sprite: 'sym.sword' },
-  { id: 'cross', name: 'Haç', kind: 'unit', unit: 'priest', price: 5, gildable: true, sprite: 'sym.cross' },
-  { id: 'potion', name: 'Şişe', kind: 'unit', unit: 'alchemist', price: 5, gildable: true, sprite: 'sym.potion' },
-  { id: 'crown', name: 'Taç', kind: 'unit', unit: 'paladin', price: 14, gildable: true, sprite: 'sym.crown' },
-  { id: 'boulder', name: 'Taş', kind: 'unit', unit: 'catapult', price: 7, gildable: true, sprite: 'sym.boulder' },
-  { id: 'banner', name: 'Sancak', kind: 'unit', unit: 'bannerman', price: 6, gildable: true, sprite: 'sym.banner' },
+  { id: 'sword', need: 7, name: 'Kılıç', kind: 'unit', unit: 'knight', price: 5, gildable: true, sprite: 'sym.sword' },
+  { id: 'cross', need: 7, name: 'Haç', kind: 'unit', unit: 'priest', price: 5, gildable: true, sprite: 'sym.cross' },
+  { id: 'potion', need: 7, name: 'Şişe', kind: 'unit', unit: 'alchemist', price: 5, gildable: true, sprite: 'sym.potion' },
+  { id: 'crown', need: 5, name: 'Taç', kind: 'unit', unit: 'paladin', price: 14, gildable: true, sprite: 'sym.crown' },
+  { id: 'boulder', need: 7, name: 'Taş', kind: 'unit', unit: 'catapult', price: 7, gildable: true, sprite: 'sym.boulder' },
+  { id: 'banner', need: 7, name: 'Sancak', kind: 'unit', unit: 'bannerman', price: 6, gildable: true, sprite: 'sym.banner' },
   { id: 'skull', name: 'Kafatası', kind: 'curse', lineUnit: 'revenant', sprite: 'sym.skull' },
   { id: 'coin', name: 'Altın', kind: 'gold', price: 4, gildable: true, sprite: 'sym.coin' },
 ];
@@ -68,6 +68,52 @@ export const UNITS: UnitDef[] = [
     id: 'revenant', name: 'Lanetli Şövalye', role: 'melee',
     hp: 110, atk: 16, range: 0, cooldown: 9, upkeepKingDamage: 1,
     zoneBonus: {}, sprite: 'unit.revenant',
+  },
+  // ---- odd units: only an odd pairing brings them (Tuhaf Birleşimler)
+  {
+    id: 'penitent', name: 'Pişman İskelet', role: 'healer', odd: true,
+    hp: 46, atk: 9, range: 70, cooldown: 14, zoneBonus: { courtyard: { atk: 0.3 } }, sprite: 'unit.penitent',
+    quirk: 'İyileştirir. Her seferinde özür diler. Kimse ne için olduğunu bilmiyor.',
+  },
+  {
+    id: 'heretic', name: 'Aforoz Rahip', role: 'ranged', odd: true,
+    hp: 30, atk: 9, range: 90, cooldown: 12, curseAtk: 0.12, zoneBonus: { wall: { atk: 0.2 } }, sprite: 'unit.heretic',
+    quirk: 'Lanet başına +%12 saldırı. Kiliseden atıldı, pek de umursamadı.',
+  },
+  {
+    id: 'leaky', name: 'Patlak Simyacı', role: 'splash', odd: true,
+    hp: 26, atk: 11, range: 75, cooldown: 15, splash: 26, zoneBonus: { tower: { atk: 0.3 } }, sprite: 'unit.leaky',
+    quirk: 'Geniş patlama. Kaşları yok. Neden olduğunu sorma.',
+  },
+  {
+    id: 'flask_cat', name: 'Şişe Mancınığı', role: 'healer', odd: true,
+    hp: 40, atk: 14, range: 160, cooldown: 20, zoneBonus: { tower: { atk: 0.3 } }, sprite: 'unit.flask_cat',
+    quirk: 'İksiri fırlatarak iyileştirir. Bazen isabet eder.',
+  },
+  {
+    id: 'usurer', name: 'Tefeci Muhafız', role: 'melee', odd: true,
+    hp: 230, atk: 7, range: 0, cooldown: 10, upkeepGold: 2, zoneBonus: { gate: { hp: 0.3 } }, sprite: 'unit.usurer',
+    quirk: 'Çok dayanıklı. Her şafak 2 altın faiz ister. Makbuz kesmez.',
+  },
+  {
+    id: 'vain_ghoul', name: 'Kendini Beğenmiş Hortlak', role: 'melee', odd: true,
+    hp: 80, atk: 12, range: 0, cooldown: 9, killGrow: 0.1, zoneBonus: { courtyard: { atk: 0.2 } }, sprite: 'unit.vain_ghoul',
+    quirk: 'Her öldürmede +%10 saldırı (en çok 10). Aynaya bakmaya doyamaz.',
+  },
+  {
+    id: 'weeping', name: 'Ağlayan Şövalye', role: 'melee', odd: true,
+    hp: 120, atk: 10, range: 0, cooldown: 10, slow: 0.45, zoneBonus: { gate: { hp: 0.2 } }, sprite: 'unit.weeping',
+    quirk: 'Vurduğunu ağlatır: 3 saniye %45 yavaş. Kendisi de ağlıyor.',
+  },
+  {
+    id: 'poet', name: 'Saray Şairi', role: 'support', odd: true,
+    hp: 40, atk: 0, range: 0, cooldown: 10, aura: 0.1, auraAll: true, zoneBonus: {}, sprite: 'unit.poet',
+    quirk: 'Savaşmaz, şiir okur: her bölgedeki herkese +%10 saldırı. Kafiyeler berbat.',
+  },
+  {
+    id: 'princess', name: 'Prenses Okçu', role: 'ranged', odd: true,
+    hp: 30, atk: 10, range: 110, cooldown: 11, pierce: 2, zoneBonus: { wall: { atk: 0.3 } }, sprite: 'unit.princess',
+    quirk: 'Tek okla iki düşman. Bunu her akşam yemekte anlatır.',
   },
 ];
 
@@ -177,8 +223,9 @@ export const NIGHTS: NightDef[] = [
 ];
 
 export const RELICS: RelicDef[] = [
-  { id: 'saint_bone', name: "Aziz'in Kemiği", desc: 'Haç sembolü 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'cross', weight: 2 }], sprite: 'relic.bone' },
-  { id: 'horn', name: 'Bereket Boynuzu', desc: 'Altın sembolü 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'coin', weight: 2 }], sprite: 'relic.horn' },
+  { id: 'golden_gate', name: 'Altın Kapı', desc: 'Kapı altınla kaplandı: +%40 can. Yağmacılar önce kazımayı dener.', effects: [{ type: 'gateHp', amount: 0.4 }], sprite: 'relic.hinge', odd: true },
+  { id: 'saint_bone', name: "Aziz'in Kemiği", desc: 'Haç sembolü 1,5 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'cross', weight: 1.5 }], sprite: 'relic.bone' },
+  { id: 'horn', name: 'Bereket Boynuzu', desc: 'Altın sembolü 1,5 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'coin', weight: 1.5 }], sprite: 'relic.horn' },
   { id: 'archer_seal', name: 'Okçu Loncası Mührü', desc: 'Surdaki birimler +%30 saldırı.', effects: [{ type: 'zoneStat', zone: 'wall', stat: 'atk', amount: 0.3 }], sprite: 'sym.bow' },
   { id: 'spear_wall', name: 'Mızrak Ormanı', desc: 'Kapıdaki birimler +%40 can.', effects: [{ type: 'zoneStat', zone: 'gate', stat: 'hp', amount: 0.4 }], sprite: 'sym.spear' },
   { id: 'watchtower', name: 'Gözcü Kulesi', desc: 'Kuledeki birimler +30 menzil, +%20 saldırı.', effects: [{ type: 'zoneStat', zone: 'tower', stat: 'range', amount: 30 }, { type: 'zoneStat', zone: 'tower', stat: 'atk', amount: 0.2 }], sprite: 'relic.flag' },
@@ -192,8 +239,8 @@ export const RELICS: RelicDef[] = [
   { id: 'holy_water', name: 'Kutsal Su', desc: 'Lanetin düşmana etkisi yarıya iner.', effects: [{ type: 'curseWard', amount: 0.5 }], sprite: 'sym.potion' },
   { id: 'siege_master', name: 'Kuşatma Ustası', desc: 'Alan hasarı verenler +40 menzil, +%25 saldırı.', effects: [{ type: 'roleStat', role: 'splash', stat: 'range', amount: 40 }, { type: 'roleStat', role: 'splash', stat: 'atk', amount: 0.25 }], sprite: 'sym.boulder' },
   { id: 'war_banner', name: 'Savaş Sancağı', desc: 'Sancaktarların etkisi iki katına çıkar.', effects: [{ type: 'auraBoost', amount: 1 }], sprite: 'sym.banner' },
-  { id: 'stonemason', name: 'Taşçı Loncası', desc: 'Taş ve Sancak sembolleri 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'boulder', weight: 2 }, { type: 'symbolWeight', symbol: 'banner', weight: 2 }], sprite: 'relic.hinge' },
-  { id: 'hero_crest', name: 'Kahraman Arması', desc: 'Taç sembolü 2 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'crown', weight: 2 }], sprite: 'sym.crown' },
+  { id: 'stonemason', name: 'Taşçı Loncası', desc: 'Taş ve Sancak sembolleri 1,5 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'boulder', weight: 1.5 }, { type: 'symbolWeight', symbol: 'banner', weight: 1.5 }], sprite: 'relic.hinge' },
+  { id: 'hero_crest', name: 'Kahraman Arması', desc: 'Taç sembolü 1,5 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'crown', weight: 1.5 }], sprite: 'sym.crown' },
   { id: 'tower_annex', name: 'Kule Eklentisi', desc: 'Kulede +1 yuva.', effects: [{ type: 'zoneCapacity', zone: 'tower', amount: 1 }], sprite: 'relic.flag' },
   { id: 'wide_court', name: 'Geniş Avlu', desc: 'Avluda +1 yuva, avludakiler +%15 can.', effects: [{ type: 'zoneCapacity', zone: 'courtyard', amount: 1 }, { type: 'zoneStat', zone: 'courtyard', stat: 'hp', amount: 0.15 }], sprite: 'sym.shield' },
   { id: 'iron_discipline', name: 'Demir Disiplin', desc: 'Yakın dövüşçüler +%25 saldırı ve can.', effects: [{ type: 'roleStat', role: 'melee', stat: 'atk', amount: 0.25 }, { type: 'roleStat', role: 'melee', stat: 'hp', amount: 0.25 }], sprite: 'sym.sword' },
@@ -229,18 +276,24 @@ export const BALANCE: Balance = {
   tierMultiplier: 1.8,
   maxTier: 3,
   sellValue: [0, 1, 3, 9],
-  coinGold: 1,
-  coinLineGold: 10,
+  winCount: 8,
+  coinCount: 5,
+  coinPay: [2, 4, 8],
+  skullCount: 5,
+  summonCap: 3,
+  fateCells: 4,
+  stormCrowns: 5,
+  stormSpins: 5,
+  stormRetrigger: 5,
+  stormExtra: 3,
   curseHpPerStack: 0.05,
-  clusterSize: 3,
-  lineTier: 2,
   startingPool: { shield: 4, spear: 4, bow: 4, sword: 2, cross: 2, potion: 2, crown: 1, skull: 2, coin: 3 },
   forgeOffers: 3,
   forgeRemoveBase: 3,
   forgeRemoveStep: 1,
   forgeGildBase: 6,
   forgeGildStep: 2,
-  gildWeight: 2,
+  gildWeight: 1.5,
   minPoolSize: 6,
   relicChoices: 3,
   endlessGrowth: 0.15,
@@ -249,12 +302,22 @@ export const BALANCE: Balance = {
   enragePerSecond: 0.05,
 };
 
+/** Odd pairings: two unrelated symbols winning in one spin offer a pick of two odd rewards. */
+export const ODD_PAIRS: OddPairDef[] = [
+  { id: 'skull_cross', symbols: ['skull', 'cross'], line: 'Kafatası ile haç aynı çevirmede? Bu bir işaret. Neyin işareti, bilmiyorum.', options: [{ unit: 'penitent' }, { unit: 'heretic' }] },
+  { id: 'potion_boulder', symbols: ['potion', 'boulder'], line: 'İksir ve taş. Birisi bunu kesin bir mancınığa koyacak.', options: [{ unit: 'leaky' }, { unit: 'flask_cat' }] },
+  { id: 'shield_coin', symbols: ['shield', 'coin'], line: 'Kalkan ve altın: güvenlik pahalıdır, hükümdarım.', options: [{ unit: 'usurer' }, { relic: 'golden_gate' }] },
+  { id: 'sword_skull', symbols: ['sword', 'skull'], line: 'Kılıç ve kafatası. Klasik. Ama bu sefer tuhaf olanından.', options: [{ unit: 'vain_ghoul' }, { unit: 'weeping' }] },
+  { id: 'bow_crown', symbols: ['bow', 'crown'], line: 'Yay ve taç! Saraydan biri savaşmak istiyor. Ya da şiir okumak.', options: [{ unit: 'poet' }, { unit: 'princess' }] },
+];
+
 export const DEFAULT_CONTENT: Content = {
   symbols: SYMBOLS,
   units: UNITS,
   enemies: ENEMIES,
   nights: NIGHTS,
   relics: RELICS,
+  oddPairs: ODD_PAIRS,
   edicts: EDICTS,
   balance: BALANCE,
 };

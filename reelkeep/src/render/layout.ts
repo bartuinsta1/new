@@ -14,7 +14,8 @@ export interface Rect { x: number; y: number; w: number; h: number }
 /** Battle-line x (game units) → screen x. */
 export const toScreenX = (gx: number) => Math.round(8 + gx * 1.6);
 
-export const REEL = { x: 8, y: 166, cell: 30, gap: 2 };
+/** The 6×5 Curse Storm grid inside the bottom-left panel. */
+export const REEL = { x: 7, y: 172, cell: 15, gap: 1, cols: 6, rows: 5 };
 export const INFO = { x: 108, y: 166, w: 66, h: 96 };
 export const BENCH = { x: 180, y: 170, cols: 4, w: 36, h: 44 };
 export const BTN_SPIN: Rect = { x: 336, y: 168, w: 100, h: 30 };
@@ -28,6 +29,9 @@ export const BTN_NIGHT: Rect = { x: 336, y: 202, w: 136, h: 30 };
 export const BTN_SPEED: Rect = { x: 336, y: 236, w: 44, h: 26 };
 export const BTN_SELL: Rect = { x: 382, y: 236, w: 44, h: 26 };
 export const BTN_FORGE: Rect = { x: 428, y: 236, w: 44, h: 26 };
+
+// ---- Odd pairing: two cards in the middle of the scene
+export const oddCardRect = (j: number): Rect => ({ x: W / 2 - 150 + j * 156, y: 50, w: 144, h: 104 });
 
 // ---- Relic choice cards and owned-relic icons
 export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 40, w: 140, h: 112 });
@@ -87,7 +91,7 @@ export const ZONE_ANCHORS: Record<ZoneId, { x: number; y: number; label: string 
 export const inRect = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 export function reelCellRect(i: number): Rect {
-  const c = i % 3, r = Math.floor(i / 3);
+  const c = i % REEL.cols, r = Math.floor(i / REEL.cols);
   return { x: REEL.x + c * (REEL.cell + REEL.gap), y: REEL.y + r * (REEL.cell + REEL.gap), w: REEL.cell, h: REEL.cell };
 }
 

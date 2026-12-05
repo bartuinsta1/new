@@ -1,43 +1,68 @@
-// The Fate Reel's performance. The game resolves a spin instantly (state,
-// replays and saves stay deterministic); this module only *reveals* it over
-// time, slot-machine style:
+// The Curse Storm reel's performance. The game resolves a spin instantly
+// (state, replays and saves stay deterministic); this module only *reveals* it
+// over time:
 //
-//   columns stop one by one → if the first two columns already line up, the
-//   last one slows, shakes and glows (anticipation) → winning lines light up
-//   one after another → coins fly to the purse and the counter rolls up →
-//   summoned units fly from their cells to the bench → a near miss shakes the
-//   reel. Consecutive winning spins heat the reel up (streak).
+//   the old grid drops away and the new one falls in column by column → if a
+//   storm is one crown away, the last column brakes and shakes (anticipation)
+//   → the king's Curse Runes strike the grid with lightning, each showing its
+//   omen → winners glow, burst, and the survivors tumble down while new
+//   symbols drop in, as many times as the chain runs → runes whose omen won
+//   fly into its tally (×N), the others crack and fade → summoned units fly to
+//   the bench, coins to the purse. During a storm the frame burns violet.
 //
 // Cosmetic only: reads events, never touches game state.
 
 import type { Game } from '../core/game';
 import type { CueId } from '../audio/cues';
-import { LINES } from '../core/reel';
+import { CELLS, COLS, ROWS, type Rune, type Tumble } from '../core/reel';
 import { portrait, icon } from './art';
 import { sprite } from './draw';
 import { INFO, REEL, reelCellRect, type Rect } from './layout';
+import { quip } from './quips';
 import { diamond, shadowText, U, uiFont } from './ui';
 
 const PITCH = REEL.cell + REEL.gap;
-const STOP = [0.42, 0.64, 0.86];
-const TEASE = 0.6;
-const LINE_GAP = 0.3;
-const SPIN_SPEED = 540; // px/s
+const GRID_W = COLS * PITCH - REEL.gap;
+const GRID_H = ROWS * PITCH - REEL.gap;
+const SYM = 13; // symbol sprite size inside a cell
+const OUT = 0.14; // old grid drops away
+const COL_LAG = 0.06; // each column lands a little after the one before
+const FALL = 0.26; // a column's fall
+const TEASE = 0.7; // extra time the last column brakes when a storm is one crown away
+const STRIKE_GAP = 0.22;
+const GLOW = 0.34; // winners glow
+const BURST = 0.14; // then burst
+const DROP = 0.32; // then everything above falls
 const DIE_FLY = 0.55;
 
 interface Flight { uid: number; from: Rect; at: number; dur: number; to: { x: number; y: number } | null; key: string; landed: boolean }
 interface Coin { from: { x: number; y: number }; at: number; dur: number; value: number; landed: boolean }
+interface Won { symbol: string; points: number; mult: number; runes: number[] }
+interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; color: string }
 
 export class ReelShow {
   /** seconds since the last spin */
   t = 999;
-  private stops = [...STOP];
-  private teaseCol = -1;
-  private lines: { cells: readonly number[]; symbol: string }[] = [];
-  private clusters: { symbol: string; count: number }[] = [];
-  private near: { cells: readonly number[]; odd: number } | null = null;
+  private tumbles: Tumble[] = [];
+  private runes: Rune[] = [];
+  private sealed: number[] = [];
+  private prevGrid: string[] = [];
+  private won: Won[] = [];
+  private fizzled: { cell: number; curse: boolean }[] = [];
+  private storm = false;
+  private stormMult = 0;
+  private stormLeft = 0;
+  private stormBegins = false;
+  private tease = false;
+  private near: { symbol: string; cells: number[] } | null = null;
+  // timeline (seconds from spin start)
+  private landed = 0; // every column has landed
+  private strikeAt: number[] = [];
+  private tumbleAt: number[] = []; // start of each tumble's glow (one per tumble with wins)
+  private tallyAt = 0;
   private flights: Flight[] = [];
   private coins: Coin[] = [];
+  private sparks: Spark[] = [];
   private pendingGold = 0;
   private landedGold = 0;
   private cues: { at: number; cue: CueId; done?: boolean }[] = [];
@@ -45,9 +70,11 @@ export class ReelShow {
   private collecting = false;
   private curse = false;
   private sealUp = false;
+  private lastWinner = '';
+  private repeat = 0;
   streak = 0;
   heat = 0;
-  /** x shake of the whole reel (near miss, jackpot) */
+  /** x shake of the whole reel (near miss, storm) */
   shake = 0;
   jackpot = 0;
   play: (cue: CueId) => void = () => {};
@@ -56,32 +83,33 @@ export class ReelShow {
   kick: () => void = () => {};
   /** true when a 3D world performs the throw and calls dieLand(); otherwise the die "lands" at once */
   externalDie = false;
-  // Kader Zarı: seconds since the face left the die and started flying to the centre cell
+  // Kader Zarı: seconds since the face left the die and started flying to the grid
   private dieFly = 999;
   private dieFrom = { x: 380, y: 120 };
   private dieWait = -1;
   private dieSym = '';
-  private fateSpin = '';
 
   constructor(private game: Game, private benchPos: (uid: number) => { x: number; y: number } | null) {
     const bus = game.bus;
-    bus.on('spun', (e) => { this.begin(); this.fateSpin = e.fate ?? ''; });
+    bus.on('spun', (e) => {
+      this.begin();
+      this.tumbles = e.tumbles;
+      this.runes = e.runes;
+      this.sealed = e.sealed;
+      this.storm = e.storm;
+    });
     bus.on('phaseChanged', (e) => { if (e.phase === 'day') this.streak = 0; });
     bus.on('dieThrown', (e) => { this.dieSym = e.symbol; this.dieWait = 0; this.dieFly = 999; });
-    bus.on('lineWon', (e) => { if (this.collecting) this.lines.push({ cells: e.line, symbol: e.symbol }); });
-    bus.on('clusterWon', (e) => { if (this.collecting) this.clusters.push({ symbol: e.symbol, count: e.count }); });
+    bus.on('symbolWon', (e) => { if (this.collecting) this.won.push({ symbol: e.symbol, points: e.points, mult: e.mult, runes: e.runes }); });
+    bus.on('runeFizzled', (e) => { if (this.collecting) this.fizzled.push({ cell: e.cell, curse: e.curse }); });
+    bus.on('stormStarted', () => { if (this.collecting) this.stormBegins = true; });
     bus.on('unitSummoned', (e) => {
       if (!this.collecting) return;
-      // fly from a cell showing that unit's symbol (the line/cluster that made it)
-      const g = this.game.state.grid;
-      const symId = this.game.reg.content.symbols.find((s) => s.unit === e.def || s.lineUnit === e.def)?.id;
-      const used = new Set(this.flights.map((f) => `${f.from.x},${f.from.y}`));
-      let cell = g.findIndex((s, i) => s === symId && !used.has(`${reelCellRect(i).x},${reelCellRect(i).y}`));
-      if (cell < 0) cell = g.findIndex((s) => s === symId);
-      this.flights.push({ uid: e.uid, from: reelCellRect(Math.max(0, cell)), at: 0, dur: 0.55, to: null, key: this.game.reg.unit(e.def).sprite, landed: false });
+      const symId = this.game.reg.content.symbols.find((s) => s.unit === e.def || s.lineUnit === e.def)?.id ?? '';
+      this.flights.push({ uid: e.uid, from: reelCellRect(this.cellOf(symId)), at: 0, dur: 0.55, to: null, key: this.game.reg.unit(e.def).sprite, landed: false });
     });
     bus.on('goldChanged', (e) => {
-      if (!this.collecting || e.delta <= 0 || (e.reason !== 'coins' && e.reason !== 'coinLine')) return;
+      if (!this.collecting || e.delta <= 0 || e.reason !== 'coins') return;
       this.pendingGold += e.delta;
     });
     bus.on('curseChanged', () => { if (this.collecting) this.curse = true; });
@@ -90,12 +118,12 @@ export class ReelShow {
 
   /** Cues the reel plays itself, in time with the reveal: the instant ones are held back meanwhile. */
   holds(cue: CueId): boolean {
-    return this.collecting || (this.busy() && (cue === 'line' || cue === 'cluster' || cue === 'summon' || cue === 'coin' || cue === 'curse' || cue === 'seal'));
+    return this.collecting || (this.busy() && (cue === 'line' || cue === 'cluster' || cue === 'summon' || cue === 'coin' || cue === 'curse' || cue === 'seal' || cue === 'jackpot'));
   }
 
   busy() { return this.t < this.end(); }
-  /** Seconds until the last column stops (0 once revealed). */
-  revealIn() { return Math.max(0, this.reveal() - this.t); }
+  /** Seconds until the final grid stands (0 once revealed). */
+  revealIn() { return Math.max(0, this.tallyAt - this.t); }
 
   /** The die settled at this scene point: its face flies to the reel. */
   dieLand(p: { x: number; y: number }) {
@@ -103,86 +131,159 @@ export class ReelShow {
     this.dieWait = -1;
     this.dieFly = 0;
   }
-  /** The fate symbol is on its way or waiting: the centre cell shows it. */
+  /** The fate symbol is on its way or waiting above the grid. */
   private fateShown() { return this.dieWait < 0 && this.dieFly > DIE_FLY; }
-  private reveal() { return this.stops[2]! + 0.1; }
-  private end() { return this.reveal() + this.lines.length * LINE_GAP + 1.3; }
+  private end() { return this.tallyAt + 0.25 + Math.min(this.flights.length, 6) * 0.12 + 1.1; }
   /** uids still in the air: the bench hides them until they land */
   hidden(uid: number) { return this.flights.some((f) => f.uid === uid && !f.landed); }
   /** Gold as the purse shows it: winnings roll in as the coins land. */
   gold(real: number) { return real - this.pendingGold + this.landedGold; }
 
   private begin() {
-    // finish anything still in flight from a previous spin
     for (const f of this.flights) f.landed = true;
+    this.prevGrid = [...this.game.state.grid];
     this.t = 0;
-    this.stops = [...STOP];
-    this.teaseCol = -1;
-    this.lines = []; this.clusters = []; this.near = null; this.flights = []; this.coins = [];
+    this.won = []; this.fizzled = []; this.flights = []; this.coins = [];
     this.pendingGold = 0; this.landedGold = 0; this.cues = []; this.events = [];
-    this.curse = false; this.sealUp = false; this.jackpot = 0;
+    this.curse = false; this.sealUp = false; this.jackpot = 0; this.stormBegins = false; this.near = null;
     this.collecting = true;
     queueMicrotask(() => this.plan());
+  }
+
+  /** The last cell a symbol showed on before it burst (or any cell showing it). */
+  private cellOf(symbol: string): number {
+    for (let k = this.tumbles.length - 1; k >= 0; k--) {
+      const w = this.tumbles[k]!.wins.find((x) => x.symbol === symbol);
+      if (w) return w.cells[Math.floor(w.cells.length / 2)]!;
+    }
+    const i = this.game.state.grid.indexOf(symbol);
+    return i >= 0 ? i : Math.floor(CELLS / 2);
   }
 
   /** Everything the spin produced is known now: lay out the timeline. */
   private plan() {
     this.collecting = false;
-    const g = this.game.state.grid;
     const reg = this.game.reg;
-    // anticipation: a line whose first two cells (left columns) already match
-    const pays = (s: string) => reg.symbol(s).kind !== 'curse';
-    const teasing = LINES.some(([a, b]) => a % 3 === 0 && b % 3 === 1 && g[a] === g[b] && pays(g[a]!));
-    if (teasing) { this.teaseCol = 2; this.stops[2] = STOP[2]! + TEASE; this.cue(STOP[1]! + 0.05, 'tease'); }
-    STOP.forEach((_, c) => this.cue(this.stops[c]!, 'reelStop'));
-    const R = this.reveal();
-    const won = this.lines.length > 0 || this.clusters.length > 0;
-    this.streak = this.lines.length > 0 ? this.streak + 1 : 0; // same rule as the core's streak bonus
+    const b = this.game.balance;
+    const first = this.tumbles[0]?.grid ?? this.game.state.grid;
+    // anticipation: a storm is one crown away once the first five columns have landed
+    const crownsEarly = first.filter((s, i) => s === 'crown' && i % COLS < COLS - 1).length;
+    this.tease = !this.storm && crownsEarly === b.stormCrowns - 1;
+    this.landed = OUT + (COLS - 1) * COL_LAG + FALL + (this.tease ? TEASE : 0);
+    for (let c = 0; c < COLS; c++) this.cue(this.colLand(c), 'reelStop');
+    if (this.tease) this.cue(OUT + (COLS - 2) * COL_LAG + FALL, 'tease');
 
-    this.lines.forEach((l, i) => {
-      const at = R + i * LINE_GAP;
-      this.cue(at, 'line');
-      const sym = reg.symbol(l.symbol);
-      if (l.symbol === 'crown') { this.at(at, () => { this.jackpot = 1; this.shake = 0.5; this.kick(); this.flash('#f2d45c', 'TAÇ ÜÇLÜSÜ! Kahraman geldi.'); }); this.cue(at + 0.05, 'jackpot'); }
-      if (l.symbol === 'skull') this.at(at, () => { this.shake = 0.4; this.flash('#8e2b2b', 'Lanet hattı: Lanetli Şövalye uyandı.'); });
-      if (sym.kind === 'gold') this.at(at, () => this.kick());
+    // the king's runes strike, one after another
+    this.strikeAt = this.runes.map((_, j) => this.landed + 0.08 + j * STRIKE_GAP);
+    this.strikeAt.forEach((at) => { this.cue(at, 'curse'); this.at(at, () => { this.kick(); this.shake = Math.max(this.shake, 0.18); }); });
+    let t = this.landed + 0.12 + this.runes.length * STRIKE_GAP;
+
+    // tumbles
+    this.tumbleAt = [];
+    this.tumbles.forEach((tb, k) => {
+      if (!tb.wins.length) return;
+      this.tumbleAt.push(t);
+      this.cue(t, k === 0 ? 'cluster' : 'line');
+      this.at(t + GLOW, () => {
+        for (const w of tb.wins) for (const c of w.cells) this.burstCell(c, w.symbol);
+      });
+      t += GLOW + BURST + DROP;
     });
-    const afterLines = R + this.lines.length * LINE_GAP;
-    if (this.clusters.length) this.cue(afterLines, 'cluster');
-    // coins: one flyer per gold cell, worth a share of the winnings
+    this.tallyAt = t + 0.08;
+    const T = this.tallyAt;
+
+    // runes that won fly into their omen's tally; the others crack
+    const wonRunes = this.won.flatMap((w) => w.runes);
+    if (wonRunes.length) this.cue(T, 'jackpot');
+    this.fizzled.forEach((f, j) => this.at(T + 0.25 + j * 0.12, () => {
+      const r = reelCellRect(f.cell);
+      for (let i = 0; i < 8; i++) this.spark(r.x + r.w / 2, r.y + r.h / 2, f.curse ? '#c42638' : '#6f6474');
+    }));
+    if (this.fizzled.some((f) => f.curse)) this.cue(T + 0.25, 'curse');
+    else if (this.curse) this.cue(T + 0.2, 'curse');
+
+    // coins: a handful of flyers from the coin cells, worth a share of the win
     if (this.pendingGold > 0) {
+      const g = this.game.state.grid;
       const cells = g.map((s, i) => (reg.symbol(s).kind === 'gold' ? i : -1)).filter((i) => i >= 0);
-      const src = cells.length ? cells : [4];
-      const n = Math.min(14, Math.max(src.length * 2, Math.ceil(this.pendingGold / 2)));
+      const src = cells.length ? cells : [Math.floor(CELLS / 2)];
+      const n = Math.min(12, Math.max(4, Math.ceil(this.pendingGold / 2)));
       let left = this.pendingGold;
       for (let k = 0; k < n; k++) {
         const value = k === n - 1 ? left : Math.floor(this.pendingGold / n);
         left -= value;
         const r = reelCellRect(src[k % src.length]!);
-        this.coins.push({ from: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, at: R + 0.05 + k * 0.05, dur: 0.45, value, landed: false });
+        this.coins.push({ from: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, at: T + 0.1 + k * 0.05, dur: 0.45, value, landed: false });
       }
     }
-    // summons leave their cells once their line has lit up
-    this.flights.forEach((f, k) => { f.at = R + Math.min(k, this.lines.length) * LINE_GAP + 0.15; });
-    if (this.curse) this.cue(afterLines, 'curse');
-    if (this.sealUp && !won) this.cue(R, 'seal');
-    // near miss: two of a line match and the third is anything else
-    if (!won) {
-      for (const line of LINES) {
-        const [a, b, c] = line.map((i) => g[i]!);
-        const pair = a === b ? [a, c, 2] : b === c ? [b, a, 0] : a === c ? [a, b, 1] : null;
-        if (pair && pays(pair[0] as string) && reg.symbol(pair[0] as string).kind === 'unit') {
-          this.near = { cells: line, odd: line[pair[2] as number]! };
-          this.at(R + 0.05, () => { this.shake = 0.35; this.say('Kıl payı!'); });
-          this.cue(R + 0.05, 'nearMiss');
+    // summons leave once the tally is up
+    this.flights.forEach((f, k) => { f.at = T + 0.25 + Math.min(k, 6) * 0.12; });
+    if (this.sealUp && !this.won.length) this.cue(T, 'seal');
+
+    // streak (same rule as the core: spins that summon)
+    const summoned = this.flights.length > 0;
+    this.streak = summoned ? this.streak + 1 : 0;
+
+    // storm bookkeeping (the counter shown above the grid)
+    const st = this.game.state.storm;
+    this.at(T, () => {
+      this.stormMult = st?.mult ?? 0;
+      this.stormLeft = st?.left ?? 0;
+    });
+    if (this.stormBegins) {
+      this.at(T + 0.1, () => {
+        this.jackpot = 1; this.shake = 0.5; this.kick();
+        this.flash('#9a5cd0', `LANET FIRTINASI! ${b.stormSpins} bedava çevirme.`);
+      });
+      this.cue(T + 0.1, 'jackpot');
+    }
+
+    // near miss: a unit symbol one short of its win
+    if (!this.won.length) {
+      const last = this.game.state.grid;
+      const counts = new Map<string, number[]>();
+      last.forEach((s, i) => { if (reg.symbol(s).kind === 'unit') counts.set(s, [...(counts.get(s) ?? []), i]); });
+      for (const [s, cells] of counts) {
+        if (cells.length === this.game.need(s) - 1) {
+          this.near = { symbol: s, cells };
+          this.at(T + 0.05, () => { this.shake = Math.max(this.shake, 0.3); this.say(`Kıl payı! Bir ${reg.symbol(s).name} daha...`); });
+          this.cue(T + 0.05, 'nearMiss');
           break;
         }
       }
     }
+
+    // the Lord of the Reel comments (at most one line a spin, not every spin)
+    const top = [...this.won].sort((a, c) => c.mult - a.mult)[0];
+    const unitWin = this.won.find((w) => reg.symbol(w.symbol).kind === 'unit');
+    if (unitWin && unitWin.symbol === this.lastWinner) this.repeat++; else this.repeat = 0;
+    this.lastWinner = unitWin?.symbol ?? '';
+    const chains = this.tumbleAt.length;
+    let line = '';
+    if (this.stormBegins) line = quip('storm');
+    else if (top && top.mult >= 10) line = quip('big', { m: top.mult });
+    else if (chains >= 3) line = quip('chain');
+    else if (this.fizzled.some((f) => f.curse) && Math.random() < 0.7) line = quip('fizzle');
+    else if (this.repeat >= 2 && unitWin && Math.random() < 0.6) line = quip('repeat', { u: reg.unit(reg.symbol(unitWin.symbol).unit!).name });
+    else if (!this.won.length && !this.near && Math.random() < 0.18) line = quip('empty');
+    if (line) this.at(T + 0.5, () => this.say(`Efendi: ${line}`));
   }
 
   private cue(at: number, cue: CueId) { this.cues.push({ at, cue }); }
   private at(at: number, f: () => void) { this.events.push({ at, f }); }
+  private colLand(c: number) { return OUT + c * COL_LAG + FALL + (this.tease && c === COLS - 1 ? TEASE : 0); }
+
+  private burstCell(i: number, symbol: string) {
+    const r = reelCellRect(i);
+    const kind = this.game.reg.symbol(symbol).kind;
+    const colors = kind === 'gold' ? ['#e9b949', '#fff2b0'] : ['#f3e9d2', '#e9b949', '#c9a477'];
+    for (let k = 0; k < 4; k++) this.spark(r.x + r.w / 2, r.y + r.h / 2, colors[k % colors.length]!);
+  }
+
+  private spark(x: number, y: number, color: string) {
+    const a = Math.random() * Math.PI * 2, sp = 20 + Math.random() * 40;
+    this.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, age: 0, life: 0.35 + Math.random() * 0.25, color });
+  }
 
   update(dt: number) {
     this.t += dt;
@@ -201,178 +302,293 @@ export class ReelShow {
     for (const c of this.coins) {
       if (!c.landed && this.t >= c.at + c.dur) { c.landed = true; this.landedGold += c.value; this.play('coin'); }
     }
-    if (this.t > this.end()) { for (const f of this.flights) f.landed = true; this.landedGold = this.pendingGold; }
+    for (const s of this.sparks) { s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 140 * dt; }
+    this.sparks = this.sparks.filter((s) => s.age < s.life);
+    if (this.t > this.end()) {
+      for (const f of this.flights) f.landed = true;
+      this.landedGold = this.pendingGold;
+      const st = this.game.state.storm;
+      this.stormMult = st?.mult ?? 0; this.stormLeft = st?.left ?? 0;
+    }
     this.shake = Math.max(0, this.shake - dt);
     this.jackpot = Math.max(0, this.jackpot - dt * 0.7);
-    const target = Math.min(5, this.streak);
+    const target = Math.min(5, this.streak) + (this.game.state.storm ? 3 : 0);
     this.heat += (target - this.heat) * Math.min(1, dt * 2);
   }
 
   // ---------------- drawing ----------------
 
-  /** The 3×3 reel. Called inside the bottom panel. */
+  /** Which tumble is on screen at time t, and how far into it (glow → burst → drop). */
+  private stage(): { k: number; phase: 'fall' | 'glow' | 'burst' | 'drop' | 'still'; u: number } {
+    if (this.t < this.landed) return { k: 0, phase: 'fall', u: 0 };
+    const withWins = this.tumbles.map((tb, k) => (tb.wins.length ? k : -1)).filter((k) => k >= 0);
+    for (let j = 0; j < this.tumbleAt.length; j++) {
+      const s = this.tumbleAt[j]!, k = withWins[j]!;
+      const dt = this.t - s;
+      if (dt < 0) return { k, phase: 'still', u: 0 };
+      if (dt < GLOW) return { k, phase: 'glow', u: dt / GLOW };
+      if (dt < GLOW + BURST) return { k, phase: 'burst', u: (dt - GLOW) / BURST };
+      if (dt < GLOW + BURST + DROP) return { k, phase: 'drop', u: (dt - GLOW - BURST) / DROP };
+    }
+    return { k: Math.max(0, this.tumbles.length - 1), phase: 'still', u: 0 };
+  }
+
+  /** The grid. Called inside the bottom panel. */
   drawReel(x: CanvasRenderingContext2D, time: number) {
-    const g = this.game.state.grid;
-    const gild = this.game.state.gridGilded;
-    const syms = this.game.reg.content.symbols;
-    const sx = this.shake > 0 ? Math.sin(time * 70) * 2.2 * (this.shake / 0.5) : 0;
-    const frame = { x: REEL.x - 2, y: REEL.y - 2, w: PITCH * 3 + 2, h: PITCH * 3 + 2 };
-    // streak heat: the frame glows ember-red
+    const st = this.game.state;
+    const sx = this.shake > 0 ? Math.sin(time * 70) * 1.8 * Math.min(1, this.shake / 0.4) : 0;
+    const frame = { x: REEL.x - 2 + sx, y: REEL.y - 2, w: GRID_W + 4, h: GRID_H + 4 };
+    const stormNow = !!st.storm || (this.storm && this.busy());
+    // streak heat, or the storm's violet burn
     if (this.heat > 0.05) {
       x.save();
-      x.shadowColor = `rgba(255,${Math.round(140 - this.heat * 20)},60,${Math.min(0.9, this.heat * 0.22)})`;
-      x.shadowBlur = 6 + this.heat * 3;
-      x.strokeStyle = `rgba(224,57,74,${Math.min(1, this.heat * 0.25)})`;
+      const violet = stormNow;
+      x.shadowColor = violet ? `rgba(170,90,230,${Math.min(0.9, this.heat * 0.2)})` : `rgba(255,${Math.round(140 - this.heat * 20)},60,${Math.min(0.9, this.heat * 0.22)})`;
+      x.shadowBlur = 5 + this.heat * 2.5 + (violet ? Math.sin(time * 6) * 2 : 0);
+      x.strokeStyle = violet ? `rgba(170,90,230,${Math.min(1, this.heat * 0.25)})` : `rgba(224,57,74,${Math.min(1, this.heat * 0.25)})`;
       x.lineWidth = 2;
       x.strokeRect(frame.x + 0.5, frame.y + 0.5, frame.w - 1, frame.h - 1);
       x.restore();
     }
     if (this.jackpot > 0) {
-      // gold rays behind the reel
       x.save();
       x.globalAlpha = Math.min(1, this.jackpot * 1.4);
       x.translate(frame.x + frame.w / 2, frame.y + frame.h / 2);
       x.rotate(time * 1.5);
-      for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.fillStyle = i % 2 ? 'rgba(233,185,73,0.35)' : 'rgba(255,240,180,0.18)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(80, -10); x.lineTo(80, 10); x.closePath(); x.fill(); }
+      for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.fillStyle = i % 2 ? 'rgba(170,90,230,0.3)' : 'rgba(255,240,180,0.18)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(80, -10); x.lineTo(80, 10); x.closePath(); x.fill(); }
       x.restore();
     }
-    for (let col = 0; col < 3; col++) {
-      const stop = this.stops[col]!;
-      const spinning = this.t < stop;
-      const teasing = spinning && col === this.teaseCol && this.t > STOP[col]! - 0.05;
-      const colX = REEL.x + col * PITCH + sx + (teasing ? Math.sin(time * 90) * 1.2 : 0);
+    // cell beds
+    x.fillStyle = U.ink;
+    x.fillRect(frame.x + 1, frame.y + 1, frame.w - 2, frame.h - 2);
+    for (let i = 0; i < CELLS; i++) {
+      const r = reelCellRect(i);
+      x.fillStyle = U.slot; x.fillRect(r.x + sx, r.y, r.w, r.h);
+    }
+
+    x.save();
+    x.beginPath(); x.rect(REEL.x - 1 + sx, REEL.y - 1, GRID_W + 2, GRID_H + 2); x.clip();
+    const sg = this.stage();
+    const seen = this.t < 900; // before the first spin, show the state's grid at rest
+    if (!seen) this.drawCells(x, st.grid, st.gridGilded, sx, () => 0);
+    else if (sg.phase === 'fall') this.drawFall(x, sx, time);
+    else {
+      const tb = this.tumbles[sg.k] ?? { grid: st.grid, gilded: st.gridGilded, wins: [] };
+      if (sg.phase === 'drop') this.drawDrop(x, sg.k, sg.u, sx);
+      else {
+        const winCells = new Set(sg.phase === 'still' ? [] : tb.wins.flatMap((w) => w.cells));
+        this.drawCells(x, tb.grid, tb.gilded, sx, (i) => {
+          if (!winCells.has(i)) return 0;
+          return sg.phase === 'glow' ? 1 + 0.25 * Math.sin(sg.u * Math.PI) : -sg.u; // negative = bursting
+        });
+      }
+      // near miss: the cells of the symbol that was one short pulse red
+      if (this.near && this.t > this.tallyAt) {
+        const a = Math.max(0, 0.6 - (this.t - this.tallyAt) / 2);
+        for (const c of this.near.cells) { const r = reelCellRect(c); x.strokeStyle = `rgba(224,57,74,${a})`; x.lineWidth = 1.2; x.strokeRect(r.x + 0.5 + sx, r.y + 0.5, r.w - 1, r.h - 1); }
+        x.lineWidth = 1;
+      }
+    }
+    x.restore();
+
+    // sealed cells (the die's face): a gold dashed ring while the first grid shows
+    if (seen && this.sealed.length && this.t >= this.landed && this.t < this.tallyAt + 0.6) {
       x.save();
-      x.beginPath(); x.rect(colX - 1, REEL.y - 1, REEL.cell + 2, PITCH * 3); x.clip();
-      for (let row = 0; row < 3; row++) {
-        const r = { x: colX, y: REEL.y + row * PITCH, w: REEL.cell, h: REEL.cell };
-        x.fillStyle = U.slot; x.fillRect(r.x, r.y, r.w, r.h);
-        x.strokeStyle = U.ink; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      }
-      if (teasing) {
-        const pulse = 0.35 + 0.25 * Math.sin(time * 20);
-        x.fillStyle = `rgba(224,57,74,${pulse})`;
-        x.fillRect(colX, REEL.y, REEL.cell, PITCH * 3 - REEL.gap);
-      }
-      if (spinning) {
-        // the strip scrolls down; a teased column brakes hard before it lands
-        const speed = teasing ? SPIN_SPEED * Math.max(0.18, (stop - this.t) / TEASE) : SPIN_SPEED;
-        const travel = this.t * SPIN_SPEED * (teasing ? 0.6 : 1) + (teasing ? (this.t - STOP[col]!) * speed : 0);
-        const off = travel % PITCH;
-        const base = Math.floor(travel / PITCH);
-        for (let k = -1; k < 3; k++) {
-          const id = syms[Math.abs((base - k) * 7 + col * 5) % syms.length]!.sprite;
-          const y = REEL.y + k * PITCH + off;
-          x.globalAlpha = 0.35; sprite(x, id, colX + 4, y - 5, 22, 26);
-          x.globalAlpha = 0.9; sprite(x, id, colX + 4, y + 4, 22, 22);
-        }
-        x.globalAlpha = 1;
-      } else {
-        // landed: a little drop-and-bounce, then the final symbols
-        const u = (this.t - stop) / 0.2;
-        const dy = u < 1 ? Math.sin(u * Math.PI) * 5 * (1 - u) : 0;
-        for (let row = 0; row < 3; row++) {
-          const i = row * 3 + col;
-          const r = reelCellRect(i);
-          const cell = { ...r, x: colX, y: r.y + dy };
-          const lit = this.litAt(i);
-          const pop = lit >= 0 ? Math.max(0, 1 - (this.t - lit) / 0.25) : 0;
-          if (lit >= 0) { x.fillStyle = 'rgba(233,185,73,0.28)'; x.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2); }
-          if (g[i] === 'skull' && this.t > this.reveal()) { x.fillStyle = 'rgba(196,38,56,0.25)'; x.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2); }
-          const k = 1 + 0.35 * pop;
-          const s = 22 * k;
-          sprite(x, this.game.reg.symbol(g[i]!).sprite, cell.x + 15 - s / 2, cell.y + 15 - s / 2, s, s);
-          if (gild[i]) { x.strokeStyle = U.gold; x.lineWidth = 1.5; x.strokeRect(cell.x + 1.5, cell.y + 1.5, cell.w - 3, cell.h - 3); x.lineWidth = 1; }
-          if (this.near && this.t > this.reveal()) {
-            if (this.near.odd === i) {
-              const a = Math.max(0, 1 - (this.t - this.reveal()) / 1.2);
-              x.strokeStyle = `rgba(224,57,74,${a})`; x.lineWidth = 2.5;
-              x.beginPath(); x.moveTo(cell.x + 6, cell.y + 6); x.lineTo(cell.x + 24, cell.y + 24); x.moveTo(cell.x + 24, cell.y + 6); x.lineTo(cell.x + 6, cell.y + 24); x.stroke();
-              x.lineWidth = 1;
-            } else if (this.near.cells.includes(i)) {
-              const a = Math.max(0, 0.5 - (this.t - this.reveal()) / 2.4);
-              x.fillStyle = `rgba(233,185,73,${a})`; x.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2);
-            }
-          }
-        }
-      }
+      x.strokeStyle = U.gold; x.lineWidth = 1; x.setLineDash([2, 1.5]); x.lineDashOffset = -time * 8;
+      for (const c of this.sealed) { const r = reelCellRect(c); x.strokeRect(r.x + 0.5 + sx, r.y + 0.5, r.w - 1, r.h - 1); }
       x.restore();
     }
-    // Kader Zarı: the waiting face sits in the centre cell; after the spin a die badge marks it
-    const c4 = reelCellRect(4);
-    const fate = this.game.state.fate;
-    if (fate && this.fateShown() && !this.busy()) {
-      const land = Math.max(0, 1 - (this.dieFly - DIE_FLY) / 0.3);
+
+    this.drawRunes(x, time, sx);
+
+    // above the grid: storm counter, or the fate waiting for the next spin, or the streak
+    const head = { x: frame.x + frame.w / 2, y: REEL.y - 3 };
+    const fate = st.fate;
+    if (st.storm || (stormNow && this.stormLeft > 0)) {
+      const left = this.t > this.tallyAt ? (st.storm?.left ?? 0) : this.stormLeft;
+      const mult = this.t > this.tallyAt ? (st.storm?.mult ?? 0) : this.stormMult;
+      shadowText(x, `FIRTINA ${left} kaldı${mult ? ` · ×${mult}` : ''}`, head.x, head.y, '#c89cf0', uiFont(6, 800), 'center');
+    } else if (fate && this.fateShown() && !this.busy()) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 5);
       x.save();
-      x.fillStyle = U.slot; x.fillRect(c4.x + 1, c4.y + 1, c4.w - 2, c4.h - 2);
-      x.fillStyle = `rgba(233,185,73,${0.18 + 0.15 * pulse})`; x.fillRect(c4.x + 1, c4.y + 1, c4.w - 2, c4.h - 2);
-      const s = 22 * (1 + 0.4 * land);
-      sprite(x, this.game.reg.symbol(fate).sprite, c4.x + 15 - s / 2, c4.y + 15 - s / 2, s, s);
-      x.strokeStyle = U.gold; x.lineWidth = 1.5; x.setLineDash([3, 2]); x.lineDashOffset = -time * 8;
-      x.strokeRect(c4.x + 1.5, c4.y + 1.5, c4.w - 3, c4.h - 3);
+      x.globalAlpha = 0.75 + 0.25 * pulse;
+      sprite(x, this.game.reg.symbol(fate).sprite, head.x - 22, head.y - 8, 9, 9);
+      shadowText(x, `×${this.game.balance.fateCells} mühürlü`, head.x - 11, head.y, U.gold, uiFont(6, 800));
       x.restore();
-      this.dieBadge(x, c4.x + c4.w - 4, c4.y + 4);
-    } else if (this.fateSpin && this.t >= this.stops[1]!) this.dieBadge(x, c4.x + c4.w - 4 + sx, c4.y + 4);
-
-    // winning lines: a gold stroke through the cell centres, drawn on in order
-    this.lines.forEach((l, i) => {
-      const at = this.reveal() + i * LINE_GAP;
-      if (this.t < at) return;
-      const u = Math.min(1, (this.t - at) / 0.16);
-      const fade = this.t > this.end() - 0.4 ? Math.max(0, (this.end() - this.t) / 0.4) : 1;
-      const pts = l.cells.map((c) => { const r = reelCellRect(c); return { x: r.x + r.w / 2 + sx, y: r.y + r.h / 2 }; });
-      const end = { x: pts[0]!.x + (pts[2]!.x - pts[0]!.x) * u, y: pts[0]!.y + (pts[2]!.y - pts[0]!.y) * u };
-      x.save();
-      x.globalAlpha = fade;
-      x.lineCap = 'round';
-      x.strokeStyle = U.ink; x.lineWidth = 5;
-      x.beginPath(); x.moveTo(pts[0]!.x, pts[0]!.y); x.lineTo(end.x, end.y); x.stroke();
-      x.strokeStyle = l.symbol === 'skull' ? U.red : U.gold; x.lineWidth = 2.5;
-      x.beginPath(); x.moveTo(pts[0]!.x, pts[0]!.y); x.lineTo(end.x, end.y); x.stroke();
-      for (const p of pts.slice(0, u >= 1 ? 3 : 1)) diamond(x, p.x, p.y - 11, 2.5, U.cream, U.ink, 0.8);
-      x.restore();
-    });
-    // streak label
-    if (this.streak >= 2 && this.t > this.reveal()) {
-      const a = Math.min(1, (this.t - this.reveal()) * 4);
+    } else if (this.streak >= 2 && this.t > this.tallyAt) {
+      const a = Math.min(1, (this.t - this.tallyAt) * 4);
       x.save(); x.globalAlpha = a;
-      shadowText(x, `SERİ ×${this.streak}`, frame.x + frame.w / 2, frame.y - 3, this.streak >= 4 ? U.redHi : U.gold, uiFont(7, 800), 'center');
+      shadowText(x, `SERİ ×${this.streak}`, head.x, head.y, this.streak >= 4 ? U.redHi : U.gold, uiFont(6, 800), 'center');
+      x.restore();
+    }
+
+    // tally: what this spin won, with its multiplier (below the grid)
+    if (this.t > this.tallyAt && this.t < this.end() + 1.5) {
+      const fade = this.t > this.end() + 1 ? Math.max(0, (this.end() + 1.5 - this.t) / 0.5) : 1;
+      x.save(); x.globalAlpha = fade;
+      let px = REEL.x + sx;
+      const py = REEL.y + GRID_H + 3;
+      for (const w of this.won.slice(0, 4)) {
+        const k = Math.min(1, (this.t - this.tallyAt) / 0.2);
+        sprite(x, this.game.reg.symbol(w.symbol).sprite, px, py, 8, 8);
+        const label = this.game.reg.symbol(w.symbol).kind === 'gold' ? `+${w.points}` : w.mult > 1 ? `×${w.mult}` : `${w.points}`;
+        shadowText(x, label, px + 9, py + 7, w.mult > 1 ? '#ff6a7a' : U.cream, uiFont(5 + (w.mult > 1 ? k : 0), 800));
+        px += 13 + label.length * 4;
+      }
       x.restore();
     }
   }
 
-  /** Little gold die on a corner of the centre cell: "this one came from the die". */
-  private dieBadge(x: CanvasRenderingContext2D, cx: number, cy: number) {
+  /** Cells at rest; `pop(i)` > 0 enlarges (glow), < 0 shrinks toward bursting. */
+  private drawCells(x: CanvasRenderingContext2D, grid: readonly string[], gilded: readonly boolean[], sx: number, pop: (i: number) => number) {
+    for (let i = 0; i < CELLS; i++) {
+      const s = grid[i];
+      if (!s) continue;
+      const r = reelCellRect(i);
+      const p = pop(i);
+      if (p > 0) { x.fillStyle = 'rgba(233,185,73,0.35)'; x.fillRect(r.x + sx, r.y, r.w, r.h); }
+      this.drawSym(x, s, !!gilded[i], r.x + sx, r.y, p > 0 ? p : 1 + p, p < 0 ? 1 + p : 1);
+    }
+  }
+
+  private drawSym(x: CanvasRenderingContext2D, id: string, gilded: boolean, cx: number, cy: number, scale = 1, alpha = 1) {
+    const sym = this.game.reg.symbol(id);
+    const sz = SYM * scale;
+    if (sym.kind === 'curse') { x.fillStyle = 'rgba(196,38,56,0.22)'; x.fillRect(cx, cy, REEL.cell, REEL.cell); }
     x.save();
-    x.fillStyle = U.ink; x.beginPath(); x.roundRect(cx - 5, cy - 5, 10, 10, 2.5); x.fill();
-    x.fillStyle = U.gold; x.beginPath(); x.roundRect(cx - 4, cy - 4, 8, 8, 2); x.fill();
-    x.fillStyle = U.ink;
-    for (const [px, py] of [[-2, -2], [0, 0], [2, 2]]) { x.beginPath(); x.arc(cx + px!, cy + py!, 0.9, 0, 7); x.fill(); }
+    x.globalAlpha *= alpha;
+    sprite(x, sym.sprite, cx + REEL.cell / 2 - sz / 2, cy + REEL.cell / 2 - sz / 2, sz, sz);
     x.restore();
+    if (gilded) { x.strokeStyle = U.gold; x.lineWidth = 1; x.strokeRect(cx + 0.5, cy + 0.5, REEL.cell - 1, REEL.cell - 1); }
   }
 
-  /** Time cell i lights up (it belongs to a winning line), or -1. */
-  private litAt(i: number): number {
-    const k = this.lines.findIndex((l) => l.cells.includes(i));
-    return k < 0 ? -1 : this.t >= this.reveal() + k * LINE_GAP ? this.reveal() + k * LINE_GAP : -1;
+  /** The old grid drops away, then each column of the new one falls in with a bounce. */
+  private drawFall(x: CanvasRenderingContext2D, sx: number, time: number) {
+    const first = this.tumbles[0];
+    if (!first) return;
+    for (let c = 0; c < COLS; c++) {
+      const start = OUT + c * COL_LAG + (this.tease && c === COLS - 1 ? TEASE : 0);
+      const land = this.colLand(c);
+      const teasing = this.tease && c === COLS - 1 && this.t < land;
+      const cx = REEL.x + c * PITCH + sx + (teasing && this.t > start - TEASE * 0.8 ? Math.sin(time * 90) * 1 : 0);
+      if (this.t < start) {
+        // previous symbols fall out of the bottom
+        const u = Math.min(1, this.t / OUT);
+        for (let r = 0; r < ROWS; r++) {
+          const s = this.prevGrid[r * COLS + c];
+          if (s) this.drawSym(x, s, false, cx, REEL.y + r * PITCH + u * u * GRID_H, 1, 1 - u);
+        }
+        if (teasing) {
+          x.fillStyle = `rgba(170,90,230,${0.3 + 0.25 * Math.sin(time * 20)})`;
+          x.fillRect(cx, REEL.y, REEL.cell, GRID_H);
+        }
+        continue;
+      }
+      const u = Math.min(1, (this.t - start) / FALL);
+      const drop = (1 - u * u) * -GRID_H; // gravity: accelerates into place
+      const bounce = u >= 1 ? Math.max(0, 1 - (this.t - land) / 0.15) * Math.sin(((this.t - land) / 0.15) * Math.PI) * -2 : 0;
+      for (let r = 0; r < ROWS; r++) {
+        const i = r * COLS + c;
+        this.drawSym(x, first.grid[i]!, !!first.gilded[i], cx, REEL.y + r * PITCH + drop - (ROWS - r) * 2 * (1 - u) + bounce);
+      }
+    }
   }
 
-  /** Flying coins and units, above everything else on the panel. */
+  /** Burst cells are empty; survivors slide down, new symbols drop in from above. */
+  private drawDrop(x: CanvasRenderingContext2D, k: number, u: number, sx: number) {
+    const from = this.tumbles[k]!;
+    const to = this.tumbles[k + 1];
+    if (!to) return;
+    const burst = new Set(from.wins.flatMap((w) => w.cells));
+    const e = u * u; // gravity
+    for (let c = 0; c < COLS; c++) {
+      const keep: number[] = [];
+      for (let r = 0; r < ROWS; r++) if (!burst.has(r * COLS + c)) keep.push(r);
+      const fresh = ROWS - keep.length;
+      for (let r = 0; r < ROWS; r++) {
+        const i = r * COLS + c;
+        // where this final cell's symbol came from (row, can be above the grid)
+        const fromRow = r < fresh ? r - fresh : keep[r - fresh]!;
+        const y = REEL.y + (fromRow + (r - fromRow) * e) * PITCH;
+        this.drawSym(x, to.grid[i]!, !!to.gilded[i], REEL.x + c * PITCH + sx, y);
+      }
+    }
+  }
+
+  /** Curse Runes: a lightning strike, then a red seal on the cell with its omen and ×N. */
+  private drawRunes(x: CanvasRenderingContext2D, time: number, sx: number) {
+    if (!this.runes.length || this.t > this.end()) return;
+    const wonCells = new Set(this.won.flatMap((w) => w.runes));
+    this.runes.forEach((rn, j) => {
+      const at = this.strikeAt[j] ?? 0;
+      if (this.t < at) return;
+      const r = reelCellRect(rn.cell);
+      const cx = r.x + r.w / 2 + sx, cy = r.y + r.h / 2;
+      const since = this.t - at;
+      // lightning from the top of the screen down into the cell
+      if (since < 0.18) {
+        x.save();
+        x.globalAlpha = 1 - since / 0.18;
+        x.strokeStyle = '#ffd0d6'; x.lineWidth = 1.6; x.shadowColor = '#e0394a'; x.shadowBlur = 6;
+        x.beginPath(); x.moveTo(cx + 10, 0);
+        for (let yy = 20; yy < cy; yy += 18) x.lineTo(cx + Math.sin(yy * 1.7 + j * 3) * 7, yy);
+        x.lineTo(cx, cy); x.stroke();
+        x.restore();
+      }
+      let alpha = 1, scale = Math.min(1, since / 0.12) * (since < 0.3 ? 1 + 0.4 * Math.sin((since / 0.3) * Math.PI) : 1);
+      let dx = 0, dy = 0;
+      if (this.t > this.tallyAt) {
+        const v = (this.t - this.tallyAt) / 0.35;
+        if (wonCells.has(rn.cell)) {
+          // flies into the tally below the grid
+          const e = Math.min(1, v) ** 2;
+          dx = (REEL.x + 10 - cx) * e; dy = (REEL.y + GRID_H + 7 - cy) * e;
+          alpha = v > 1 ? 0 : 1;
+        } else {
+          // cracks and fades
+          alpha = Math.max(0, 1 - v);
+          scale *= 1 + 0.3 * Math.min(1, v);
+        }
+      }
+      if (alpha <= 0) return;
+      x.save();
+      x.globalAlpha = alpha;
+      x.translate(cx + dx, cy + dy);
+      x.scale(scale, scale);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 8 + j);
+      x.fillStyle = `rgba(196,38,56,${0.75 + 0.2 * pulse})`;
+      x.strokeStyle = U.ink; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(0, -8); x.lineTo(8, 0); x.lineTo(0, 8); x.lineTo(-8, 0); x.closePath(); x.fill(); x.stroke();
+      sprite(x, this.game.reg.symbol(rn.omen).sprite, -4.5, -6, 9, 9);
+      x.restore();
+      x.save();
+      x.globalAlpha = alpha;
+      shadowText(x, `×${rn.mult}`, cx + dx, cy + dy + 7, rn.mult >= 10 ? '#fff2b0' : '#ffd0d6', uiFont(rn.mult >= 10 ? 6 : 5, 900), 'center');
+      x.restore();
+    });
+  }
+
+  /** Flying coins, units and sparks, above everything else on the panel. */
   drawFlyers(x: CanvasRenderingContext2D, time: number) {
     const purse = { x: INFO.x + 5, y: 181 };
+    for (const s of this.sparks) {
+      x.globalAlpha = 1 - s.age / s.life;
+      x.fillStyle = s.color;
+      x.fillRect(s.x - 0.8, s.y - 0.8, 1.6, 1.6);
+    }
+    x.globalAlpha = 1;
     if (this.dieFly < DIE_FLY && this.dieSym) {
-      // the die's face flies from the courtyard down into the reel's centre
-      const c4 = reelCellRect(4);
+      // the die's face flies from the courtyard down to the top of the grid
+      const tx = REEL.x + GRID_W / 2, ty = REEL.y - 6;
       const u = this.dieFly / DIE_FLY;
       const e = u * u * (3 - 2 * u);
-      const tx = c4.x + 15, ty = c4.y + 15;
       const px = this.dieFrom.x + (tx - this.dieFrom.x) * e;
       const py = this.dieFrom.y + (ty - this.dieFrom.y) * e - Math.sin(u * Math.PI) * 30;
       for (let j = 1; j <= 5; j++) {
         const ub = Math.max(0, u - j * 0.05), eb = ub * ub * (3 - 2 * ub);
         diamond(x, this.dieFrom.x + (tx - this.dieFrom.x) * eb, this.dieFrom.y + (ty - this.dieFrom.y) * eb - Math.sin(ub * Math.PI) * 30, 2.6 - j * 0.4, j % 2 ? U.gold : U.cream);
       }
-      const s = 26 - 4 * u;
+      const s = 22 - 8 * u;
       x.save();
       x.translate(px, py); x.rotate((1 - u) * Math.PI * 2);
       x.fillStyle = U.cream; x.beginPath(); x.roundRect(-s / 2 - 2, -s / 2 - 2, s + 4, s + 4, 4); x.fill();
@@ -394,13 +610,12 @@ export class ReelShow {
       const to = f.to ?? { x: f.from.x, y: f.from.y + 40 };
       const u = Math.min(1, (this.t - f.at) / f.dur);
       const e = 1 - (1 - u) ** 3;
-      const sx = f.from.x + 15, sy = f.from.y + 15;
+      const sx = f.from.x + f.from.w / 2, sy = f.from.y + f.from.h / 2;
       const tx = to.x + 6, ty = to.y + 14;
       const px = sx + (tx - sx) * e;
       const py = sy + (ty - sy) * e - Math.sin(u * Math.PI) * 26;
       const k = 0.6 + 0.6 * Math.sin(u * Math.PI) + 0.4 * u;
       x.save();
-      // sparkle trail
       for (let j = 1; j <= 4; j++) {
         const ub = Math.max(0, u - j * 0.06);
         const eb = 1 - (1 - ub) ** 3;

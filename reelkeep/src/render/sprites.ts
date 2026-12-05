@@ -112,3 +112,8 @@ export function spriteCanvas(key: string): HTMLCanvasElement {
   cache.set(key, c);
   return c;
 }
+
+// odd units share the pixel fallback of their nearest kin (the storybook art draws them properly)
+for (const [k, from] of [['penitent', 'priest'], ['heretic', 'priest'], ['leaky', 'alchemist'], ['flask_cat', 'catapult'], ['usurer', 'shieldbearer'], ['vain_ghoul', 'revenant'], ['weeping', 'knight'], ['poet', 'bannerman'], ['princess', 'archer']] as const) {
+  SPRITES[`unit.${k}`] = SPRITES[`unit.${from}`]!;
+}

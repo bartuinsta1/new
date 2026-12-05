@@ -43,9 +43,14 @@ export function chooseRelic(g: Game): void {
 export function playDay(g: Game, reserve = 0, useForge = true): void {
   chooseRelic(g);
   if (useForge) forge(g);
+  const pickOdd = () => { if (g.state.oddChoice) g.dispatch({ type: 'pickOdd', index: g.state.oddsFound.length % 2 }); };
   for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {
+    pickOdd();
     if (!g.dispatch({ type: 'spin' }).ok) break;
   }
+  // a Curse Storm's free spins must be played out before night
+  for (let i = 0; i < 100 && g.state.storm; i++) { pickOdd(); g.dispatch({ type: 'spin' }); }
+  pickOdd();
   placeAll(g);
 }
 

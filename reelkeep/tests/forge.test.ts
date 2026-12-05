@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { poolSize, rollOffers } from '../src/core/forge';
 import { Game } from '../src/core/game';
-import { evaluateGrid, rollGrid } from '../src/core/reel';
+import { countGrid, rollGrid } from '../src/core/reel';
 import { createRegistry } from '../src/core/registry';
 import { Rng } from '../src/core/rng';
 import { DEFAULT_CONTENT } from '../src/core/data/content';
@@ -67,9 +67,9 @@ describe('blacksmith', () => {
     expect(g.state.gilded.bow).toBe(1);
   });
 
-  it('a gilded cell counts double for clusters', () => {
-    const ev = evaluateGrid(['bow', 'bow', 'coin', 'coin', 'coin', 'skull', 'skull', 'coin', 'coin'], [true, false]);
-    expect(ev.counts.bow).toBe(3);
+  it('a gilded cell counts double toward a win', () => {
+    const counts = countGrid(['bow', 'bow', 'coin', 'coin', 'coin', 'skull', 'skull', 'coin', 'coin'], [true, false], { gildWeight: 2, symbolWeight: {} });
+    expect(counts.bow).toBe(3);
   });
 
   it('fully gilded symbols always roll gilded', () => {

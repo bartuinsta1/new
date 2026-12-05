@@ -1105,10 +1105,9 @@ export class World3D {
     });
     on('gambled', (e) => this.later(0.6, () => this.react(this.actors.get('king'), e.won ? 'joy' : 'fear', 1.4, e.won ? 'star' : 'sweat')));
     on('streakBonus', (e) => { if (e.streak >= 3) this.later(1.2, () => this.react(this.actors.get('king'), 'joy', 1.2)); });
-    on('lineWon', (e) => {
-      if (e.symbol === 'crown') { this.chromaKick = 0.5; this.react(this.actors.get('king'), 'joy', 1.5, 'star'); }
-      else if (e.symbol === 'skull') this.react(this.actors.get('king'), 'fear', 1.2, 'sweat');
-    });
+    on('stormStarted', () => { this.chromaKick = 0.5; this.react(this.actors.get('king'), 'joy', 1.5, 'star'); });
+    on('symbolWon', (e) => { if (e.symbol === 'skull') this.react(this.actors.get('king'), 'fear', 1.2, 'sweat'); });
+    on('runeFizzled', () => this.react(this.actors.get('king'), 'fear', 0.9, 'sweat'));
   }
 
   /** Start an action on the actor's own clock; returns seconds until it lands. */

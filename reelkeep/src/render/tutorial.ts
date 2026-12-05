@@ -27,19 +27,19 @@ interface Step {
 const benched = (s: RunState) => s.units.some((u) => u.slot === 'bench');
 const placed = (s: RunState) => s.units.some((u) => u.slot !== 'bench');
 const broke = (s: RunState, g: Game) => s.gold < g.spinCost();
-const REEL_RECT: Rect = { x: REEL.x - 4, y: REEL.y - 4, w: 104, h: 104 };
+const REEL_RECT: Rect = { x: REEL.x - 3, y: REEL.y - 9, w: 102, h: 96 };
 const BENCH_RECT: Rect = { x: BENCH.x - 4, y: BENCH.y - 4, w: BENCH.w * 4 + 6, h: BENCH.h * 2 + 6 };
 const SCENE_RECT: Rect = { x: 150, y: 40, w: 330, h: SCENE_H - 40 };
 
 const STEPS: Step[] = [
   { id: 'hello', text: 'Hükümdarım! Yağmacılar her gece gelir. Kaleyi Kader Çarkı ile savunacağız. Önce gün, sonra gece.' },
   { id: 'spin', text: 'Çarkı çevir. Her çevirme biraz altın ister. (Boşluk tuşu da olur.)', target: () => BTN_SPIN, done: (s) => s.stats.spins > 0, strict: true },
-  { id: 'reel', text: 'Bir hatta 3 aynı sembol ya da çarkın her yerinde 3+ asker sembolü bir asker çağırır. Altın para verir, kafatası bu geceki düşmanı güçlendirir.', target: () => REEL_RECT },
+  { id: 'reel', text: 'Hat yok: ızgaranın her yerinde 8 aynı asker sembolü (nadirlerde 7) o askeri çağırır. Kazananlar patlar, yenileri düşer. Kırmızı rünler üstündeki alameti katlar; altın para verir, kafatası laneti büyütür.', target: () => REEL_RECT },
   { id: 'more', text: 'Yedeğe bir asker gelene kadar çevirmeye devam.', target: () => BTN_SPIN, done: (s) => benched(s) || placed(s), skip: broke },
   { id: 'pick', text: 'Yedekteki askere tıkla.', target: () => BENCH_RECT, done: (s) => placed(s), skip: (s) => !benched(s) && !placed(s) },
   { id: 'place', text: 'Şimdi kalede parlayan bir yuvaya tıkla: Sur okçulara, Kapı kalkanlılara, Avlu herkese uygun.', target: () => SCENE_RECT, done: (s) => placed(s), skip: (s) => !benched(s) && !placed(s) },
-  { id: 'die', text: 'Bu senin Kader Zarın. Günde bir kez at: çıkan sembol bir sonraki çevirmede çarkın tam ortasına oturur.', target: () => BTN_DIE, done: (s) => s.dieThrown, strict: true },
-  { id: 'fate', text: 'Orta hücre dört hatta birden sayılır. Şimdi çevir ve zarın işini gör.', target: () => BTN_SPIN, done: (s) => !s.fate, skip: broke },
+  { id: 'die', text: 'Bu senin Kader Zarın. Günde bir kez at: çıkan sembol bir sonraki çevirmede ızgaraya 4 kez mühürlenir.', target: () => BTN_DIE, done: (s) => s.dieThrown, strict: true },
+  { id: 'fate', text: 'Dört mühürlü sembol kazanmayı kolaylaştırır. Şimdi çevir ve zarın işini gör.', target: () => BTN_SPIN, done: (s) => !s.fate, skip: broke },
   { id: 'heir', text: 'Kral düşerse zar varise geçer; ölürken bir yüzünü daha güçlü bir sembolle kazırsın.' },
   { id: 'night', text: 'Hazırsan geceyi başlat. Gece askerler kendi savaşır; sen yalnız Ferman okursun.', target: () => BTN_NIGHT, done: (s) => s.phase !== 'day', strict: true },
   { id: 'edict', text: 'Zor anda FERMAN: her gece bir kez. Şafak sökünce bir rölik seçip yeni güne başlarsın. Kolay gelsin, hükümdarım!', target: () => BTN_NIGHT },

@@ -38,6 +38,9 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   if (bonuses.length) lines.push(`Güçlü: ${bonuses.join(' · ')}`);
   if (def.role === 'melee') lines.push('Sadece kapıda ve avluda savaşır.');
   if (def.upkeepKingDamage) lines.push(`Her gece krala ${def.upkeepKingDamage} hasar verir (lanet bedeli).`);
+  if (def.auraAll) lines.push('Etkisi her bölgeye ulaşır.');
+  if (def.killGrow && u.kills) lines.push(`Öldürdüğü: ${Math.min(10, u.kills)} (+%${Math.round(def.killGrow * Math.min(10, u.kills) * 100)} saldırı)`);
+  if (def.quirk) lines.push(def.quirk);
   if (u.slot !== 'bench' && !st.active) lines.push('Burada savaşamaz!');
   if (u.slot === 'bench') lines.push('Yedekte: savaşmaz.');
   lines.push(`Satış: ${g.balance.sellValue[u.tier] ?? 0} altın`);
@@ -75,13 +78,15 @@ export function symbolInfo(g: Game, id: SymbolId): Info {
   const gild = g.state.gilded[id] ?? 0;
   const lines: string[] = [];
   if (sym.kind === 'unit' && sym.unit) {
-    lines.push(`${b.clusterSize}+ tane: ${g.reg.unit(sym.unit).name} çağırır.`);
-    lines.push(`Hat: ${g.reg.unit(sym.lineUnit ?? sym.unit).name} ★${b.lineTier}.`);
+    const n = g.need(id);
+    lines.push(`${n}+ tane: ${g.reg.unit(sym.unit).name} çağırır.`);
+    lines.push(`${n + 2}+ daha güçlü, ${n + 4}+ tane ★2. Rünler katlar.`);
+    if (id === 'crown') lines.push(`${b.stormCrowns}+ taç: Lanet Fırtınası (${b.stormSpins} bedava çevirme).`);
   } else if (sym.kind === 'gold') {
-    lines.push(`Her biri ${b.coinGold} altın, hat ${b.coinLineGold} altın.`);
+    lines.push(`${b.coinCount}+ tane: ${b.coinPay.join(' / ')} altın (${b.coinCount} / ${b.coinCount + 2} / ${b.coinCount + 4}+).`);
   } else {
-    lines.push('Lanet: bu gece düşmanların canı artar.');
-    if (sym.lineUnit) lines.push(`Hat: ${g.reg.unit(sym.lineUnit).name} çağırır.`);
+    lines.push(`Patlamaz. ${b.skullCount}+ tane: lanet, düşmanlar güçlenir.`);
+    if (sym.lineUnit) lines.push(`${b.winCount}+ tane: ${g.reg.unit(sym.lineUnit).name} uyanır.`);
   }
   lines.push(`Çarkta ${count} tane${gild ? ` (${gild} varaklı)` : ''}.`);
   return { title: sym.name, lines, color: sym.kind === 'curse' ? 'red' : sym.kind === 'gold' ? 'gold' : undefined };

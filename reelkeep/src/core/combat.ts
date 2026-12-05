@@ -36,7 +36,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     if (!u.alive || u.slot === 'bench') continue;
     const def = reg.unit(u.def);
     if (def.role === 'support') continue; // banners only lift the others
-    const st = effectiveStats(def, u.tier, u.slot, b, m);
+    const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
     const lifted = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
     const atk = s.tick < s.buff.untilTick ? Math.round(lifted * (1 + s.buff.atk)) : lifted;
     if (!st.active) continue;
@@ -64,11 +64,14 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       if (target) {
         const hits = def.role === 'splash'
           ? living().filter((e) => Math.abs(e.x - target.x) <= (def.splash ?? 0))
-          : [target];
+          : def.pierce ? inRange.slice(0, def.pierce) : [target];
         for (const e of hits) {
           const dmg = Math.max(1, atk - (reg.enemy(e.def).armor ?? 0));
+          const wasAlive = e.hp > 0;
           e.hp -= dmg;
           bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg });
+          if (def.slow) { e.slowUntil = s.tick + 3 * TICKS_PER_SECOND; e.slowBy = def.slow; }
+          if (def.killGrow && wasAlive && e.hp <= 0) u.kills = (u.kills ?? 0) + 1;
         }
         acted = true;
       }
@@ -132,7 +135,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       bus.emit({ type: 'bossFrenzy', eid: e.eid });
     }
     const rage = e.frenzy ? 2 : 1;
-    const speed = def.speed * (e.frenzy ? 1.5 : 1);
+    const slowed = e.slowUntil !== undefined && s.tick < e.slowUntil ? 1 - (e.slowBy ?? 0) : 1;
+    const speed = def.speed * (e.frenzy ? 1.5 : 1) * slowed;
 
     let stopX: number;
     let target: { kind: 'unit'; unit: UnitInstance } | { kind: 'gate' } | { kind: 'king' };

@@ -19,7 +19,7 @@ function randomCommand(g: Game, r: Rng): Command {
     case 5: return { type: 'sell', uid: anyUid() };
     case 6: return { type: 'forgeBuy', index: r.int(4) };
     case 7: return r.next() < 0.5 ? { type: 'forgeRemove', symbol: sym() } : { type: 'forgeGild', symbol: sym() };
-    case 8: return { type: 'chooseRelic', index: r.int(4) };
+    case 8: return r.next() < 0.5 ? { type: 'chooseRelic', index: r.int(4) } : { type: 'pickOdd', index: r.int(3) };
     case 9: { const k = r.int(3); return k === 0 ? { type: 'edict' } : k === 1 ? { type: 'gamble' } : { type: 'throwDie' }; }
     case 10: return s.units.some((u) => u.slot !== 'bench') && r.next() < 0.3 ? { type: 'startNight' } : { type: 'spin' };
     default: return { type: 'advance', ticks: 1 + r.int(40) };
@@ -43,7 +43,7 @@ function checkInvariants(g: Game, where: string) {
   for (const e of s.enemies) expect(Number.isFinite(e.hp) && Number.isFinite(e.x), `${ctx}: enemy`).toBe(true);
   expect(new Set(s.units.map((u) => u.uid)).size, `${ctx}: duplicate uid`).toBe(s.units.length);
   expect(Object.values(s.pool).every((n) => n >= 0), `${ctx}: pool`).toBe(true);
-  expect(s.grid.length).toBe(9);
+  expect(s.grid.length).toBe(30);
 }
 
 describe('fuzz', () => {

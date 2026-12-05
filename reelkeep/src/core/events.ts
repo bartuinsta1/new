@@ -1,16 +1,24 @@
 // The event network. Core logic emits these; the renderer, audio, analytics
 // and tests listen. Listeners never change game state — they only react.
 
+import type { Rune, Tumble } from './reel';
 import type { EdictId, EnemyId, Phase, RelicId, Slot, SymbolId, UnitId } from './types';
 
 export type GameEvent =
-  | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean; fate?: SymbolId }
+  | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean; fate?: SymbolId; sealed: number[]; runes: Rune[]; tumbles: Tumble[]; storm: boolean }
   | { type: 'dieThrown'; face: number; symbol: SymbolId }
   | { type: 'streakBonus'; streak: number; gold: number }
   | { type: 'gambled'; won: boolean; stake: number; wager: number }
-  | { type: 'lineWon'; line: number[]; symbol: SymbolId }
-  | { type: 'clusterWon'; symbol: SymbolId; count: number }
-  | { type: 'unitSummoned'; uid: number; def: UnitId; tier: number; source: 'line' | 'cluster' }
+  /** a symbol won this spin: its points (tumbles summed), the omen runes that multiplied them */
+  | { type: 'symbolWon'; symbol: SymbolId; points: number; mult: number; runes: number[] }
+  /** a rune whose omen did not win fades; a big one (×5+) feeds the curse */
+  | { type: 'runeFizzled'; cell: number; omen: SymbolId; mult: number; curse: boolean }
+  | { type: 'stormStarted'; spins: number }
+  | { type: 'oddOffered'; pair: string }
+  | { type: 'oddPicked'; pair: string; index: number }
+  | { type: 'stormExtended'; spins: number; left: number }
+  | { type: 'stormEnded'; mult: number }
+  | { type: 'unitSummoned'; uid: number; def: UnitId; tier: number; source: 'grid' | 'odd' }
   | { type: 'unitAutoSold'; def: UnitId; tier: number; gold: number }
   | { type: 'unitMerged'; uid: number; def: UnitId; tier: number; consumed: number[] }
   | { type: 'unitPlaced'; uid: number; from: Slot; to: Slot }

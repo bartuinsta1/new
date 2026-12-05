@@ -4,7 +4,7 @@ import { DEFAULT_DIE, engraveDie, inheritOffers, loadDynasty, newDynasty, runOpt
 import { Game } from '../src/core/game';
 
 describe('Kader Zarı (the ruler\'s die)', () => {
-  it('lands on one of its faces and that symbol takes the centre cell of the next spin', () => {
+  it('lands on one of its faces and that symbol is sealed into four cells of the next spin', () => {
     for (let seed = 1; seed < 30; seed++) {
       const g = new Game(seed);
       g.state.gold = 99;
@@ -15,9 +15,10 @@ describe('Kader Zarı (the ruler\'s die)', () => {
       expect(seen).toEqual([face]);
       expect(DEFAULT_DIE).toContain(face);
       let spunFate: string | undefined;
-      g.bus.on('spun', (e) => (spunFate = e.fate));
+      let sealed: string[] = [];
+      g.bus.on('spun', (e) => { spunFate = e.fate; sealed = e.sealed.map((i) => e.grid[i]!); });
       g.dispatch({ type: 'spin' });
-      expect(g.state.grid[4]).toBe(face);
+      expect(sealed).toEqual([face, face, face, face]);
       expect(spunFate).toBe(face);
       expect(g.state.fate).toBeNull();
     }
@@ -43,7 +44,7 @@ describe('Kader Zarı (the ruler\'s die)', () => {
     g.dispatch({ type: 'spin' });
     const r = Game.replay(g.bugReport());
     expect(r.state.grid).toEqual(g.state.grid);
-    expect(r.state.grid[4]).toBe('crown');
+    expect(r.state.grid).toHaveLength(30);
   });
 
   it('is inherited: the heir carves a symbol over the weakest face', () => {

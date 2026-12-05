@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -352,6 +352,11 @@ canvas.addEventListener('click', (e) => {
     }
   }
   if (s.phase === 'victory' || s.phase === 'defeat') return toTitle();
+  if (s.phase === 'day' && s.oddChoice && !s.relicChoices.length && !fx.reel.busy() && p.y < SCENE_H) {
+    const j = [0, 1].find((k) => inRect(oddCardRect(k), p.x, p.y));
+    if (j !== undefined) game.dispatch({ type: 'pickOdd', index: j });
+    return;
+  }
   if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
     const j = s.relicChoices.findIndex((_, k) => inRect(relicCardRect(k), p.x, p.y));
     if (j >= 0) game.dispatch({ type: 'chooseRelic', index: j });
@@ -499,7 +504,7 @@ function frame(now: number) {
   fx.update(dt);
   if (world) {
     const st = game.state;
-    const modal = st.phase === 'day' && (ui.forgeOpen || st.relicChoices.length > 0);
+    const modal = st.phase === 'day' && (ui.forgeOpen || st.relicChoices.length > 0 || (!!st.oddChoice && !fx.reel.busy()));
     world.moodTarget = paused || st.phase === 'victory' || st.phase === 'defeat' ? 1 : modal ? 0.6 : 0;
   }
   world?.render(dt, ui);

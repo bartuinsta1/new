@@ -13,14 +13,18 @@ export interface EffectiveStats {
   active: boolean;
 }
 
-export function effectiveStats(def: UnitDef, tier: number, slot: Slot, b: Balance, m: Modifiers = NO_MODS): EffectiveStats {
+/** Most kills a unit that grows on kills counts. */
+export const KILL_GROW_CAP = 10;
+
+export function effectiveStats(def: UnitDef, tier: number, slot: Slot, b: Balance, m: Modifiers = NO_MODS, u?: Pick<UnitInstance, 'kills'>, curse = 0): EffectiveStats {
   const mult = Math.pow(b.tierMultiplier, tier - 1);
   const bonus = slot === 'bench' ? undefined : def.zoneBonus[slot];
   const relicZone = slot === 'bench' ? undefined : m.zone[slot];
   const relicRole = slot === 'bench' ? undefined : m.role[def.role];
   const sum = (k: 'hp' | 'atk' | 'range') => (bonus?.[k] ?? 0) + (relicZone?.[k] ?? 0) + (relicRole?.[k] ?? 0);
   const maxHp = Math.round(def.hp * mult * (1 + sum('hp')));
-  const atk = Math.round(def.atk * mult * (1 + sum('atk')));
+  const odd = (def.curseAtk ?? 0) * curse + (def.killGrow ?? 0) * Math.min(KILL_GROW_CAP, u?.kills ?? 0);
+  const atk = Math.round(def.atk * mult * (1 + sum('atk') + odd));
   const range = def.role === 'melee' ? b.meleeReach : def.range + sum('range');
   const active =
     slot !== 'bench' && (def.role !== 'melee' || slot === 'gate' || slot === 'courtyard');
@@ -40,8 +44,9 @@ export function zoneAura(units: readonly UnitInstance[], slot: Slot, reg: Regist
   if (slot === 'bench') return 0;
   let a = 0;
   for (const u of units) {
-    if (u.slot !== slot || !u.alive) continue;
+    if (u.slot === 'bench' || !u.alive) continue;
     const d = reg.unit(u.def);
+    if (u.slot !== slot && !d.auraAll) continue;
     if (d.role === 'support' && d.aura) a += d.aura * u.tier;
   }
   return a * (1 + m.auraBoost);

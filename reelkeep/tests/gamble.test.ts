@@ -59,12 +59,14 @@ describe('double or nothing', () => {
 });
 
 describe('hot streak', () => {
-  it('pays 1 extra gold per winning spin in a row (capped) and resets on a dud', () => {
+  it('pays 1 extra gold per summoning spin in a row (capped) and resets on a dud', () => {
     const g = new Game(5, C);
     let prev = 0;
-    g.bus.on('streakBonus', (e) => { expect(e.gold).toBe(Math.min(e.streak - 1, 4)); });
+    g.bus.on('streakBonus', (e) => { expect(e.gold).toBe(Math.min(e.streak - 1, 2)); });
     for (let i = 0; i < 30; i++) {
       g.state.gold = 99;
+      if (g.state.oddChoice) g.dispatch({ type: 'pickOdd', index: 0 });
+      g.state.storm = null;
       g.dispatch({ type: 'spin' });
       const s = g.state.streak;
       expect(s === 0 || s === prev + 1).toBe(true);

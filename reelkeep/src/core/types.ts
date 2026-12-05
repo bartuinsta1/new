@@ -1,6 +1,8 @@
 // Shared types for the whole game. Core logic, data, renderer and tests all
 // speak in these shapes. Nothing here knows about the DOM or about art.
 
+import type { Rune } from './reel';
+
 export type SymbolId = string;
 export type UnitId = string;
 export type EnemyId = string;
@@ -19,8 +21,10 @@ export interface SymbolDef {
   kind: SymbolKind;
   /** For kind 'unit': which unit a match summons. */
   unit?: UnitId;
-  /** Unit summoned by a full line of this symbol, if different from `unit` (e.g. skull → revenant). */
+  /** Unit summoned by a curse symbol's win (e.g. skull → revenant). */
   lineUnit?: UnitId;
+  /** How many on the grid win; rare symbols need fewer (default balance.winCount). */
+  need?: number;
   /** Blacksmith price. Symbols without a price are never offered. */
   price?: number;
   /** Whether the Blacksmith may gild this symbol. */
@@ -50,6 +54,23 @@ export interface UnitDef {
   hero?: boolean;
   /** King damage taken at the start of every night while this unit is alive (curse cost). */
   upkeepKingDamage?: number;
+  // ---- odd units (Tuhaf Birleşimler): small quirks
+  /** attack +this fraction per curse stack */
+  curseAtk?: number;
+  /** attack +this fraction per enemy it has finished off (kept all run, capped at 10) */
+  killGrow?: number;
+  /** a hit slows the enemy by this fraction for 3 seconds */
+  slow?: number;
+  /** a shot hits this many enemies in range */
+  pierce?: number;
+  /** support aura that lifts every zone, not only its own */
+  auraAll?: boolean;
+  /** gold taken at dawn while this unit is placed (a usurer's interest) */
+  upkeepGold?: number;
+  /** a funny line shown under the stats */
+  quirk?: string;
+  /** odd units are never offered by the reel, only by a pairing */
+  odd?: boolean;
   zoneBonus: Partial<Record<ZoneId, ZoneBonus>>;
   sprite: SpriteKey;
 }
@@ -122,18 +143,24 @@ export interface Balance {
   tierMultiplier: number; // hp/atk multiplier per tier above 1
   maxTier: number;
   sellValue: number[]; // index = tier
-  coinGold: number; // gold per coin symbol on the grid
-  coinLineGold: number;
+  winCount: number; // this many of one symbol anywhere on the grid wins
+  coinCount: number; // coins win with fewer: this many anywhere
+  coinPay: number[]; // gold for a coin win of coinCount / +2 / +4 or more
+  skullCount: number; // this many skulls on the final grid bring their curse (2, +1 per extra skull)
+  summonCap: number; // most units one symbol can summon in a spin
+  fateCells: number; // cells the thrown die's face is sealed into
+  stormCrowns: number; // crowns on a fresh grid that start a Curse Storm
+  stormSpins: number; // free spins a storm gives
+  stormRetrigger: number; // crowns during a storm that add more spins
+  stormExtra: number;
   curseHpPerStack: number; // enemy hp multiplier added per curse stack
-  clusterSize: number; // this many of a symbol anywhere = 1 tier-1 unit
-  lineTier: number; // tier of the unit a full line summons
   startingPool: Record<SymbolId, number>;
   forgeOffers: number; // symbols offered by the Blacksmith each day
   forgeRemoveBase: number;
   forgeRemoveStep: number; // removal gets this much pricier every time
   forgeGildBase: number;
   forgeGildStep: number;
-  gildWeight: number; // a gilded symbol counts as this many for clusters and coins
+  gildWeight: number; // a gilded symbol counts as this many toward a win
   minPoolSize: number; // the reel never holds fewer symbols than this
   relicChoices: number; // relics offered after each night
   endlessGrowth: number; // extra enemy hp per endless night
@@ -167,7 +194,19 @@ export interface RelicDef {
   desc: string;
   effects: RelicEffect[];
   sprite: SpriteKey;
+  /** only granted by an odd pairing, never offered at dawn */
+  odd?: boolean;
 }
+
+/** Two unrelated symbols that won in the same spin: pick one of two odd rewards. */
+export interface OddPairDef {
+  id: string;
+  symbols: [SymbolId, SymbolId];
+  /** the Lord of the Reel's comment */
+  line: string;
+  options: [OddOption, OddOption];
+}
+export type OddOption = { unit: UnitId } | { relic: RelicId };
 
 export type EdictEffect =
   | { type: 'rally'; atk: number; seconds: number } // full heal + atk buff
@@ -188,6 +227,7 @@ export interface Content {
   enemies: EnemyDef[];
   nights: NightDef[];
   relics: RelicDef[];
+  oddPairs: OddPairDef[];
   edicts: EdictDef[];
   balance: Balance;
 }
@@ -204,6 +244,8 @@ export interface UnitInstance {
   hp: number;
   cd: number; // ticks until next action
   alive: boolean; // false = fell this night; revives at dawn
+  /** enemies finished off (units that grow on kills) */
+  kills?: number;
 }
 
 export interface EnemyInstance {
@@ -214,6 +256,9 @@ export interface EnemyInstance {
   maxHp: number;
   cd: number;
   frenzy?: boolean;
+  /** tick until which the enemy is slowed, and by how much */
+  slowUntil?: number;
+  slowBy?: number;
 }
 
 export interface PendingSpawn {
@@ -248,14 +293,22 @@ export interface RunState {
   pool: Record<SymbolId, number>;
   /** How many of each pool symbol are gilded (always <= pool count). */
   gilded: Record<SymbolId, number>;
-  grid: SymbolId[]; // 9 cells, row-major
+  grid: SymbolId[]; // 6×5 cells, row-major (the grid as the last spin left it)
   gridGilded: boolean[];
+  /** Curse Runes still lying on the grid from the last spin */
+  runes: Rune[];
+  /** Curse Storm: free spins left and the multiplier built up so far */
+  storm: { left: number; mult: number; extended: number } | null;
   offers: ForgeOffer[];
   forgeRemoves: number;
   forgeGilds: number;
   relics: RelicId[];
   /** Non-empty = the player must pick one before spinning, forging or starting the night. */
   relicChoices: RelicId[];
+  /** An odd pairing waiting for the player's pick (blocks like relicChoices). */
+  oddChoice: string | null;
+  /** odd pairings already found this run (each shows once) */
+  oddsFound: string[];
   edict: EdictId;
   edictUsed: boolean;
   /** Kader Zarı: the ruler's six-faced die, one symbol per face (inherited through the dynasty). */
@@ -296,6 +349,7 @@ export type Command =
   | { type: 'edict' }
   | { type: 'throwDie' }
   | { type: 'gamble' }
+  | { type: 'pickOdd'; index: number }
   | { type: 'continueEndless' };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

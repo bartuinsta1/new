@@ -51,7 +51,7 @@ export function modifiers(relics: readonly RelicId[], reg: Registry): Modifiers 
 
 /** Pick up to n distinct relics the player does not own yet. */
 export function rollRelicChoices(rng: Rng, reg: Registry, owned: readonly RelicId[], n: number): RelicId[] {
-  const left = reg.content.relics.map((r) => r.id).filter((id) => !owned.includes(id));
+  const left = reg.content.relics.filter((r) => !r.odd).map((r) => r.id).filter((id) => !owned.includes(id));
   const out: RelicId[] = [];
   while (out.length < n && left.length) out.push(left.splice(rng.int(left.length), 1)[0]!);
   return out;

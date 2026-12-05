@@ -76,6 +76,16 @@ const LOOKS: Record<string, Look> = {
   'unit.revenant': { skin: P.bone, helm: 'skull', helmC: P.purpleS, eyes: 'glow', eyeC: '#ff4a4a', body: P.purpleS, bodyS: '#3a2350', trim: P.redS, weapon: 'sword', weaponC: '#9c8f86', back: 'tatters', backC: P.purpleS, feet: P.black },
   'unit.bannerman': { skin: P.skin, helm: 'round', helmC: P.steel, eyes: 'cute', blush: true, body: P.blue, bodyS: P.blueS, trim: P.gold, emblem: 'tower', belt: P.brownS, weapon: 'banner', feet: P.dark },
   'unit.catapult': { skin: P.skin, helm: 'none', eyes: 'none', body: P.wood, bodyS: P.woodS, feet: P.woodS, machine: 'catapult', scale: 1.15 },
+  // ---- odd units (Tuhaf Birleşimler)
+  'unit.penitent': { skin: P.bone, helm: 'none', eyes: 'hollow', body: P.boneS, bodyS: '#9c8f76', trim: P.purple, robe: true, weapon: 'lantern', feet: P.boneS },
+  'unit.heretic': { skin: P.skin, helm: 'mitre', helmC: P.black, eyes: 'angry', beard: '#8a8072', body: P.wine, bodyS: '#5e1f31', trim: P.redS, emblem: 'skull', robe: true, weapon: 'crossstaff', weaponC: '#6f6474', feet: P.black },
+  'unit.leaky': { skin: P.skin, helm: 'pointy', helmC: P.plague, eyes: 'cute', blush: true, hair: P.ginger, body: P.plague, bodyS: P.plagueS, trim: P.gold, emblem: 'star', robe: true, belt: P.brownS, weapon: 'flask', weaponC: '#9fe07a', feet: P.plagueS },
+  'unit.flask_cat': { skin: P.skin, helm: 'none', eyes: 'none', body: P.wood, bodyS: P.woodS, feet: P.woodS, machine: 'catapult', scale: 1.1 },
+  'unit.usurer': { skin: P.skin, helm: 'cap', helmC: P.wine, eyes: 'angry', beard: '#b8a98a', body: P.gold, bodyS: P.goldS, trim: P.wine, belt: P.brownS, weapon: 'mace', off: 'buckler', offC: P.gold, offE: P.wine, feet: P.dark, scale: 1.08 },
+  'unit.vain_ghoul': { skin: P.plague, helm: 'crown', helmC: P.gold, eyes: 'glow', eyeC: '#b6ff8a', body: P.purple, bodyS: P.purpleS, trim: P.gold, weapon: 'greatsword', back: 'cape', backC: P.wine, feet: P.black },
+  'unit.weeping': { skin: P.skin, helm: 'great', helmC: P.steelS, plume: P.blue, eyes: 'hollow', body: P.steel, bodyS: P.steelS, trim: P.blueS, emblem: 'tower', weapon: 'sword', back: 'cape', backC: P.blueS, feet: P.dark },
+  'unit.poet': { skin: P.skin, helm: 'bandana', helmC: P.red, eyes: 'cute', blush: true, hair: P.hair, body: P.red, bodyS: P.redS, trim: P.gold, belt: P.gold, weapon: 'staff', back: 'cape', backC: P.gold, feet: P.redS },
+  'unit.princess': { skin: P.skin, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, hair: P.ginger, body: '#e88bb0', bodyS: '#b85f85', trim: P.gold, robe: true, weapon: 'bow', back: 'quiver', backC: P.gold, feet: '#b85f85' },
 
   // ---- the ruler (one look per generation, cycling; see rulerLook)
   'unit.ruler0': { skin: P.skin, beard: P.hair, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, body: P.wine, bodyS: '#5e1e33', trim: P.gold, emblem: 'tower', robe: true, weapon: 'mace', weaponC: P.gold, back: 'cape', backC: P.red, feet: P.black, scale: 1.12 },

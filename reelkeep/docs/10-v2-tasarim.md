@@ -43,6 +43,20 @@ Mekanik türün ortak dili alınıyor: her yerde sayım, düşme ve çarpan. Gat
   8'e ulaşmayı kolaylaştırır.
 - **Mühür (şanssızlık sayacı):** dolarsa bir sonraki çevirme kesin bir kazançla gelir.
 
+- **Uygulanan ayarlar (0. aşama, bot dengesiyle):**
+  - Yaygın birimler (kalkan, mızrak, yay) 8+, nadirler (kılıç, haç, şişe, taş, sancak) 7+, taç 5+
+    adette kazanır. Güç puanı: eşik → 1, eşik+2 → 2, eşik+4 → 3 (doğrudan ★2).
+  - Yalnızca birim sembolleri patlar ve düşmeyi başlatır. **Altın ve kafatası patlamaz**, son
+    ızgarada sayılır: 5+ altın 2 / 4 / 8 altın verir; 5+ kafatası lanet getirir (5 → 2, sonra +1).
+    Zincirler bu yüzden ızgarayı altın ve kafatasıyla doldurur: büyük zincir, büyük kese ve lanet.
+  - Rünlerin alameti yalnızca birim sembolüdür. **Altın hiçbir zaman katlanmaz** (altın çevirme
+    satın alır; katlanmış altın sonsuz çevirme demekti).
+  - Kazanamayan rünlerden yalnızca **×5 ve üstü** lanet besler (her biri +1).
+  - Fırtına: 5+ taç. En çok iki kez uzar; birikmiş çarpan ×25'te durur.
+  - Seri bonusu yalnızca birim çağıran çevirmeleri sayar, en çok +2 altın.
+  - Yedek taşarsa giden, en zayıf (en düşük ★, en çok kopyası olan, en eski) birimdir.
+  - Bot kazanma oranı: %60,5 (v1: %64).
+
 ### Tuhaf Birleşimler (TFT gibi beklenmedik seçimler)
 
 Aynı çevirmede **birbiriyle alakasız iki sembol** birlikte kazanırsa (ör. kafatası + haç, iksir +

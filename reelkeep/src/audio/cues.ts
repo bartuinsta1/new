@@ -27,8 +27,12 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
   switch (e.type) {
     case 'spun': return 'spin';
     case 'dieThrown': case 'streakBonus': case 'gambled': return null; // sound pass comes last
-    case 'lineWon': return 'line';
-    case 'clusterWon': return 'cluster';
+    case 'symbolWon': return e.mult > 1 ? 'line' : 'cluster';
+    case 'runeFizzled': return 'curse';
+    case 'stormStarted': case 'stormExtended': return 'jackpot';
+    case 'stormEnded': return null;
+    case 'oddOffered': return 'relic';
+    case 'oddPicked': return 'relicPick';
     case 'unitSummoned': return 'summon';
     case 'unitAutoSold': return 'sell';
     case 'unitMerged': return 'merge';

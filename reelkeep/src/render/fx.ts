@@ -47,10 +47,7 @@ export class Fx {
       this.winCells.clear();
       this.winAge = 0;
     });
-    bus.on('lineWon', (e) => {
-      // the reel show flashes crown / skull lines when they are revealed
-      e.line.forEach((i) => this.winCells.add(i));
-    });
+
     bus.on('unitSummoned', (e) => this.pop.set(e.uid, 0));
     bus.on('phaseChanged', () => (this.phaseAge = 0));
     bus.on('unitFell', (e) => {
