@@ -78,3 +78,9 @@ Alır almaz borsaya emirleri koy:
 ### 3 saat kontrolü (22:08 TR)
 - XPL (Binance verisi, girişten beri 5 dk mumlar): son **0,02520** → **+0,44 $**. En yüksek 0,02774 (stop 0,033'e uzak), en düşük 0,02438 (o an +1,08 $).
 - EVAA ve RITUAL: veri bu ortamdan alınamadı (MEXC kapalı, Binance'te yok) → ekran görüntüsü bekleniyor.
+- Ekran görüntüleri (22:31 TR):
+  - EVAA (Binance perp): **0,6004** (gün +%28,8) → **-4,20 $** (fiyat girişin %21 üstünde). Tasfiye 0,73'e %22 kaldı. Stop konmamıştı.
+  - RITUAL (Coinbase USDC): **0,05433** → **-1,07 $**. Stop 0,068 girişten sonra aşıldı mı günlük mumdan doğrulanamadı.
+  - XPL: **0,02514** → **+0,49 $**.
+  - **Toplam: ≈ -4,78 $** (30 $ marj üzerinden %-16).
+- Ders: EVAA'da tam uyarılan şey oldu — çöküş sonrası coinde 3 saatte %+29 sıçrama (short squeeze). Stopsuz short = en büyük hata. Düşüş trendi en net olan (XPL) tek kârlı olan.
