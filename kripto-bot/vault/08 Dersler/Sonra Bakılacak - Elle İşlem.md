@@ -84,3 +84,14 @@ Alır almaz borsaya emirleri koy:
   - XPL: **0,02514** → **+0,49 $**.
   - **Toplam: ≈ -4,78 $** (30 $ marj üzerinden %-16).
 - Ders: EVAA'da tam uyarılan şey oldu — çöküş sonrası coinde 3 saatte %+29 sıçrama (short squeeze). Stopsuz short = en büyük hata. Düşüş trendi en net olan (XPL) tek kârlı olan.
+- **KAPATILDI (22:35 TR):** EVAA -4,20 $ · RITUAL -1,07 $ · XPL +0,49 $ → **Toplam -4,78 $**
+
+## Sanal LONG'lar — 5 Ara ~22:40 TR (hepsi izole 10 $ marj × 2x)
+Piyasa: BTC 24s %-10,9 (dip 40.833, şimdi 43.248). Korku/Açgözlülük **9** (aşırı korku). Sebep: kuantum/şifreleme korkusu + kaldıraç tasfiyeleri, marjin çağrıları (Trump Media). Son haber: "Bitcoin 44.600'e toparlandı, OpenAI ve Anthropic şifreleme tehdidini küçümsedi".
+Not: botun kuralı (BTC 24s %-6 vetosu) bu alımları YASAKLIYOR — bu bilinçli bir kural dışı deneme. Üçü de BTC'ye bağlı, aslında tek bahis.
+
+| Coin | Giriş | Stop | Hedef |
+|---|---|---|---|
+| BTC | 43.248 | 40.500 (-%6,4 → -1,28 $) | 48.000 (+%11 → +2,20 $) |
+| ETH | 1.319,6 | 1.230 (-%6,8 → -1,36 $) | 1.500 (+%13,7 → +2,73 $) |
+| SOL | 56,54 | 51,50 (-%8,9 → -1,78 $) | 62,50 (+%10,5 → +2,11 $) |
