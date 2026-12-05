@@ -35,3 +35,9 @@ Alır almaz borsaya emirleri koy:
 - Elle işlemde en büyük risk kuralı esnetmek ("bu sefer farklı").
   Kurallar ancak her seferinde aynı uygulanırsa test sonuçlarına benzer sonuç verir.
 - Test sonucu küçük ama pozitifti (180 günde ~+28 $ / 75 $ kasa); "yüksek kârlılık" eşiğini geçmedi.
+
+## 5 Aralık 14:06 (TR) — EVAA/USDT (MEXC) long fikri
+- Fikir: "10,0060'dan long". Not: o an fiyat **0,5504**'tü (gün +%15,9); 10,0667 grafikteki imleç çizgisiydi.
+- Coin birkaç günde ~16–20 $ tepeden ~0,47'ye çökmüş (≈ %-97), sonra küçük sıçrama.
+- Bot kurallarına göre: BTC 24s %-15 → VETO. Ayrıca bot sadece spot işlem yapar, long/kaldıraç yok; MEXC'de de taramıyor.
+- 3 saat sonra (17:08 TR) tekrar bakılacak.
