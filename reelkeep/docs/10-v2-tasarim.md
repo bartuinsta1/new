@@ -1,0 +1,249 @@
+# Reelkeep v2: 8 saatlik tasarım
+
+Seçilenler: **Final:** Çarkın Efendisi · **Amaç:** Köyü koru, büyüt · **Kalıcı ilerleme:** Hükümdar
+karakterleri · **Bölümler:** Kuşatma senaryoları · **Güçlenme:** Sinerji etiketleri · **Ödül:** Hazine çarkı.
+
+Sonradan eklenen karar: **çark, Gates of Olympus mantığına geçiyor** (aşağıda 0. bölüm), içine
+kralın laneti, tuhaf birleşimler ve Undertale tadında bir mizah katılıyor.
+
+Bu belge hepsini tek bir oyun döngüsünde birleştirir. Rakamlar başlangıç değerleridir;
+denge testleriyle (otomatik bot oyunları) ayarlanır.
+
+## 0. Çark v2: Lanet Fırtınası (Gates of Olympus mantığı)
+
+Mekanik türün ortak dili alınıyor: her yerde sayım, düşme ve çarpan. Gates of Olympus'un görünüşü
+(Zeus, mücevherler, antik tema) **kopyalanmaz**; her şey bizim ortaçağ ve lanet dünyamızda.
+
+- **6×5 ızgara, hat yok.** Semboller çarktaki havuzdan (demirciyle değiştirilebilir) düşer.
+  Ekranda **8 veya daha fazla aynı birim sembolü** o birimi çağırır.
+- **Güç puanı ve kademeler.** Kazanç adet arttıkça güç puanı verir: 8-9 adet = 1 puan, 10-11 adet
+  = 2 puan, 12+ adet = 4 puan. Puan birime dönüşürken 1 puan = 1★, 3 puan = 2★, 9 puan = 3★ olur
+  (birleşme matematiğiyle aynı). Sembol başına en çok 3 birim çağrılır.
+- **Altın ve lanet.**
+  - 8+ altın sembolü altın verir: 8 adet 4 altın, 10 adet 7 altın, 12+ adet 12 altın.
+  - 4+ kafatası lanet getirir. Kafatası patlamaz, ızgarada kalır: lanet görünür durur.
+- **Düşme (zincir).** Kazanan semboller patlar, üstündekiler aşağı kayar, boşluğa yenileri
+  düşer. Kazanç bitene kadar sürer, tek çevirmede zincirleme kazançlar olur.
+- **Lanet Rünleri (kralın gücü ve laneti):**
+  - Çevirme sırasında kral asasını kaldırır, ızgaraya şimşekle kırmızı **Lanet Rünleri** düşer:
+    ×2, ×3, ×5, ×10, nadiren ×25.
+  - Her rünün üstünde bir **alamet** var: bir birim ya da altın sembolü. Bu, ödülün ipucu: o rün
+    yalnızca kendi alametinin kazancını katlar. Okçu alametli bir ×5 düştüyse "okçular gelirse
+    beşe katlanacak" demektir. Oyuncu ızgarayı okur, umutlanır.
+  - Çevirme bitince alameti kazanmış rünler toplanır ve o kazancın güç puanını çarpar. 1 puanlık
+    okçu ×3 ile 2★ okçu olur.
+  - **Bedeli:** alameti kazanmayan her rün sönerken krala **+1 lanet** bulaştırır ("lanet
+    beslenir"). Güç bedava değil; lanet yükseldikçe düşmanlar güçlenir.
+- **Fırtına (bedava çevirmeler).**
+  - 4+ **Taç** düşerse "Lanet Fırtınası" başlar: 5 bedava çevirme. Fırtına boyunca rün çarpanları
+    çevirmeden çevirmeye **birikir**.
+  - Fırtınada 3+ taç daha gelirse +3 çevirme.
+  - Boss gecelerinin sonunda Altın Fırtına bedava açılır (Hazine Çarkı kararının yerini alır).
+- **Kral zarı:** atılan yüzün sembolü bir sonraki çevirmede ızgaraya 4 adet olarak "mühürlenir",
+  8'e ulaşmayı kolaylaştırır.
+- **Mühür (şanssızlık sayacı):** dolarsa bir sonraki çevirme kesin bir kazançla gelir.
+
+### Tuhaf Birleşimler (TFT gibi beklenmedik seçimler)
+
+Aynı çevirmede **birbiriyle alakasız iki sembol** birlikte kazanırsa (ör. kafatası + haç, iksir +
+mancınık, kalkan + altın), Efendi bir "tuhaf birleşim" sunar: **iki garip birimden birini seç**.
+
+| Birleşim | Seçenek A | Seçenek B |
+|---|---|---|
+| Kafatası + Haç | **Pişman İskelet**: iyileştirir ama her iyileştirmede özür diler | **Aforoz Rahip**: lanet başına güçlenir |
+| İksir + Mancınık | **Patlak Simyacı**: alan hasarı, bazen kendine | **Şişe Mancınığı**: iksir fırlatır, iyileştirir |
+| Kalkan + Altın | **Tefeci Muhafız**: her gece 2 altın faiz ister, çok dayanıklı | **Altın Kapı**: kapıya altın kaplama, kapı +%40 can |
+| Kılıç + Kafatası | **Kendini Beğenmiş Hortlak**: düşman öldürdükçe büyür | **Ağlayan Şövalye**: düşmanları ağlatır (yavaşlatır) |
+| Yay + Taç | **Saray Şairi**: savaşmaz, şiir okur, tüm birimler +%10 | **Prenses Okçu**: tek okla iki düşman |
+
+Bunlar bir kez çıkan sürprizler. Koleksiyon ekranında "bulunan tuhaflıklar" olarak birikir.
+
+### Mizah tonu (Undertale tadı)
+
+- **Çarkın Efendisi konuşur:** Rün söndüğünde, büyük zincirde ya da kral yaralandığında ızgaranın
+  kenarında küçük, alaycı repliklerle konuşur: "Lanet tatlıdır, değil mi?", "Yine mi okçu? Tamam,
+  al bakalım." Dördüncü duvarı hafifçe yıkar: "Bu çevirmeyi kaydetmeyi düşündün mü? Ben
+  düşündüm."
+- **Birim açıklamaları ve düşman tanıtımları** ciddi değil, sevimli ve tuhaf: "Kalkanlı. Kalkanını
+  çok sever. Geceleri ona isim verir."
+- **Olaylar:** Ara sıra gündüz garip konuklar gelir: konuşan kafatası tüccarı, kapıyı yanlışlıkla
+  çalan yağmacı ("Ah pardon, yanlış kale"). Her biri küçük bir seçim ve ödülle gelir.
+- **Kural:** Mizah oyunu bölmez. Tek satır, hızlı okunur, tekrar etmesin diye her replik havuzdan
+  seçilir.
+
+## 1. Hikâye ve final: Çarkın Efendisi
+
+- Kader Çarkı bir lütuf değil, bir **anlaşma**. Hanedanın kurucusu, krallığı kurtarmak için çarkın
+  içindeki varlıkla, **Çarkın Efendisi** ile pazarlık yaptı: çark asker verir, karşılığında her
+  hükümdarın ruhu çarka bağlanır. Kral zarı, bu zincirin görünen ucudur.
+- Düşmanlar (yağmacılar, veba, kara şövalye) aslında Efendinin gönderdiği sınavlar. Her biri
+  hanedanı "borcunu ödemeye" zorlar.
+- **5 Zincir:** Her kazanılan sefer (koşu) bir zinciri kırar. Zincirler hanedan ekranında, çarkın
+  etrafında görünür. Her zincirle birlikte bir hikâye kartı açılır (intro kartlarının devamı).
+- **Final seferi:** 5 zincir kırılınca "Çarkın Efendisi" seferi açılır. Üç perdenin üstüne bir
+  dördüncü perde gelir: savaş alanının ortasında dev çark belirir. Boss'un sembolleri düşman çağırır,
+  oyuncunun çarkındaki hücreleri kilitler ve zarı çalar. Boss, çark hücrelerine vurularak yenilir.
+- **Gerçek son:** Efendi yenilir, zincir kırılır, köy (ne kadarı ayakta kaldıysa) sabaha uyanır.
+  Epilogda köyün büyüklüğü ve hükümdar görünür. Son jeneriğinden sonra sonsuz mod açılır.
+- Her hükümdar Efendiyi bir kez yendiğinde o hükümdarın kısa epilog kartı açılır (tamamlayıcılar için).
+
+## 2. Bir sefer (koşu) nasıl akar
+
+- **Uzunluk:** 3 perde × 4-5 gece ≈ 14 gece ≈ 35-45 dakika. Final seferi +1 perde (≈ 55 dk).
+- **Gündüz:** çevir, birim yerleştir, demirci, köy binası, kral zarı, katla.
+- **Gece:** otomatik savaş, ferman.
+- **Gece sonu:** Hazine Çarkı (bölüm 6), köy büyür, perde sonunda boss ve bir sonraki senaryonun seçimi.
+
+## 3. Bölümler: Kuşatma senaryoları
+
+Her perdenin başında **2 senaryodan biri** seçilir (tekrar oynanabilirlik ve karar). Her senaryo
+üç şeyi değiştirir: **hedef**, **kural** (değiştirici) ve gerekiyorsa **kale düzeni**.
+
+| Perde | Senaryo | Hedef | Kural |
+|---|---|---|---|
+| I | Yağmacı Baskını | 4 gece dayan, Yağmacı Baron'u devir | yok (öğretici perde) |
+| I | Hasat Konvoyu | her gece yoldan geçen arabayı köye ulaştır | araba korunursa +1 ev, +altın |
+| I | Köprü Başı | ilk 2 gece köprüyü tut | düşman köprüden tek sıra gelir; köprü yıkılırsa hepsi birden |
+| II | Hastalıklı Sis | Veba Anası'nı 5 gece içinde öldür | menzil −%30, rahipler +%50 |
+| II | Çan Kulesi | kule çanını sustur (çan kulesine ulaşan düşman) | çan çaldıkça düşmanlar hızlanır |
+| II | Arka Kapı | iki cephe | köy tarafından ikinci bir kapı açılır, ikinci yol |
+| III | Demir Yürüyüş | Kara Şövalye'yi devir | düşmanlar zırhlı (ilk darbe −%50) |
+| III | Yanan Köprü | 5 gece dayan | her gece bir ev yanma riski; söndürmek için birim ayır |
+| III | Son Nöbet | kral hiç hasar almasın | kral hasar alırsa hazine ödülü düşer |
+| IV | Çarkın Efendisi | finali kazan | yalnızca final seferinde |
+
+Kale düzeni değişikliği (köprü, ikinci kapı) en pahalı iş. Önce hedefler ve kurallar gelir, sonra
+düzenler.
+
+## 4. Amaç: Köyü koru, büyüt
+
+- **Evler:** Köy 3 evle başlar ve her kazanılan gecenin sabahı 1 ev büyür (şu anki görsel sistem).
+  Her evin canı var (30).
+- **Sızan düşman:** Kapıyı geçip kaleye ulaşan düşman önce **en yakın evi yakar**, sonra krala vurur.
+  Yanan ev sabah yıkıntı olarak kalır, onarmak altın ister.
+- **Vergi:** Her sabah 2 ev başına +1 altın. Köy büyüklüğü ekonominin parçası olur.
+- **Binalar:** Her 3 evde bir, köye 3 binadan biri seçilir (kalıcı, sefer boyu):
+  - Demirhane: birleşmede +1 kademe şansı %15.
+  - Kilise: Kutsal etiketi +1 sayılır.
+  - Ahır: Soylu birimler +%20 can.
+  - Ok Atölyesi: Avcı birimler +20 menzil.
+  - Meyhane: çevirme maliyeti −1.
+  - Pazar: demirci teklifleri +1.
+  - Mezarlık: kafatası sembolü 1 lanet yerine 0,5 (yukarı yuvarlanır).
+  - Kuyu: her sabah kapı +%10 onarılır.
+  - Gözcü Kulesi: gelecek 2 gecenin düşman ön izlemesi.
+- **Skor ve son:** Sefer sonunda köy nüfusu şan olarak sayılır; finalde ayakta kalan köy epilogda görünür.
+
+## 5. Kalıcı ilerleme: Hükümdarlar
+
+Her hükümdarın kendi başlangıç çarkı, zar yüzleri, pasifi ve oyun tarzı var. Hanedan sistemi
+korunur: seçtiğin hükümdar ölünce zar veliahda geçer (bir yüz kazınır).
+
+| Hükümdar | Tarz | Pasif | Başlangıç çarkı / zar | Kilidi |
+|---|---|---|---|---|
+| Berengar, Kalkan Kral | dengeli | kapı +%20 can | dengeli | baştan açık |
+| Isolde, Kumarbaz Kraliçe | kumar | katla 4 kez, seri bonusu ×2, günde 2 zar | fazla altın, çevirme +1 | 1 zafer |
+| Anselm, Rahip Kral | iyileştirme | Kutsal +1 sayılır, kafatası rahibe dönüşür | haç ağırlıklı | 50 iyileştirme |
+| Godric, Kuşatma Ustası | menzilli alan | kule +2 slot, kapı −%25 | mancınık + simyacı | 2 zafer |
+| Eira, Avcı Prenses | menzil | Avcı +1 sayılır, sur +2 slot | yay ağırlıklı | 3. perdeye ulaş |
+| Morgause, Nekromant | lanet | kafatası iskelet çağırır, ölen birim 1 kez kalkar | kafatası ağırlıklı | Lanetli Şövalye ile kazan |
+
+Her hükümdarın ilk zaferi ve ilk final zaferi ayrı başarım ve epilog kartı açar.
+
+## 6. Ödül: Hazine Çarkı → Lanet Fırtınası
+
+> Çark v2 ile birlikte Hazine Çarkı ayrı bir mini çark olmak yerine **Fırtına**'ya dönüşür (0.
+> bölüm). Aşağıdaki ağırlıklar, Fırtına'nın bitişinde açılan ödül sandığının içeriği olarak
+> kullanılır.
+
+Her gece sonunda bir sandık açılır ve **1×3'lük mini bir çark** döner. Çarkta 7 ödül sembolü var:
+
+| Sembol | Ağırlık | Ödül |
+|---|---|---|
+| Altın kesesi | 30 | 6-12 altın |
+| Yeni sembol | 22 | çarka seçmeli sembol (3'ten 1) |
+| Birim | 16 | yedeğe birim (mevcut sinerjilerden) |
+| Rölik | 12 | sıradan rölik (3'ten 1) |
+| Bina taşı | 10 | köy binası seçimi |
+| Lanet | 8 | +1 lanet ama sonraki ödül ×2 |
+| Taç (jackpot) | 2 | efsanevi rölik |
+
+- Üç aynı sembol: o ödülün en iyi sürümü (ör. 3 rölik = nadir rölik).
+- **Şans birikmesi:** Jackpot gelmeyen her çevirmede Taç ağırlığı +1 artar, gelince sıfırlanır.
+- **Yeniden çevirme:** 1 bedava, sonraki 5 altın.
+- **Lanetli çevirme:** +1 lanet karşılığında 2 ödül alınır.
+- **Boss geceleri:** Altın Sandık açılır, çarkta en az bir Taç garanti.
+- **Nadirlik:** röliklerin sıradan, nadir ve efsane sürümleri olur.
+
+## 7. Güçlenme matematiği: Sinerji etiketleri
+
+**Etiketler.** Her birimin 2 etiketi var. Sefer boyunca aynı etiketten 2, 4 ya da 6 birim sahadaysa
+bonus açılır (yedek sayılmaz):
+
+| Etiket | 2 | 4 | 6 |
+|---|---|---|---|
+| Demir | +%15 can | +%35 can | +%60 can, kapı hasarı −%30 |
+| Avcı | +%15 saldırı hızı | +%30 | +%50, okların %20'si ikiye bölünür |
+| Kutsal | iyileştirme +%25 | +%50 | ölen birim gecede 1 kez dirilir |
+| Kuşatma | alan hasarı +%25 | +%50 | alan +%50 genişler |
+| Soylu | kahraman şansı +%10 | +%20 | taç hattı 2 birim çağırır |
+| Halk | çevirme −1 altın | vergi ×2 | her Halk birimi +%5 tüm saldırı |
+| Lanetli | lanet başına +%3 saldırı | +%5 | +%8, lanet düşmanları güçlendirmez |
+
+**Birimler (16).** Mevcut 10 birim etiketlenir, 6 yeni birim eklenir:
+
+| Birim | Etiketler |
+|---|---|
+| Kalkanlı | Demir · Halk |
+| Mızrakçı | Demir · Halk |
+| Okçu | Avcı · Halk |
+| Şövalye | Demir · Soylu |
+| Rahip | Kutsal · Halk |
+| Simyacı | Kuşatma · Lanetli |
+| Mancınık | Kuşatma · Demir |
+| Sancaktar | Soylu · Kutsal |
+| Paladin | Kutsal · Soylu |
+| Lanetli Şövalye | Lanetli · Demir |
+| *Köylü Milis* (yeni) | Halk · Halk sayılır |
+| *Arbaletçi* (yeni) | Avcı · Demir |
+| *Cadı Avcısı* (yeni) | Avcı · Kutsal |
+| *Atlı* (yeni) | Soylu · Avcı |
+| *Mezar Kazıcı* (yeni) | Lanetli · Halk |
+| *Ateş Ustası* (yeni) | Kuşatma · Lanetli |
+
+**Birleşme kademeleri.** 3'e çıkıyor ve çarpanlar artık katlanıyor:
+
+| Kademe | 1★ | 2★ | 3★ |
+|---|---|---|---|
+| Can ve saldırı çarpanı | ×1 | ×1,9 | ×3,6 |
+
+3 tane 1★ birleşip 2★, 3 tane 2★ birleşip 3★ olur.
+
+**Düşman eğrisi.**
+- Sefer içinde: düşman canı ×(1 + 0,16 × (gece − 1)).
+- Perde katsayısı: I ×1, II ×1,7, III ×2,6, IV ×3,6.
+- Boss geceleri: ek ×1,4 sıçrama.
+
+Hedef eğri: iyi kurulmuş bir ordu perde başında %30-40 önde olmalı, perde sonunda başa baş
+gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeriz: rastgele oynayan bot
+1. perdeyi %50, 2. perdeyi %10 geçmeli.
+
+## 8. Süre hesabı
+
+- Sefer: 35-45 dk. İlk zafer genelde 3-4. seferde gelir.
+- 5 zincir (5 zafer) için kayıplarla birlikte yaklaşık 10-12 sefer gerekir. Final dahil **~7-9 saat**.
+- Sonrası: kalan hükümdarlar, her hükümdarla final, sonsuz mod ve başarımlar. Tamamlayıcılar için
+  15+ saat.
+
+## 9. Uygulama sırası
+
+0. **Çark v2:** 6×5 ızgara, düşme, Lanet Rünleri, Fırtına, kral zarı ve mühür uyarlaması; yeni
+   çark gösterisi ve alt panel; öğretici güncellemesi. Tuhaf birleşimler ve Efendinin replikleri.
+1. **Güç matematiği:** etiketler, 6 yeni birim, 3★ birleşme, düşman eğrisi. Testler ve bot dengesi.
+2. **Hazine Çarkı:** gece sonu mini çark, rölik nadirliği, şans birikmesi.
+3. **Köy:** ev canı, sızan düşmanın ev yakması, vergi, binalar.
+4. **Kuşatma senaryoları:** perde başında senaryo seçimi, önce hedefler ve kurallar, sonra köprü ve
+   ikinci kapı düzenleri.
+5. **Hükümdarlar:** seçim ekranı, 6 hükümdar, kilitler.
+6. **Final:** zincirler, Çarkın Efendisi perdesi, epilog, sonsuz mod.
+7. **Cila:** ses, son efektler, Steam (masaüstü sürüm, başarımlar, kayıt).
