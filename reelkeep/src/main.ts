@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -355,6 +355,7 @@ canvas.addEventListener('click', (e) => {
     return;
   }
   if (inRect(BTN_SPIN, p.x, p.y)) return void game.dispatch({ type: 'spin' });
+  if (game.state.wager > 0 && !ui.forgeOpen && !fx.reel.busy() && fx.gamble.age > 0.9 && inRect(BTN_GAMBLE, p.x, p.y)) return void game.dispatch({ type: 'gamble' });
   if (inRect(BTN_DIE, p.x, p.y)) return void game.dispatch({ type: 'throwDie' });
   if (inRect(BTN_FORGE, p.x, p.y)) {
     ui.selected = null;
@@ -415,6 +416,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Enter') game.dispatch({ type: 'startNight' });
   else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: 'edict' });
   else if (e.key === 'z' || e.key === 'Z') game.dispatch({ type: 'throwDie' });
+  else if ((e.key === 'k' || e.key === 'K') && !fx.reel.busy() && fx.gamble.age > 0.9) game.dispatch({ type: 'gamble' });
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
   else if (e.key === 'Delete' || e.key === 's' || e.key === 'S') sellSelected();
   else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {

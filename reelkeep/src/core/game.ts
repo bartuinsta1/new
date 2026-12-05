@@ -66,6 +66,9 @@ export class Game {
       die: [...DEFAULT_DIE],
       dieThrown: false,
       fate: null,
+      streak: 0,
+      wager: 0,
+      gambles: 0,
       buff: { atk: 0, untilTick: 0 },
       endless: false,
       units: [],
@@ -193,6 +196,8 @@ export class Game {
 
   dispatch(cmd: Command): CommandResult {
     const r = this.apply(cmd);
+    // a stake is only open right after the spin that won it
+    if (r.ok && cmd.type !== 'gamble' && cmd.type !== 'spin') { this.state.wager = 0; this.state.gambles = 0; }
     if (r.ok) {
       const last = this.log[this.log.length - 1];
       if (cmd.type === 'advance' && last?.type === 'advance') last.ticks += cmd.ticks;
@@ -240,6 +245,19 @@ export class Game {
         s.dieThrown = true;
         s.fate = s.die[face]!;
         this.bus.emit({ type: 'dieThrown', face, symbol: s.fate });
+        return OK;
+      }
+      case 'gamble': {
+        if (s.phase !== 'day') return fail('Kumar sadece gündüz oynanır.');
+        if (s.wager <= 0) return fail('Katlanacak kazanç yok: önce kazanan bir çevirme.');
+        if (s.gold < s.wager) return fail('Yeterli altın yok.');
+        const stake = s.wager;
+        const won = this.rng.int(2) === 0;
+        this.addGold(won ? stake : -stake, 'gamble');
+        s.gambles = won ? s.gambles + 1 : 0;
+        s.wager = won && s.gambles < GAMBLE_MAX ? stake * 2 : 0;
+        if (!won || s.wager === 0) s.gambles = 0;
+        this.bus.emit({ type: 'gambled', won, stake, wager: s.wager });
         return OK;
       }
       case 'spin':
@@ -311,6 +329,7 @@ export class Game {
     const b = this.balance;
     const cost = this.spinCost();
     this.addGold(-cost, 'spin');
+    const goldBefore = s.gold;
     s.stats.spins++;
     s.spinsToday++;
 
@@ -352,6 +371,15 @@ export class Game {
       }
     }
 
+    // hot streak: every winning spin in a row pays a little extra
+    s.streak = ev.lines.length ? s.streak + 1 : 0;
+    if (s.streak >= 2) {
+      const bonus = Math.min(s.streak - 1, STREAK_CAP);
+      this.addGold(bonus, 'streak');
+      this.bus.emit({ type: 'streakBonus', streak: s.streak, gold: bonus });
+    }
+    s.wager = Math.max(0, s.gold - goldBefore);
+    s.gambles = 0;
     s.seal = summoned > 0 || forced ? 0 : Math.min(this.sealMax(), s.seal + 1);
     this.bus.emit({ type: 'sealChanged', seal: s.seal, max: this.sealMax() });
   }
@@ -488,6 +516,7 @@ export class Game {
     const b = this.balance;
     s.phase = 'day';
     s.dieThrown = false;
+    s.streak = 0;
     s.offers = rollOffers(this.rng, this.reg);
     this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });
     s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, b.relicChoices);
@@ -536,6 +565,10 @@ export class Game {
 }
 
 const OK: CommandResult = { ok: true };
+/** Most extra gold a hot streak pays per spin. */
+const STREAK_CAP = 4;
+/** Double-or-nothing can be won this many times in a row before the pot is banked. */
+const GAMBLE_MAX = 3;
 function fail(error: string): CommandResult {
   return { ok: false, error };
 }

@@ -26,6 +26,8 @@ export class Fx {
   phaseAge = 999;
   /** the slot reel's reveal (stops, lines, coins, flights) */
   reel: ReelShow;
+  /** last double-or-nothing flip, for the coin animation */
+  gamble = { age: 999, won: false, stake: 0 };
   private seed = 1;
 
   constructor(game: Game, private unitPos: (uid: number) => { x: number; y: number } | null) {
@@ -34,6 +36,12 @@ export class Fx {
     this.reel.flash = (c, t) => this.flashScreen(c, t);
     this.reel.say = (t) => this.say(t);
     this.reel.kick = () => (this.shake = Math.max(this.shake, 0.15));
+    bus.on('streakBonus', (e) => this.text(150, 178, `+${e.gold} seri ×${e.streak}`, '#ff9a4a', 1.4, this.reel.revealIn() + 0.2));
+    bus.on('gambled', (e) => {
+      this.gamble = { age: 0, won: e.won, stake: e.stake };
+      // the verdict lands once the coin stops spinning
+      this.text(54, 132, e.won ? `+${e.stake}` : `−${e.stake}`, e.won ? '#f2d45c' : '#e8394a', 1.2, 0.6);
+    });
     bus.on('spun', () => {
       this.spinAnim = 0;
       this.winCells.clear();
@@ -118,8 +126,8 @@ export class Fx {
     bus.on('commandRejected', (e) => this.say(e.error));
   }
 
-  private text(x: number, y: number, text: string, color: string, life: number) {
-    this.texts.push({ x, y, text, color, age: 0, life });
+  private text(x: number, y: number, text: string, color: string, life: number, delay = 0) {
+    this.texts.push({ x, y, text, color, age: -delay, life });
   }
 
   say(text: string) {
@@ -149,7 +157,12 @@ export class Fx {
       for (const [k, v] of m) { if (v > 0.4) m.delete(k); else m.set(k, v + dt); }
     }
     this.phaseAge += dt;
-    for (const t of this.texts) { t.age += dt; t.y -= dt * 14; }
+    for (const t of this.texts) { t.age += dt; if (t.age > 0) t.y -= dt * 14; }
+    this.gamble.age += dt;
+    if (this.gamble.age > 0.6 && this.gamble.age - dt <= 0.6) {
+      if (this.gamble.won) { this.flashScreen('#f2d45c', `KATLANDI! +${this.gamble.stake}`); this.shake = Math.max(this.shake, 0.12); }
+      else this.flashScreen('#c94a3a', `Yazı geldi: −${this.gamble.stake}`);
+    }
     for (const b of this.bolts) b.age += dt;
     this.texts = this.texts.filter((t) => t.age < t.life);
     this.bolts = this.bolts.filter((b) => b.age < b.life);

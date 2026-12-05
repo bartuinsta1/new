@@ -6,6 +6,8 @@ import type { EdictId, EnemyId, Phase, RelicId, Slot, SymbolId, UnitId } from '.
 export type GameEvent =
   | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean; fate?: SymbolId }
   | { type: 'dieThrown'; face: number; symbol: SymbolId }
+  | { type: 'streakBonus'; streak: number; gold: number }
+  | { type: 'gambled'; won: boolean; stake: number; wager: number }
   | { type: 'lineWon'; line: number[]; symbol: SymbolId }
   | { type: 'clusterWon'; symbol: SymbolId; count: number }
   | { type: 'unitSummoned'; uid: number; def: UnitId; tier: number; source: 'line' | 'cluster' }

@@ -22,6 +22,8 @@ export const BTN_SPIN: Rect = { x: 336, y: 168, w: 100, h: 30 };
 /** End screen: the symbols a dying ruler may carve into the heir's die. */
 export const inheritRect = (j: number): Rect => ({ x: W / 2 + 34 + j * 30, y: 186, w: 26, h: 24 });
 export const BTN_DIE: Rect = { x: 438, y: 168, w: 34, h: 30 };
+/** Double-or-nothing plate: floats just above the reel after a paying spin. */
+export const BTN_GAMBLE: Rect = { x: 6, y: 139, w: 96, h: 19 };
 export const BTN_NIGHT: Rect = { x: 336, y: 202, w: 136, h: 30 };
 export const BTN_SPEED: Rect = { x: 336, y: 236, w: 44, h: 26 };
 export const BTN_SELL: Rect = { x: 382, y: 236, w: 44, h: 26 };

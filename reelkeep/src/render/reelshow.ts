@@ -93,6 +93,8 @@ export class ReelShow {
   }
 
   busy() { return this.t < this.end(); }
+  /** Seconds until the last column stops (0 once revealed). */
+  revealIn() { return Math.max(0, this.reveal() - this.t); }
 
   /** The die settled at this scene point: its face flies to the reel. */
   dieLand(p: { x: number; y: number }) {

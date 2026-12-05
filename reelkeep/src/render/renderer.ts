@@ -12,14 +12,14 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 import { blotches, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
 
 import { FONT, font } from './draw';
-import { dealCard, easeOut, shownFor, slideIn } from './motion';
+import { dealCard, easeBack, easeOut, shownFor, slideIn } from './motion';
 export { FONT };
 
 export interface UiState {
@@ -249,6 +249,7 @@ export class Renderer {
     }
     x.globalAlpha = 1;
     for (const t of this.fx.texts) {
+      if (t.age < 0) continue;
       x.globalAlpha = 1 - t.age / t.life;
       this.label(t.text, t.x, t.y, t.color, 8, 'center');
     }
@@ -300,6 +301,7 @@ export class Renderer {
     const cost = this.game.spinCost();
     this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
     this.dieButton(ui);
+    this.gambleButton(ui);
     if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
     else {
       const edict = this.game.reg.edict(s.edict);
@@ -308,6 +310,42 @@ export class Renderer {
     this.button(BTN_SPEED, `HIZ ×${ui.speed}`, true, ui, C.p!, 8, { icon: 'speed' });
     this.button(BTN_SELL, 'SAT', day && ui.selected !== null, ui, C.n!, 8, { icon: 'sell' });
     this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'DEMİRCİ', day, ui, C.m!, 8, { icon: ui.forgeOpen && day ? 'close' : 'anvil' });
+  }
+
+  /** Double-or-nothing: pops up over the reel once a paying spin has been revealed; a coin spins while it flips. */
+  private gambleButton(ui: UiState) {
+    const x = this.ctx;
+    const s = this.game.state;
+    const g = this.fx.gamble;
+    const flipping = g.age < 0.9;
+    const open = s.phase === 'day' && s.wager > 0 && !this.fx.reel.busy() && !ui.forgeOpen && !s.relicChoices.length;
+    const t = shownFor('gamble', open || flipping);
+    if (!open && !flipping) return;
+    const r = BTN_GAMBLE;
+    const k = easeBack(t / 0.25, 2);
+    x.save();
+    x.translate(r.x + r.w / 2, r.y + r.h);
+    x.scale(k, k);
+    x.translate(-(r.x + r.w / 2), -(r.y + r.h));
+    if (open && !flipping) {
+      const n = s.gambles;
+      this.button(r, `KATLA +${s.wager}`, s.gold >= s.wager, ui, C.g!, 7, { icon: 'die' });
+      // pips: how many times this pot has already doubled (max 3)
+      for (let i = 0; i < 3; i++) diamond(x, r.x + r.w - 10 - i * 6, r.y - 3, 2, i < n ? U.gold : U.slot, U.ink, 0.6);
+    } else {
+      // the flip: a coin spinning edge-on, then its face
+      ribbon(x, r);
+      const spin = g.age < 0.6;
+      const sx = spin ? Math.cos(g.age * 34) : 1;
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2 - (spin ? Math.sin(Math.min(1, g.age / 0.6) * Math.PI) * 10 : 0);
+      x.save(); x.translate(cx, cy); x.scale(Math.max(0.08, Math.abs(sx)), 1);
+      x.fillStyle = U.ink; x.beginPath(); x.arc(0, 0, 8, 0, 7); x.fill();
+      x.fillStyle = spin ? (sx > 0 ? U.gold : '#b98a2a') : g.won ? U.gold : '#8a8090';
+      x.beginPath(); x.arc(0, 0, 6.8, 0, 7); x.fill();
+      x.restore();
+      if (!spin) shadowText(x, g.won ? 'TURA · katlandı' : 'YAZI · gitti', cx + 12, r.y + r.h / 2 + 3, g.won ? U.gold : U.redHi, font(7), 'left');
+    }
+    x.restore();
   }
 
   /** Kader Zarı button: a die that shows the face it landed on until the next spin. */
@@ -583,6 +621,7 @@ export class Renderer {
       [BTN_SELL, 'Sat (S)', ['Seçili birimi altına çevirir.', 'Önce bir birime tıkla. Sağ tık da satar.']],
       [BTN_FORGE, 'Demirci (D)', ['Çarkına yeni sembol al, işe yaramayanı sök,', 'sevdiğin sembolü varakla (iki kat sayılır).']],
     ];
+    if (s.wager > 0) tips.unshift([BTN_GAMBLE, 'Ya Hep Ya Hiç (K)', [`Son çevirmenin kazancını (${s.wager} altın) yazı-turaya koy.`, 'Tura: ikiye katlanır, istersen yine katlarsın (en çok 3 kez).', 'Yazı: o kazanç gider. Başka bir şey yaparsan kazanç cebine girer.'], 'gold']);
     for (const [r, title, lines, color] of tips) if (inRect(r, hx, hy)) return { title, lines, color: color ?? 'gold' } as Info;
     return null;
   }

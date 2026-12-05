@@ -264,6 +264,12 @@ export interface RunState {
   dieThrown: boolean;
   /** Face the die landed on, waiting to be set into the reel's centre cell on the next spin. */
   fate: SymbolId | null;
+  /** Consecutive spins that won at least one line (resets each dawn). */
+  streak: number;
+  /** Gold the last spin paid that may be staked on double-or-nothing (0 = nothing to stake). */
+  wager: number;
+  /** Double-or-nothing wins in a row on the current wager. */
+  gambles: number;
   buff: { atk: number; untilTick: number };
   /** After the last act is won the player may keep going; nights beyond content are generated. */
   endless: boolean;
@@ -289,6 +295,7 @@ export type Command =
   | { type: 'chooseRelic'; index: number }
   | { type: 'edict' }
   | { type: 'throwDie' }
+  | { type: 'gamble' }
   | { type: 'continueEndless' };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

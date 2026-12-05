@@ -20,7 +20,7 @@ function randomCommand(g: Game, r: Rng): Command {
     case 6: return { type: 'forgeBuy', index: r.int(4) };
     case 7: return r.next() < 0.5 ? { type: 'forgeRemove', symbol: sym() } : { type: 'forgeGild', symbol: sym() };
     case 8: return { type: 'chooseRelic', index: r.int(4) };
-    case 9: return { type: 'edict' };
+    case 9: { const k = r.int(3); return k === 0 ? { type: 'edict' } : k === 1 ? { type: 'gamble' } : { type: 'throwDie' }; }
     case 10: return s.units.some((u) => u.slot !== 'bench') && r.next() < 0.3 ? { type: 'startNight' } : { type: 'spin' };
     default: return { type: 'advance', ticks: 1 + r.int(40) };
   }
