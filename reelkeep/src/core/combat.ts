@@ -1,9 +1,15 @@
-// Night combat: a deterministic 1D siege simulation, one tick at a time.
-// Enemies walk in from the left (x = spawnX) toward the gate, courtyard and king.
+// Night combat (Savaş 2.0): a deterministic siege on a 2D field, one tick at a time.
+// Enemies walk in from the left (x = spawnX) toward the gate, courtyard and king,
+// each on its own depth lane z (-1 near .. 1 far). The stage is 3D, the battle reads
+// like 2D: distances for shots and blasts use x and depth, melee steps sideways.
+//
+// Everything interacts: shields knock raiders back, ogres stun guards, bombers blow
+// up at the gate, harpies fly over it, sappers dig under it, thieves climb it, shield
+// walls cover the ones behind, necromancers raise the fallen, drummers hurry the rest.
 
 import type { EventBus } from './events';
 import type { Registry } from './registry';
-import type { EnemyInstance, RunState, UnitInstance } from './types';
+import type { EnemyDef, EnemyInstance, RunState, UnitInstance, ZoneId } from './types';
 import type { Modifiers } from './relics';
 import { effectiveStats, zoneAura } from './units';
 
@@ -11,29 +17,63 @@ export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
 /** Enemies stop this far before the line they are attacking. */
 const STOP_OFFSET = 4;
+/** One unit of depth (z) in px, for 2D distances. */
+export const LANE_W = 18;
+/** Most risen dead a necromancer keeps walking at once. */
+const RAISE_MAX = 2;
 
 export interface CombatResult {
   nightOver: boolean;
   kingDead: boolean;
 }
 
+/** Deterministic spawn depth from an id: raiders spread over the lanes. */
+export const laneOf = (eid: number) => ((eid * 7919) % 13) / 6 - 1;
+
+/** Where a defender stands: its zone's x and a depth spread over the zone's slots. */
+export function unitZ(s: RunState, u: UnitInstance): number {
+  const mates = s.units.filter((o) => o.slot === u.slot).sort((a, c) => a.uid - c.uid);
+  const i = mates.indexOf(u), n = mates.length;
+  return n <= 1 ? 0 : -0.8 + (1.6 * i) / (n - 1);
+}
+
+const dist2 = (x1: number, z1: number, x2: number, z2: number) => Math.hypot(x1 - x2, (z1 - z2) * LANE_W);
+
 export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifiers): CombatResult {
   const b = reg.content.balance;
+  const hurtUnit = (u: UnitInstance, dmg: number) => {
+    if (!u.alive) return;
+    u.hp -= dmg;
+    if (u.hp <= 0) {
+      u.hp = 0;
+      u.alive = false;
+      bus.emit({ type: 'unitFell', uid: u.uid });
+    }
+  };
 
   // 1. spawns
   while (s.pending.length && s.pending[0]!.atTick <= s.tick) {
     const p = s.pending.shift()!;
     const def = reg.enemy(p.enemy);
     const maxHp = Math.round(def.hp * p.hpMult * (1 + b.curseHpPerStack * s.curse * (1 - m.curseWard)));
-    const e: EnemyInstance = { eid: s.nextUid++, def: def.id, x: b.spawnX, hp: maxHp, maxHp, cd: 0 };
+    const eid = s.nextUid++;
+    const e: EnemyInstance = { eid, def: def.id, x: b.spawnX, z: laneOf(eid), hp: maxHp, maxHp, cd: 0 };
+    if (def.burrow) e.under = true;
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });
   }
 
   // 2. defenders act
-  const living = () => s.enemies.filter((e) => e.hp > 0);
+  const living = () => s.enemies.filter((e) => e.hp > 0 && !e.under);
   for (const u of s.units) {
     if (!u.alive || u.slot === 'bench') continue;
+    // poison ticks even on the stunned
+    if (u.poison) {
+      if (s.tick < u.poison.until) hurtUnit(u, u.poison.perTick);
+      else u.poison = undefined;
+      if (!u.alive) continue;
+    }
+    if (u.stunUntil !== undefined && s.tick < u.stunUntil) continue;
     const def = reg.unit(u.def);
     if (def.role === 'support') continue; // banners only lift the others
     const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
@@ -42,35 +82,54 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     if (!st.active) continue;
     if (u.cd > 0) u.cd--;
     if (u.cd > 0) continue;
-    const ux = b.zoneX[u.slot];
+    const ux = b.zoneX[u.slot], uz = unitZ(s, u);
     let acted = false;
 
     if (def.role === 'healer') {
       const target = s.units
         .filter((o) => o.alive && o.slot !== 'bench')
-        .map((o) => ({ o, max: effectiveStats(reg.unit(o.def), o.tier, o.slot, b, m).maxHp }))
-        .filter(({ o, max }) => o.hp < max)
+        .map((o) => ({ o, max: effectiveStats(reg.unit(o.def), o.tier, o.slot, b, m, o, s.curse).maxHp }))
+        .filter(({ o, max }) => o.hp < max || o.poison)
         .sort((x, y) => x.o.hp / x.max - y.o.hp / y.max)[0];
       if (target) {
         const amount = Math.min(atk, target.max - target.o.hp);
         target.o.hp += amount;
+        target.o.poison = undefined; // a healer's touch cures poison
         bus.emit({ type: 'unitHealed', uid: u.uid, target: target.o.uid, amount });
         acted = true;
       }
     } else {
-      // closest enemy to the castle that is within range
-      const inRange = living().filter((e) => Math.abs(ux - e.x) <= st.range);
-      const target = inRange.sort((x, y) => y.x - x.x)[0];
+      const melee = def.role === 'melee';
+      // melee steps sideways (x only) but cannot reach flyers; shots measure x and depth
+      const reach = (e: EnemyInstance) => melee
+        ? !reg.enemy(e.def).fly && Math.abs(ux - e.x) <= st.range
+        : dist2(ux, uz, e.x, e.z) <= st.range + 2;
+      const inRange = living().filter(reach).sort((x, y) => y.x - x.x || Math.abs(x.z - uz) - Math.abs(y.z - uz));
+      const target = inRange[0];
       if (target) {
         const hits = def.role === 'splash'
-          ? living().filter((e) => Math.abs(e.x - target.x) <= (def.splash ?? 0))
+          ? living().filter((e) => dist2(e.x, e.z, target.x, target.z) <= (def.splash ?? 0))
           : def.pierce ? inRange.slice(0, def.pierce) : [target];
         for (const e of hits) {
-          const dmg = Math.max(1, atk - (reg.enemy(e.def).armor ?? 0));
+          const edef = reg.enemy(e.def);
+          let dmg = Math.max(1, atk - (edef.armor ?? 0));
+          let blocked = false;
+          // phantoms: plain shots pass through; blades, blasts and the holy hurt them
+          if (edef.phantom && def.role === 'ranged' && !def.holy) { dmg = 0; blocked = true; }
+          // a shield wall in front (closer to the castle, same lane) soaks up shots
+          if (!blocked && (def.role === 'ranged' || def.role === 'splash')) {
+            const wall = living().find((w) => w !== e && (reg.enemy(w.def).shieldWall ?? 0) > 0 && w.x > e.x && w.x - e.x < 26 && Math.abs(w.z - e.z) < 0.45);
+            if (wall) { dmg = Math.max(1, Math.round(dmg * (1 - reg.enemy(wall.def).shieldWall!))); blocked = true; }
+          }
           const wasAlive = e.hp > 0;
           e.hp -= dmg;
-          bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg });
+          bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg, ...(blocked ? { blocked: true } : {}) });
           if (def.slow) { e.slowUntil = s.tick + 3 * TICKS_PER_SECOND; e.slowBy = def.slow; }
+          if (def.knockback && !edef.boss && !edef.siege && edef.hp < 250 && e.hp > 0) {
+            const before = e.x;
+            e.x = Math.max(b.spawnX, e.x - def.knockback);
+            if (e.x < before) bus.emit({ type: 'enemyKnocked', eid: e.eid, dx: e.x - before });
+          }
           if (def.killGrow && wasAlive && e.hp <= 0) u.kills = (u.kills ?? 0) + 1;
         }
         acted = true;
@@ -86,20 +145,45 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   const fury = s.tick > enrageTick ? 1 + (b.enragePerSecond * (s.tick - enrageTick)) / TICKS_PER_SECOND : 1;
   const spawned: EnemyInstance[] = [];
   const leaked: EnemyInstance[] = [];
-  // gate guards each hold up to `gateBlock` enemies standing at the gate; the rest batter the gate
-  const guards = s.units.filter((u) => u.alive && u.slot === 'gate').sort((a, c) => a.uid - c.uid);
-  let held = 0;
+  const drums = 1 + s.enemies.reduce((a, e) => a + (e.hp > 0 ? reg.enemy(e.def).drums ?? 0 : 0), 0);
+  // gate guards each hold up to `gateBlock` enemies; raiders go to the guard nearest their lane
+  const guards = s.units.filter((u) => u.alive && u.slot === 'gate');
+  const held = new Map<number, number>();
+  const aliveIn = (slot: ZoneId, z = 0): UnitInstance | undefined =>
+    s.units.filter((u) => u.alive && u.slot === slot).sort((a, c) => Math.abs(unitZ(s, a) - z) - Math.abs(unitZ(s, c) - z) || a.uid - c.uid)[0];
+  const insideX = b.zoneX.gate + 2; // past the gate line
+
   for (const e of s.enemies) {
     const def = reg.enemy(e.def);
     const gateUp = s.gateHp > 0;
-    const aliveIn = (slot: 'wall' | 'tower' | 'gate' | 'courtyard'): UnitInstance | undefined =>
-      s.units.filter((u) => u.alive && u.slot === slot).sort((a, c) => a.uid - c.uid)[0];
-
-    // healers pulse on a fixed rhythm whether walking or fighting
     const pulse = s.tick > 0 && s.tick % (def.cooldown * 2) === 0;
+
+    if (def.regen && e.hp > 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen * DT);
+    // healers pulse on a fixed rhythm whether walking or fighting
     if (def.heal && pulse) {
       for (const o of s.enemies) {
-        if (o.hp > 0 && o.hp < o.maxHp && Math.abs(o.x - e.x) <= b.healRadius) o.hp = Math.min(o.maxHp, o.hp + def.heal);
+        if (o.hp > 0 && o.hp < o.maxHp && dist2(o.x, o.z, e.x, e.z) <= b.healRadius) o.hp = Math.min(o.maxHp, o.hp + def.heal);
+      }
+    }
+    // witches: the curse thickens while they live
+    if (def.hex && s.tick > 0 && s.tick % Math.round(def.hex * TICKS_PER_SECOND) === 0) {
+      s.curse++;
+      bus.emit({ type: 'curseChanged', curse: s.curse });
+      bus.emit({ type: 'curseHexed', eid: e.eid, curse: s.curse });
+    }
+    // necromancers raise the fallen
+    if (def.raise && s.graves.length && s.tick > 0 && s.tick % Math.round(def.raise.every * TICKS_PER_SECOND) === 0) {
+      const risen = s.enemies.filter((o) => o.def === def.raise!.enemy).length;
+      const n = Math.min(RAISE_MAX - risen, s.graves.length, 2);
+      if (n > 0) {
+        const rdef = reg.enemy(def.raise.enemy);
+        const mult = e.maxHp / def.hp;
+        for (let i = 0; i < n; i++) {
+          const g = s.graves.pop()!;
+          const hp = Math.round(rdef.hp * mult);
+          spawned.push({ eid: s.nextUid++, def: rdef.id, x: g.x, z: g.z, hp, maxHp: hp, cd: 10 });
+        }
+        bus.emit({ type: 'enemyRaised', eid: e.eid, count: n });
       }
     }
     // boss: plague aura hurts everyone fighting at the gate and in the courtyard
@@ -108,13 +192,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       const dmg = Math.round(def.aura * fury);
       for (const u of s.units) {
         if (!u.alive || (u.slot !== 'gate' && u.slot !== 'courtyard')) continue;
-        u.hp -= dmg;
+        hurtUnit(u, dmg);
         hits++;
-        if (u.hp <= 0) {
-          u.hp = 0;
-          u.alive = false;
-          bus.emit({ type: 'unitFell', uid: u.uid });
-        }
       }
       if (hits) bus.emit({ type: 'auraPulse', eid: e.eid, damage: dmg, hits });
     }
@@ -125,7 +204,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       const n = 2;
       for (let i = 0; i < n; i++) {
         const hp = Math.round(sdef.hp * mult);
-        spawned.push({ eid: s.nextUid++, def: sdef.id, x: b.spawnX - i * 8, hp, maxHp: hp, cd: 0 });
+        const eid = s.nextUid++;
+        spawned.push({ eid, def: sdef.id, x: b.spawnX - i * 8, z: laneOf(eid), hp, maxHp: hp, cd: 0 });
       }
       bus.emit({ type: 'bossSummoned', eid: e.eid, count: n });
     }
@@ -134,61 +214,130 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       e.frenzy = true;
       bus.emit({ type: 'bossFrenzy', eid: e.eid });
     }
-    const rage = e.frenzy ? 2 : 1;
+    if (e.stunUntil !== undefined && s.tick < e.stunUntil) continue;
+
+    // speed and might from frenzy, slows, drums, rallying banners and rage
+    const hurt = 1 - e.hp / e.maxHp;
+    const rally = s.enemies.filter((o) => o !== e && o.hp > 0 && reg.enemy(o.def).rally && dist2(o.x, o.z, e.x, e.z) <= reg.enemy(o.def).rally!.radius)
+      .map((o) => reg.enemy(o.def).rally!);
+    const rAtk = rally.reduce((a, r) => a + r.atk, 0), rSpd = rally.reduce((a, r) => a + r.speed, 0);
+    const berserk = 1 + (def.berserk ?? 0) * hurt;
+    const rage = (e.frenzy ? 2 : 1) * berserk * (1 + rAtk);
     const slowed = e.slowUntil !== undefined && s.tick < e.slowUntil ? 1 - (e.slowBy ?? 0) : 1;
-    const speed = def.speed * (e.frenzy ? 1.5 : 1) * slowed;
+    const speed = def.speed * (e.frenzy ? 1.5 : 1) * slowed * drums * (1 + rSpd) * (def.berserk ? 1 + 0.5 * def.berserk * hurt : 1);
 
     let stopX: number;
     let target: { kind: 'unit'; unit: UnitInstance } | { kind: 'gate' } | { kind: 'king' };
-    const sniperMark = gateUp && def.ranged ? aliveIn('wall') ?? aliveIn('tower') : undefined;
-    if (sniperMark && def.ranged) {
+    const inside = e.x >= insideX;
+    const toInside = () => {
+      const guard = def.fly || def.steal ? undefined : aliveIn('courtyard', e.z);
+      if (guard) { stopX = Math.max(e.x, b.zoneX.courtyard - STOP_OFFSET); target = { kind: 'unit', unit: guard }; }
+      else { stopX = b.kingX - STOP_OFFSET; target = { kind: 'king' }; }
+    };
+
+    if (e.under) {
+      // sappers dig toward the courtyard, then break the surface
+      stopX = b.zoneX.courtyard - STOP_OFFSET;
+      if (e.x < stopX) { e.x = Math.min(stopX, e.x + speed * DT); continue; }
+      e.under = false;
+      bus.emit({ type: 'enemySurfaced', eid: e.eid });
+      continue;
+    }
+    if (def.fly) {
+      // harpies swoop on the wall and tower, then on the king
+      const prey = aliveIn('wall', e.z) ?? aliveIn('tower', e.z);
+      if (prey) { stopX = b.zoneX.wall - STOP_OFFSET; target = { kind: 'unit', unit: prey }; }
+      else { stopX = b.kingX - STOP_OFFSET; target = { kind: 'king' }; }
+    } else if (def.steal || inside || !gateUp) {
+      // thieves climb over unseen; the blinked and the surfaced are already in
+      if (!gateUp && !inside && !def.steal) {
+        const guard = def.siege ? undefined : aliveIn('courtyard', e.z);
+        if (guard) { stopX = b.zoneX.courtyard - STOP_OFFSET; target = { kind: 'unit', unit: guard }; }
+        else { stopX = b.kingX - STOP_OFFSET; target = { kind: 'king' }; }
+      } else toInside();
+    } else if (def.bombard) {
+      // siege engines stop far out and lob stones at the gate
+      stopX = b.zoneX.gate - def.bombard.range;
+      target = { kind: 'gate' };
+    } else if (def.ranged && (aliveIn('wall') || aliveIn('tower'))) {
       // shoot wall/tower defenders from range; with nobody up there, walk in like everyone else
       stopX = b.zoneX.gate - def.ranged;
-      target = { kind: 'unit', unit: sniperMark };
-    } else if (gateUp) {
+      target = { kind: 'unit', unit: (aliveIn('wall', e.z) ?? aliveIn('tower', e.z))! };
+    } else {
       stopX = b.zoneX.gate - STOP_OFFSET;
       const atGate = e.x >= stopX;
-      const alive = guards.filter((u) => u.alive);
+      if (def.blink && atGate && !e.used) {
+        // a puff of smoke: through the gate and into the courtyard
+        e.used = true;
+        e.x = insideX + 2;
+        bus.emit({ type: 'enemyBlinked', eid: e.eid });
+        continue;
+      }
       let guard: UnitInstance | undefined;
-      if (!def.siege && alive.length) {
-        if (!atGate) guard = alive[0];
-        else if (held < alive.length * b.gateBlock) guard = alive[held++ % alive.length];
+      if (!def.siege && guards.length) {
+        const byLane = [...guards].sort((a, c) => Math.abs(unitZ(s, a) - e.z) - Math.abs(unitZ(s, c) - e.z) || a.uid - c.uid);
+        if (!atGate) guard = byLane[0];
+        else guard = byLane.find((g) => (held.get(g.uid) ?? 0) < b.gateBlock);
+        if (guard && atGate) held.set(guard.uid, (held.get(guard.uid) ?? 0) + 1);
       }
       target = guard ? { kind: 'unit', unit: guard } : { kind: 'gate' };
-    } else {
-      const guard = def.siege ? undefined : aliveIn('courtyard');
-      if (guard) {
-        stopX = b.zoneX.courtyard - STOP_OFFSET;
-        target = { kind: 'unit', unit: guard };
-      } else {
-        stopX = b.kingX - STOP_OFFSET;
-        target = { kind: 'king' };
-      }
+      // packs slide over to the lane of their prey
+      if (def.flank && guard) e.z += Math.sign(unitZ(s, guard) - e.z) * Math.min(Math.abs(unitZ(s, guard) - e.z), 0.6 * DT);
     }
 
-    if (e.x < stopX) {
-      e.x = Math.min(stopX, e.x + speed * DT);
+    if (e.x < stopX!) {
+      e.x = Math.min(stopX!, e.x + speed * DT);
       continue;
     }
     if (e.cd > 0) e.cd--;
     if (e.cd > 0) continue;
     e.cd = def.cooldown;
 
-    if (target.kind === 'unit') {
-      const u = target.unit;
-      const dmg = Math.round(def.atk * fury * rage);
-      u.hp -= dmg;
-      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
-      if (u.hp <= 0) {
-        u.hp = 0;
-        u.alive = false;
-        bus.emit({ type: 'unitFell', uid: u.uid });
+    let dmg = Math.round(def.atk * fury * rage);
+    if (def.charge && !e.used) { dmg = Math.round(dmg * def.charge); e.used = true; }
+
+    if (def.explode) {
+      // the bomber's last act: the target and everyone near the blast
+      const bx = target!.kind === 'gate' ? b.zoneX.gate : e.x;
+      if (target!.kind === 'gate') s.gateHp = Math.max(0, s.gateHp - def.explode.damage);
+      for (const u of s.units) {
+        if (!u.alive || u.slot === 'bench') continue;
+        if (dist2(b.zoneX[u.slot], unitZ(s, u), bx, e.z) <= def.explode.radius) hurtUnit(u, Math.round(def.explode.damage * 0.6));
       }
-    } else if (target.kind === 'gate') {
-      const dmg = Math.round(def.atk * fury * rage);
-      s.gateHp = Math.max(0, s.gateHp - dmg);
-      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: dmg });
+      bus.emit({ type: 'enemyExploded', eid: e.eid, x: bx, z: e.z, radius: def.explode.radius });
+      if (target!.kind === 'gate' && s.gateHp === 0) bus.emit({ type: 'gateBroken' });
+      if (target!.kind === 'king') {
+        s.kingHp = Math.max(0, s.kingHp - def.kingDamage);
+        bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: def.kingDamage });
+        if (s.kingHp === 0) return { nightOver: true, kingDead: true };
+      }
+      e.hp = 0;
+      continue;
+    }
+
+    if (target!.kind === 'unit') {
+      const u = target!.unit;
+      hurtUnit(u, dmg);
+      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
+      if (def.stun && u.alive) { u.stunUntil = s.tick + Math.round(def.stun * TICKS_PER_SECOND); bus.emit({ type: 'unitStunned', uid: u.uid, seconds: def.stun }); }
+      if (def.poison && u.alive) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };
+    } else if (target!.kind === 'gate') {
+      const gdmg = def.bombard ? Math.round(dmg * 0.7) : dmg;
+      s.gateHp = Math.max(0, s.gateHp - gdmg);
+      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: gdmg });
+      if (def.bombard) {
+        // the stone bursts over the gate guards
+        for (const u of s.units) if (u.alive && u.slot === 'gate' && dist2(b.zoneX.gate, unitZ(s, u), b.zoneX.gate, e.z) <= def.bombard.splash) hurtUnit(u, Math.round(dmg * 0.5));
+        bus.emit({ type: 'enemyBombarded', eid: e.eid, x: b.zoneX.gate, z: e.z });
+      }
       if (s.gateHp === 0) bus.emit({ type: 'gateBroken' });
+    } else if (def.steal) {
+      // the thief empties a purse and slips away (no blood, just shame)
+      const gold = Math.min(s.gold, def.steal);
+      s.gold -= gold;
+      leaked.push(e);
+      bus.emit({ type: 'enemyStole', eid: e.eid, gold });
+      if (gold) bus.emit({ type: 'goldChanged', gold: s.gold, delta: -gold, reason: 'stolen' });
     } else {
       // reaching the king: one blow, then the enemy is gone (a leak, like lives in a tower defense)
       s.kingHp = Math.max(0, s.kingHp - def.kingDamage);
@@ -200,6 +349,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     }
   }
   if (leaked.length) s.enemies = s.enemies.filter((e) => !leaked.includes(e));
+  collectDead(s, reg, bus);
   for (const e of spawned) {
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });
@@ -218,7 +368,22 @@ export function collectDead(s: RunState, reg: Registry, bus: EventBus): void {
     const def = reg.enemy(e.def);
     s.gold += def.bounty;
     s.stats.kills++;
-    bus.emit({ type: 'enemyDied', eid: e.eid, def: e.def, bounty: def.bounty, x: e.x });
+    if (!def.boss && !def.raise && s.graves.length < 12) s.graves.push({ x: e.x, z: e.z });
+    bus.emit({ type: 'enemyDied', eid: e.eid, def: e.def, bounty: def.bounty, x: e.x, z: e.z });
     bus.emit({ type: 'goldChanged', gold: s.gold, delta: def.bounty, reason: 'bounty' });
+    if (def.split) splitInto(s, reg, bus, e, def);
   }
+}
+
+/** A golem breaks into pebbles that keep coming. */
+function splitInto(s: RunState, reg: Registry, bus: EventBus, e: EnemyInstance, def: EnemyDef) {
+  const kid = reg.enemy(def.split!.enemy);
+  const mult = e.maxHp / def.hp;
+  for (let i = 0; i < def.split!.count; i++) {
+    const hp = Math.round(kid.hp * mult);
+    const k: EnemyInstance = { eid: s.nextUid++, def: kid.id, x: e.x - 4 - i * 5, z: Math.max(-1, Math.min(1, e.z + (i - (def.split!.count - 1) / 2) * 0.4)), hp, maxHp: hp, cd: 6 };
+    s.enemies.push(k);
+    bus.emit({ type: 'enemySpawned', eid: k.eid, def: k.def });
+  }
+  bus.emit({ type: 'enemySplit', eid: e.eid, count: def.split!.count });
 }

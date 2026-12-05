@@ -32,6 +32,9 @@ const ASPECT = W / SCENE_H;
 /** depth plane of each place an actor can stand */
 const ZONE_Z: Record<ZoneId, number> = { wall: -11, gate: 3, courtyard: -2, tower: -16 };
 const ENEMY_Z = 6;
+/** how far apart the far and near raider lanes stand (the battle is 2D on a 3D stage) */
+const LANE_DEPTH = 11;
+const laneZ = (z: number) => ENEMY_Z - z * LANE_DEPTH;
 /** puppets are drawn a bit smaller than their textures so they fit the layout slots */
 const PUPPET = 1.3;
 const PITCH = THREE.MathUtils.degToRad(30);
@@ -351,6 +354,14 @@ interface Actor {
   /** world position of the feet */
   pos: THREE.Vector3;
   frenzy: boolean;
+  /** height above the ground (flyers), how see-through (phantoms), dug in (burrowers) */
+  lift?: number;
+  dispZ?: number;
+  fade?: number;
+  under?: boolean;
+  stunned?: boolean;
+  slowed?: boolean;
+  poisoned?: boolean;
   /** per-actor animation clock: stops briefly on impacts (hit-stop) */
   clock: number;
   stop: number;
@@ -955,7 +966,7 @@ export class World3D {
       const u = game.unit(e.uid);
       if (!a || !u) return;
       const role = game.reg.unit(u.def).role;
-      const target = en ? en.pos.clone().add(new THREE.Vector3(0, 6 * en.scale, 0)) : null;
+      const target = en ? en.pos.clone().add(new THREE.Vector3(0, 6 * en.scale + (en.lift ?? 0), 0)) : null;
       const style = attackStyle(a.rig.key, role === 'ranged' ? 'bow' : role === 'splash' ? 'throw' : 'slash');
       const at = this.act(a, style);
       if (role === 'melee') {
@@ -1008,6 +1019,74 @@ export class World3D {
       const a = this.actors.get(`e${e.eid}`);
       if (!a) return;
       this.killActor(a, 1, game.reg.enemy(e.def).boss ?? false);
+    });
+    on('enemyKnocked', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      if (!a) return;
+      a.dispX += toScreenX(e.dx) - toScreenX(0);
+      this.burst(a.pos.clone().setY(1), ['#c9b8a0', '#8a7a68'], 8, { speed: 18, grav: 60, size: 2 });
+      this.react(a, 'fear', 0.6);
+    });
+    on('unitStunned', (e) => {
+      const a = this.actors.get(`u${e.uid}`);
+      if (!a) return;
+      this.vfx.star(a.pos.clone().add(new THREE.Vector3(0, 14 * a.scale, 2)), 10);
+      this.react(a, 'fear', e.seconds, 'sweat');
+    });
+    on('enemyExploded', (e) => {
+      const at = this.at(toScreenX(e.x), GROUND_Y, laneZ(e.z)).setY(4);
+      this.burst(at, ['#ffb03a', '#ff6a2a', '#fff2b0', '#3b2a20'], 40, { speed: 46, grav: 30, glow: true, size: 3.2 });
+      this.vfx.shock(at.clone().setY(0.2), e.radius * 0.7, 0.45);
+      this.vfx.star(at, 26);
+      this.kick = Math.max(this.kick, 0.7);
+      this.chromaKick = Math.max(this.chromaKick, 0.3);
+    });
+    on('enemyStole', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      const king = this.actors.get('king');
+      if (king) this.react(king, 'fear', 1.4, '!');
+      const from = (king ?? a)?.pos.clone().add(new THREE.Vector3(0, 10, 0));
+      if (from) this.burst(from, ['#f2c84b', '#fff2b0', '#c28f2a'], 10 + e.gold, { speed: 24, grav: 50, glow: true, size: 2 });
+      if (a) this.react(a, 'joy', 1.5, 'star');
+    });
+    on('enemyBlinked', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      if (!a) return;
+      this.burst(a.pos.clone().add(new THREE.Vector3(0, 6, 0)), ['#2a2230', '#4a3a63', '#7a5aa0'], 22, { speed: 20, grav: -10, size: 3.4, life: 0.8 });
+      a.dispX = NaN;
+    });
+    on('enemySurfaced', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      if (a) this.act(a, 'pop');
+    });
+    on('enemyRaised', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      if (!a) return;
+      this.act(a, 'cast');
+      this.ring(a.pos, '#9fffd8', 26);
+      this.burst(a.pos.clone().add(new THREE.Vector3(0, 12, 0)), ['#9fffd8', '#5aa88a', '#e8fff4'], 14, { speed: 14, grav: -14, glow: true, size: 2.2 });
+    });
+    on('enemySplit', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      if (a) this.burst(a.pos.clone().add(new THREE.Vector3(0, 6, 0)), ['#9893ad', '#6a6680', '#7ad8ff'], 26, { speed: 34, grav: 70, size: 2.8 });
+      this.kick = Math.max(this.kick, 0.3);
+    });
+    on('enemyBombarded', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      if (!a) return;
+      this.act(a, 'fling');
+      const to = this.gateDoor.position.clone().add(new THREE.Vector3(-4, 2, 0));
+      this.shoot('boulder', a.pos.clone().add(new THREE.Vector3(0, 14, 0)), to, 0.8, 50, () => {
+        this.burst(to, ['#9893ad', '#6f6a7d', '#c9b8a0'], 22, { speed: 30, grav: 60, size: 2.6 });
+        this.vfx.shock(to.clone().setY(0.2), 10, 0.35);
+        this.gateKick = 1;
+        this.kick = Math.max(this.kick, 0.4);
+      });
+    });
+    on('curseHexed', (e) => {
+      const a = this.actors.get(`e${e.eid}`);
+      if (a) { this.act(a, 'cast'); this.ring(a.pos, '#b06aff', 22); }
+      this.react(this.actors.get('king'), 'fear', 1, 'sweat');
     });
     on('enemyLeaked', (e) => {
       const a = this.actors.get(`e${e.eid}`);
@@ -1433,6 +1512,8 @@ export class World3D {
         a.pos.copy(this.at(r.x + r.w / 2, r.y + r.h, ZONE_Z[z] + (i % 2 ? -2.5 : 2.5)));
         if (u.alive && a.state.down) { a.state.down = undefined; this.setXEyes(a, false); }
         if (!u.alive && !a.state.down) { a.state.down = { t0: a.clock - 1 }; this.setXEyes(a, true); }
+        a.stunned = u.stunUntil !== undefined && s.tick < u.stunUntil;
+        a.poisoned = !!u.poison && s.tick < u.poison.until;
         a.state.walking = false;
       });
     }
@@ -1450,7 +1531,14 @@ export class World3D {
       const spr = spriteCanvas(def.sprite);
       const sc = def.boss ? 2 : 1;
       const sx = toScreenX(e.x) - (spr.width * sc) / 2;
-      const lane = ENEMY_Z + ((hash(id) % 7) - 3) * 1.2;
+      const lane = laneZ(e.z);
+      const tick = s.tick;
+      a.lift = def.fly ? 16 : 0;
+      a.fade = def.phantom ? 0.45 : 1;
+      if (a.under && !e.under) this.burst(this.at(a.dispX, GROUND_Y, lane).setY(1), ['#6a4a30', '#8a6a48', '#3b2a20'], 16, { speed: 24, grav: 70, size: 2.4 });
+      a.under = !!e.under;
+      a.stunned = e.stunUntil !== undefined && tick < e.stunUntil;
+      a.slowed = e.slowUntil !== undefined && tick < e.slowUntil;
       // the sim moves in whole ticks; glide the puppet between them so it never stutters
       const prev = a.dispX;
       if (!Number.isFinite(a.dispX) || Math.abs(sx - a.dispX) > 40) a.dispX = sx;
@@ -1459,7 +1547,9 @@ export class World3D {
       a.spd += (v - a.spd) * (1 - Math.exp(-dt * 6));
       if (Number.isFinite(a.lastX) && Math.abs(e.x - a.lastX) > 1e-4) a.lastMoveAt = this.now;
       a.lastX = e.x;
-      a.pos.copy(this.at(a.dispX, GROUND_Y, lane));
+      const lz = Number.isFinite(a.dispZ) ? a.dispZ! + (lane - a.dispZ!) * (1 - Math.exp(-dt * 6)) : lane;
+      a.dispZ = lz;
+      a.pos.copy(this.at(a.dispX, GROUND_Y, lz));
       a.pos.y = 0;
       const walking = this.now - a.lastMoveAt < 0.25 && a.spd > 0.6;
       a.state.walking = walking;
@@ -1511,7 +1601,11 @@ export class World3D {
       if (a.stop > 0) a.stop -= dt; else a.clock += dt;
       const p = pose(a.state, a.clock, a.kind, a.heavy);
       const sc = a.scale * p.grow * growPulse(this.now - a.growAt);
-      a.root.position.set(a.pos.x, a.pos.y, a.pos.z);
+      const fly = a.lift ? a.lift + Math.sin(a.clock * 5 + a.pos.x) * 1.6 : 0;
+      a.root.position.set(a.pos.x, a.pos.y + fly, a.pos.z);
+      a.root.visible = !a.under;
+      if (a.stunned && Math.random() < dt * 4) this.vfx.star(a.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 15 * a.scale + fly, 2)), 4);
+      if (a.under && Math.random() < dt * 6) this.burst(a.pos.clone().setY(0.5), ['#6a4a30', '#8a6a48'], 2, { speed: 8, grav: 40, size: 1.8, life: 0.5 });
       a.pivot.position.set(p.x * a.facing * a.scale, p.y * a.scale, 0);
       a.pivot.rotation.z = -p.rot * a.facing;
       a.pivot.scale.set(sc * p.sx * a.facing, sc * p.sy, sc);
@@ -1546,10 +1640,14 @@ export class World3D {
         tint.r += warm * 0.5; tint.g += warm * 0.25;
       }
       if (a.frenzy) tint.lerp(new THREE.Color(1.4, 0.4, 0.35), 0.35 + 0.25 * Math.sin(this.now * 12));
+      if (a.slowed) tint.lerp(new THREE.Color(0.55, 0.8, 1.3), 0.4);
+      if (a.poisoned) tint.lerp(new THREE.Color(0.6, 1.25, 0.45), 0.3 + 0.15 * Math.sin(this.now * 6));
+      if (a.stunned) tint.lerp(new THREE.Color(1.2, 1.15, 0.7), 0.25);
+      const alpha = p.alpha * (a.fade ?? 1) * (a.fade !== undefined && a.fade < 1 ? 0.85 + 0.15 * Math.sin(this.now * 3 + a.pos.x) : 1);
       if (ui.selected !== null && a.id === `u${ui.selected}`) tint.multiplyScalar(1.15 + 0.1 * Math.sin(this.now * 8));
       a.pivot.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
-        if (m?.uniforms?.tint) { m.uniforms.tint.value.copy(tint); m.uniforms.flash!.value = p.flash; m.uniforms.opacity!.value = p.alpha; }
+        if (m?.uniforms?.tint) { m.uniforms.tint.value.copy(tint); m.uniforms.flash!.value = p.flash; m.uniforms.opacity!.value = alpha; }
       });
       if (a.glow) a.glow.visible = !p.blink && !a.state.down;
       if (a.bubble) {
@@ -1571,7 +1669,9 @@ export class World3D {
       const sw = (a.kind === 'humanoid' ? 10 : 20) * a.scale * (1 - Math.min(0.4, hop * 0.05));
       a.shadow.scale.set(sw, sw * 0.5, 1);
       a.shadow.position.set(a.pos.x, a.pos.y + 0.08, a.pos.z);
-      (a.shadow.material as THREE.MeshBasicMaterial).opacity = p.alpha;
+      if (a.lift) a.shadow.scale.multiplyScalar(0.7);
+      if (a.under) a.shadow.scale.set(12 * a.scale, 5 * a.scale, 1);
+      (a.shadow.material as THREE.MeshBasicMaterial).opacity = a.under ? 0.9 : alpha * (a.lift ? 0.5 : 1);
     }
   }
 

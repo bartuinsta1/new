@@ -104,6 +104,28 @@ const LOOKS: Record<string, Look> = {
   'enemy.baron': { skin: P.skin, beard: P.ginger, helm: 'crown', helmC: P.gold, eyes: 'angry', body: P.wine, bodyS: '#5e1e33', trim: P.gold, emblem: 'skull', weapon: 'greatsword', back: 'cape', backC: P.red, feet: P.black, scale: 1.7 },
   'enemy.plague_mother': { skin: P.bone, helm: 'beak', helmC: P.plagueS, eyes: 'glow', eyeC: '#b6ff6a', body: P.plague, bodyS: P.plagueS, robe: true, trim: P.bone, weapon: 'lantern', back: 'tatters', backC: P.plagueS, feet: P.black, scale: 1.7 },
   'enemy.black_knight': { skin: P.skin, helm: 'spiky', helmC: P.black, eyes: 'glow', eyeC: '#ff3b2f', body: P.black, bodyS: '#17121c', trim: P.redS, emblem: 'skull', weapon: 'greatsword', weaponC: '#5a5266', back: 'cape', backC: P.redS, feet: P.black, scale: 1.8 },
+  // ---- Savaş 2.0 raiders
+  'enemy.wolf': { skin: P.skin, helm: 'hood', helmC: '#8a8a92', eyes: 'angry', beard: P.hair, body: '#8a8a92', bodyS: '#5d5d66', belt: P.brownS, weapon: 'dagger', back: 'tatters', backC: '#6d6d76', feet: P.brownS, scale: 0.95 },
+  'enemy.bomber': { skin: P.skin, helm: 'cap', helmC: P.black, eyes: 'cute', blush: true, body: P.brown, bodyS: P.brownS, trim: P.red, belt: P.black, weapon: 'lantern', weaponC: '#ff9a3a', back: 'quiver', backC: P.black, feet: P.brownS },
+  'enemy.thief': { skin: P.skin, helm: 'hood', helmC: P.black, eyes: 'angry', body: P.dark, bodyS: P.black, belt: P.gold, weapon: 'dagger', feet: P.black, scale: 0.9 },
+  'enemy.shieldwall': { skin: P.skin, helm: 'kettle', helmC: P.steelS, eyes: 'angry', body: P.redS, bodyS: '#6e1f22', trim: P.steel, weapon: 'spear', off: 'kite', offC: P.redS, offE: P.black, feet: P.dark, scale: 1.1 },
+  'enemy.necro': { skin: P.pale, helm: 'hood', helmC: P.black, eyes: 'glow', eyeC: '#9fffd8', body: P.black, bodyS: '#17121c', robe: true, trim: P.bone, emblem: 'skull', weapon: 'staff', weaponC: P.bone, feet: P.black },
+  'enemy.skeleton': { skin: P.bone, helm: 'skull', helmC: P.boneS, eyes: 'glow', eyeC: '#9fffd8', body: P.boneS, bodyS: '#9c8f76', weapon: 'sword', weaponC: '#8a8072', off: 'buckler', offC: P.woodS, feet: P.boneS, scale: 0.9 },
+  'enemy.standard': { skin: P.skin, beard: P.hair, helm: 'round', helmC: P.steelS, eyes: 'angry', body: P.red, bodyS: P.redS, trim: P.gold, weapon: 'banner', feet: P.brownS },
+  'enemy.berserker': { skin: '#e3ad8a', hair: P.ginger, beard: P.ginger, helm: 'horned', helmC: P.steel, eyes: 'angry', body: '#e3ad8a', bodyS: '#c08a6a', belt: P.brownS, weapon: 'axe', feet: P.brownS, scale: 1.1 },
+  'enemy.ogre': { skin: '#9fb070', helm: 'none', eyes: 'angry', body: P.brown, bodyS: P.brownS, belt: P.black, weapon: 'club', feet: P.brownS, scale: 1.6 },
+  'enemy.witch': { skin: P.green, helm: 'pointy', helmC: P.black, eyes: 'glow', eyeC: '#d6ff6a', hair: '#3a2a3a', body: P.purpleS, bodyS: '#3a2350', robe: true, trim: P.plague, weapon: 'staff', feet: P.black },
+  'enemy.harpy': { skin: P.pale, helm: 'beak', helmC: P.brown, eyes: 'angry', body: P.brown, bodyS: P.brownS, back: 'cape', backC: '#6a4a3a', weapon: 'dagger', weaponC: P.bone, feet: P.goldS, scale: 0.9 },
+  'enemy.sapper': { skin: P.skin, helm: 'kettle', helmC: P.brownS, eyes: 'angry', beard: '#5a4030', body: '#7a6248', bodyS: '#5a4630', belt: P.black, weapon: 'hammer', feet: P.brownS, scale: 0.95 },
+  'enemy.mangonel': { skin: P.skin, helm: 'none', eyes: 'none', body: P.woodS, bodyS: '#4a3018', feet: '#4a3018', machine: 'catapult', scale: 1.4 },
+  'enemy.ghost': { skin: '#dfe8ff', helm: 'hood', helmC: '#cfd8f0', eyes: 'hollow', body: '#cfd8f0', bodyS: '#9fa8c8', robe: true, back: 'tatters', backC: '#bfc8e6', feet: '#9fa8c8' },
+  'enemy.troll': { skin: P.moss, helm: 'none', eyes: 'angry', hair: P.mossS, body: P.mossS, bodyS: '#2f4a28', belt: P.brownS, weapon: 'club', weaponC: P.boneS, feet: P.mossS, scale: 1.45 },
+  'enemy.assassin': { skin: P.skin, helm: 'bandana', helmC: P.black, eyes: 'glow', eyeC: '#ff5a5a', body: P.black, bodyS: '#17121c', trim: P.redS, weapon: 'dagger', back: 'cape', backC: P.black, feet: P.black },
+  'enemy.golem': { skin: '#9893ad', helm: 'none', eyes: 'glow', eyeC: '#7ad8ff', body: '#8a85a0', bodyS: '#6a6680', weapon: 'club', weaponC: '#7a7590', feet: '#6a6680', scale: 1.6 },
+  'enemy.pebble': { skin: '#9893ad', helm: 'none', eyes: 'glow', eyeC: '#7ad8ff', body: '#8a85a0', bodyS: '#6a6680', feet: '#6a6680', scale: 0.7 },
+  'enemy.lancer': { skin: P.skin, helm: 'great', helmC: P.steelS, plume: P.red, eyes: 'glow', eyeC: '#ffb05a', body: P.red, bodyS: P.redS, trim: P.steel, weapon: 'spear', back: 'cape', backC: P.redS, feet: P.black, scale: 1.1 },
+  'enemy.drummer': { skin: P.skin, helm: 'cap', helmC: P.red, eyes: 'cute', blush: true, body: P.red, bodyS: P.redS, trim: P.gold, belt: P.brownS, weapon: 'club', off: 'buckler', offC: P.wood, offE: P.cream, feet: P.brownS },
+  'enemy.rat': { skin: '#a8988a', helm: 'none', eyes: 'glow', eyeC: '#ff4a4a', body: '#8a7a6a', bodyS: '#6a5a4a', feet: '#6a5a4a', scale: 0.55 },
 };
 
 const RES = 10; // texture pixels per world unit

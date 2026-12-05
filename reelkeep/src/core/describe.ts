@@ -58,6 +58,7 @@ export function enemyTraits(g: Game, id: EnemyId): string[] {
   if (d.aura) t.push(`Zehir: kapı ve avludaki herkese ${d.aura} hasar.`);
   if (d.summon) t.push(`Her ${d.summon.every} sn takviye ${g.reg.enemy(d.summon.enemy).name} çağırır.`);
   if (d.frenzyBelow) t.push(`Canı %${Math.round(d.frenzyBelow * 100)} altına inince çılgına döner.`);
+  if (d.lore) t.push(d.lore);
   return t;
 }
 
@@ -102,6 +103,17 @@ export function nightPreview(night: NightDef | undefined): PreviewRow[] {
   return [...m.entries()].map(([enemy, count]) => ({ enemy, count }));
 }
 
-export function sortPreview(g: Game, rows: PreviewRow[]): PreviewRow[] {
-  return [...rows].sort((a, b) => Number(!!g.reg.enemy(b.enemy).boss) - Number(!!g.reg.enemy(a.enemy).boss) || b.count - a.count);
+/** Raiders seen on no earlier night of this run's road: tonight's lesson. */
+export function newcomers(g: Game, nightIndex: number): Set<EnemyId> {
+  const seen = new Set<EnemyId>();
+  const nights = g.reg.content.nights;
+  for (let i = 0; i < Math.min(nightIndex, nights.length); i++) for (const gr of nights[i]!.groups) seen.add(gr.enemy);
+  const out = new Set<EnemyId>();
+  for (const gr of nights[nightIndex]?.groups ?? []) if (!seen.has(gr.enemy)) out.add(gr.enemy);
+  return out;
+}
+
+export function sortPreview(g: Game, rows: PreviewRow[], fresh: Set<EnemyId> = new Set()): PreviewRow[] {
+  return [...rows].sort((a, b) => Number(!!g.reg.enemy(b.enemy).boss) - Number(!!g.reg.enemy(a.enemy).boss)
+    || Number(fresh.has(b.enemy)) - Number(fresh.has(a.enemy)) || b.count - a.count);
 }

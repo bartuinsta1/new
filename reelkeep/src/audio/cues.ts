@@ -31,6 +31,11 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'runeFizzled': return 'curse';
     case 'stormStarted': case 'stormExtended': return 'jackpot';
     case 'stormEnded': return null;
+    case 'enemyKnocked': case 'enemyRaised': case 'enemySplit': case 'enemySurfaced': case 'enemyBlinked': return null;
+    case 'unitStunned': return 'hit';
+    case 'enemyExploded': case 'enemyBombarded': return 'gateHit';
+    case 'enemyStole': return 'sell';
+    case 'curseHexed': return 'curse';
     case 'oddOffered': return 'relic';
     case 'oddPicked': return 'relicPick';
     case 'unitSummoned': return 'summon';

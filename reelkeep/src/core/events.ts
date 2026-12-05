@@ -28,11 +28,21 @@ export type GameEvent =
   | { type: 'sealChanged'; seal: number; max: number }
   | { type: 'phaseChanged'; phase: Phase; night: number }
   | { type: 'enemySpawned'; eid: number; def: EnemyId }
-  | { type: 'unitAttacked'; uid: number; eid: number; damage: number }
+  | { type: 'unitAttacked'; uid: number; eid: number; damage: number; blocked?: boolean }
   | { type: 'unitHealed'; uid: number; target: number; amount: number }
   | { type: 'enemyAttacked'; eid: number; target: 'unit' | 'gate' | 'king'; uid?: number; damage: number }
   | { type: 'unitFell'; uid: number }
-  | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number; x: number }
+  | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number; x: number; z: number }
+  | { type: 'enemyKnocked'; eid: number; dx: number }
+  | { type: 'unitStunned'; uid: number; seconds: number }
+  | { type: 'enemyExploded'; eid: number; x: number; z: number; radius: number }
+  | { type: 'enemyStole'; eid: number; gold: number }
+  | { type: 'enemyBlinked'; eid: number }
+  | { type: 'enemySurfaced'; eid: number }
+  | { type: 'enemyRaised'; eid: number; count: number }
+  | { type: 'enemySplit'; eid: number; count: number }
+  | { type: 'enemyBombarded'; eid: number; x: number; z: number }
+  | { type: 'curseHexed'; eid: number; curse: number }
   | { type: 'gateBroken' }
   | { type: 'enemiesEnraged' }
   | { type: 'bossSummoned'; eid: number; count: number }

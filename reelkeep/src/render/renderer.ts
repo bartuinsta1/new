@@ -5,7 +5,7 @@ import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { weakestFace } from '../core/dynasty';
-import { enemyInfo, nightPreview, sortPreview, symbolInfo, unitInfo, type Info } from '../core/describe';
+import { enemyInfo, nightPreview, newcomers, sortPreview, symbolInfo, unitInfo, type Info } from '../core/describe';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import { button as drawButton, label as drawLabel, sprite as drawSprite, wrap as drawWrap, type ButtonOpts } from './draw';
 import { glyph } from './glyphs';
@@ -586,6 +586,7 @@ export class Renderer {
 
     // objectives: who comes tonight (day) / how many are left (night)
     const rows = this.preview();
+    const fresh = this.fresh();
     if (rows.length && (s.phase === 'day' || s.phase === 'night')) {
       diamond(x, 8, 37, 2.2, U.red, U.ink, 0.6);
       shadowText(x, s.phase === 'day' ? 'BU GECE' : 'KALAN', 13, 40, U.creamDim, font(6));
@@ -600,6 +601,10 @@ export class Renderer {
           x.restore();
         } else x.drawImage(spr, rect.x, rect.y + 13 - spr.height * k, spr.width * k, spr.height * k);
         shadowText(x, `×${r.count}`, rect.x + 13, rect.y + 12, def.boss ? U.redHi : U.cream, font(7));
+        if (fresh.has(r.enemy) && Math.floor(performance.now() / 500) % 4 !== 3) {
+          x.fillStyle = U.red; x.fillRect(rect.x - 1, rect.y + 15, 18, 6);
+          shadowText(x, 'YENİ', rect.x, rect.y + 20, U.cream, font(5));
+        }
       });
     }
 
@@ -619,9 +624,14 @@ export class Renderer {
       const m = new Map<string, number>();
       for (const e of s.enemies) m.set(e.def, (m.get(e.def) ?? 0) + 1);
       for (const p of s.pending) m.set(p.enemy, (m.get(p.enemy) ?? 0) + 1);
-      return sortPreview(this.game, [...m.entries()].map(([enemy, count]) => ({ enemy, count }))).slice(0, 6);
+      return sortPreview(this.game, [...m.entries()].map(([enemy, count]) => ({ enemy, count })), this.fresh()).slice(0, 6);
     }
-    return sortPreview(this.game, nightPreview(this.game.nightDef())).slice(0, 6);
+    return sortPreview(this.game, nightPreview(this.game.nightDef()), this.fresh()).slice(0, 6);
+  }
+
+  /** Raiders who first come tonight (marked YENİ in the HUD). */
+  fresh() {
+    return newcomers(this.game, this.game.state.night - 1);
   }
 
   /** Screen box of an enemy as drawn (shared by drawing and hover). */

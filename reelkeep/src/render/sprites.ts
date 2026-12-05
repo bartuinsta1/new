@@ -117,3 +117,9 @@ export function spriteCanvas(key: string): HTMLCanvasElement {
 for (const [k, from] of [['penitent', 'priest'], ['heretic', 'priest'], ['leaky', 'alchemist'], ['flask_cat', 'catapult'], ['usurer', 'shieldbearer'], ['vain_ghoul', 'revenant'], ['weeping', 'knight'], ['poet', 'bannerman'], ['princess', 'archer']] as const) {
   SPRITES[`unit.${k}`] = SPRITES[`unit.${from}`]!;
 }
+// Savaş 2.0 raiders: pixel fallbacks borrowed from their nearest kin
+for (const [k, from] of [['wolf', 'runner'], ['bomber', 'runner'], ['thief', 'runner'], ['shieldwall', 'man_at_arms'], ['necro', 'shaman'], ['skeleton', 'raider'],
+  ['standard', 'raider'], ['berserker', 'brute'], ['ogre', 'brute'], ['witch', 'shaman'], ['harpy', 'runner'], ['sapper', 'raider'], ['mangonel', 'ram'],
+  ['ghost', 'shaman'], ['troll', 'brute'], ['assassin', 'runner'], ['golem', 'brute'], ['pebble', 'raider'], ['lancer', 'man_at_arms'], ['drummer', 'raider'], ['rat', 'runner']] as const) {
+  SPRITES[`enemy.${k}`] = SPRITES[`enemy.${from}`]!;
+}

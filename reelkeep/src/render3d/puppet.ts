@@ -18,6 +18,10 @@ export const GAIT: Record<string, Gait> = {
   'enemy.raider': 'march', 'enemy.runner': 'scurry', 'enemy.brute': 'trudge', 'enemy.man_at_arms': 'march',
   'enemy.crossbow': 'march', 'enemy.shaman': 'glide', 'enemy.plague_mother': 'glide', 'enemy.ram': 'roll',
   'enemy.black_knight': 'trudge', 'enemy.baron': 'trudge',
+  'enemy.wolf': 'scurry', 'enemy.bomber': 'scurry', 'enemy.thief': 'scurry', 'enemy.shieldwall': 'trudge', 'enemy.necro': 'glide',
+  'enemy.skeleton': 'march', 'enemy.standard': 'march', 'enemy.berserker': 'hop', 'enemy.ogre': 'trudge', 'enemy.witch': 'glide',
+  'enemy.harpy': 'glide', 'enemy.sapper': 'march', 'enemy.mangonel': 'roll', 'enemy.ghost': 'glide', 'enemy.troll': 'trudge',
+  'enemy.assassin': 'scurry', 'enemy.golem': 'trudge', 'enemy.pebble': 'hop', 'enemy.lancer': 'hop', 'enemy.drummer': 'march', 'enemy.rat': 'scurry',
   'unit.knight': 'march', 'unit.spearman': 'march', 'unit.shieldbearer': 'trudge', 'unit.paladin': 'trudge',
   'unit.revenant': 'glide', 'unit.archer': 'hop', 'unit.priest': 'glide', 'unit.alchemist': 'hop',
   'unit.bannerman': 'march', 'unit.catapult': 'roll',
@@ -81,6 +85,10 @@ export const STYLE: Record<string, ActionKind> = {
   'enemy.raider': 'chop', 'enemy.runner': 'stab', 'enemy.brute': 'slam', 'enemy.man_at_arms': 'slash',
   'enemy.crossbow': 'xbow', 'enemy.shaman': 'cast', 'enemy.plague_mother': 'cast', 'enemy.ram': 'ram',
   'enemy.black_knight': 'chop', 'enemy.baron': 'slam',
+  'enemy.wolf': 'stab', 'enemy.bomber': 'throw', 'enemy.thief': 'stab', 'enemy.shieldwall': 'thrust', 'enemy.necro': 'cast',
+  'enemy.skeleton': 'slash', 'enemy.standard': 'banner', 'enemy.berserker': 'chop', 'enemy.ogre': 'slam', 'enemy.witch': 'cast',
+  'enemy.harpy': 'lunge', 'enemy.sapper': 'slam', 'enemy.mangonel': 'fling', 'enemy.ghost': 'lunge', 'enemy.troll': 'slam',
+  'enemy.assassin': 'stab', 'enemy.golem': 'slam', 'enemy.pebble': 'bash', 'enemy.lancer': 'thrust', 'enemy.drummer': 'bash', 'enemy.rat': 'stab',
 };
 export const attackStyle = (key: string, fallback: ActionKind = 'slash'): ActionKind => STYLE[key] ?? fallback;
 const ATTACKS = new Set<ActionKind>(['strike', 'shoot', 'cast', 'fling', 'ram', 'slash', 'thrust', 'chop', 'bash', 'slam', 'stab', 'bow', 'xbow', 'throw', 'banner', 'lunge']);

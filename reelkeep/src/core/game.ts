@@ -77,6 +77,7 @@ export class Game {
       endless: false,
       units: [],
       enemies: [],
+      graves: [],
       pending: [],
       tick: 0,
       nextUid: 1,
@@ -579,6 +580,7 @@ export class Game {
     pending.sort((a, c) => a.atTick - c.atTick);
     s.pending = pending;
     s.enemies = [];
+    s.graves = [];
     s.tick = 0;
     s.edictUsed = false;
     s.buff = { atk: 0, untilTick: 0 };

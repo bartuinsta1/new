@@ -69,6 +69,10 @@ export interface UnitDef {
   upkeepGold?: number;
   /** a funny line shown under the stats */
   quirk?: string;
+  /** a hit pushes the enemy back this many px (bosses shrug it off) */
+  knockback?: number;
+  /** holy: hurts phantoms */
+  holy?: boolean;
   /** odd units are never offered by the reel, only by a pairing */
   odd?: boolean;
   zoneBonus: Partial<Record<ZoneId, ZoneBonus>>;
@@ -99,6 +103,47 @@ export interface EnemyDef {
   aura?: number;
   /** Boss: below this share of hp, attack doubles and speed rises by half (once). */
   frenzyBelow?: number;
+  // ---- Savaş 2.0 behaviours
+  /** flies over the gate: fights wall and tower defenders, then the king */
+  fly?: boolean;
+  /** digs under the walls (untargetable) and surfaces in the courtyard */
+  burrow?: boolean;
+  /** blows up on its first blow: damage to the gate (or target) and every defender in radius */
+  explode?: { damage: number; radius: number };
+  /** climbs over unseen and steals this much gold from the king instead of hurting him */
+  steal?: number;
+  /** a shield wall: enemies just behind it in its lane take this much less from ranged shots */
+  shieldWall?: number;
+  /** raises fallen raiders as `enemy` every `every` seconds (at most 2 at once) */
+  raise?: { enemy: EnemyId; every: number };
+  /** nearby enemies (radius px) get +atk fraction and +speed fraction */
+  rally?: { radius: number; atk: number; speed: number };
+  /** attack and speed rise up to +this fraction as hp drops */
+  berserk?: number;
+  /** each blow stuns the defender for this many seconds */
+  stun?: number;
+  /** while alive, adds 1 curse every this many seconds */
+  hex?: number;
+  /** stops this far out and lobs stones (splash radius px) at the gate and wall */
+  bombard?: { range: number; splash: number };
+  /** arrows and bolts pass through it (only melee, splash and holy units hurt it) */
+  phantom?: boolean;
+  /** hp regained per second */
+  regen?: number;
+  /** after reaching the gate it vanishes and reappears in the courtyard (once) */
+  blink?: boolean;
+  /** on death breaks into `count` of `enemy` */
+  split?: { enemy: EnemyId; count: number };
+  /** its first blow deals this many times its attack */
+  charge?: number;
+  /** while alive every enemy walks this fraction faster */
+  drums?: number;
+  /** its blows poison: the defender loses this much hp per second for 4 seconds */
+  poison?: number;
+  /** a pack: switches lanes toward the weakest defender */
+  flank?: boolean;
+  /** a few words for the bestiary (funny, short) */
+  lore?: string;
   sprite: SpriteKey;
 }
 
@@ -246,6 +291,10 @@ export interface UnitInstance {
   alive: boolean; // false = fell this night; revives at dawn
   /** enemies finished off (units that grow on kills) */
   kills?: number;
+  /** tick until which it cannot act (stunned by an ogre) */
+  stunUntil?: number;
+  /** poison: hp lost per tick, until tick */
+  poison?: { perTick: number; until: number };
 }
 
 export interface EnemyInstance {
@@ -259,6 +308,16 @@ export interface EnemyInstance {
   /** tick until which the enemy is slowed, and by how much */
   slowUntil?: number;
   slowBy?: number;
+  /** depth on the field, -1 (near) .. 1 (far): the battle is 2D on a 3D stage */
+  z: number;
+  /** tick until which it cannot act or move (stunned, knocked down) */
+  stunUntil?: number;
+  /** under the ground (burrowers), not targetable */
+  under?: boolean;
+  /** has used its one-off trick (blink, charge) */
+  used?: boolean;
+  /** gold it carries off (thieves) */
+  loot?: number;
 }
 
 export interface PendingSpawn {
@@ -328,6 +387,8 @@ export interface RunState {
   endless: boolean;
   units: UnitInstance[];
   enemies: EnemyInstance[];
+  /** where raiders fell tonight (a necromancer's shopping list) */
+  graves: { x: number; z: number }[];
   pending: PendingSpawn[];
   tick: number; // ticks elapsed in the current night
   nextUid: number;
