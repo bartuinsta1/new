@@ -27,7 +27,7 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   const st = g.unitStats(u);
   const lines: string[] = [];
   lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? ' · kahraman' : ''}`);
-  const perSec = (10 / def.cooldown).toFixed(1);
+  const perSec = (10 / st.cooldown).toFixed(1);
   const verb = def.role === 'healer' ? 'iyileştirme' : 'hasar';
   if (def.role === 'support') {
     lines.push(`Can ${Math.max(0, Math.round(u.hp))}/${st.maxHp} · saldırmaz`);
@@ -41,9 +41,10 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   if (def.auraAll) lines.push('Etkisi her bölgeye ulaşır.');
   if (def.killGrow && u.kills) lines.push(`Öldürdüğü: ${Math.min(10, u.kills)} (+%${Math.round(def.killGrow * Math.min(10, u.kills) * 100)} saldırı)`);
   if (def.quirk) lines.push(def.quirk);
+  if (u.item) { const it = g.reg.item(u.item); lines.push(`Eşya: ${it.name} — ${it.desc}`); }
   if (u.slot !== 'bench' && !st.active) lines.push('Burada savaşamaz!');
   if (u.slot === 'bench') lines.push('Yedekte: savaşmaz.');
-  lines.push(`Satış: ${g.balance.sellValue[u.tier] ?? 0} altın`);
+  lines.push(`Satış: ${(g.balance.sellValue[u.tier] ?? 0) + (u.item ? Math.floor(g.reg.item(u.item).price / 2) : 0)} altın`);
   return { title: def.name, lines, color: !u.alive ? 'red' : undefined };
 }
 
@@ -109,7 +110,7 @@ export function newcomers(g: Game, nightIndex: number): Set<EnemyId> {
   const nights = g.reg.content.nights;
   for (let i = 0; i < Math.min(nightIndex, nights.length); i++) for (const gr of nights[i]!.groups) seen.add(gr.enemy);
   const out = new Set<EnemyId>();
-  for (const gr of nights[nightIndex]?.groups ?? []) if (!seen.has(gr.enemy)) out.add(gr.enemy);
+  for (const gr of nights[nightIndex]?.groups ?? []) if (!seen.has(gr.enemy) && gr.enemy !== 'raider') out.add(gr.enemy);
   return out;
 }
 

@@ -53,6 +53,8 @@ export type GameEvent =
   | { type: 'nightWon'; night: number; reward: number }
   | { type: 'offersRolled'; offers: { symbol: SymbolId; price: number }[] }
   | { type: 'forgeBought'; symbol: SymbolId; price: number }
+  | { type: 'itemBought'; item: string; uid: number; price: number; replaced?: string }
+  | { type: 'itemsRolled'; items: string[] }
   | { type: 'forgeRemoved'; symbol: SymbolId; cost: number }
   | { type: 'forgeGilded'; symbol: SymbolId; cost: number }
   | { type: 'relicsOffered'; choices: RelicId[] }

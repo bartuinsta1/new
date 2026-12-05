@@ -30,6 +30,29 @@ function forge(g: Game): void {
   if (s.gold - g.gildCost() >= keep() * 2) g.dispatch({ type: 'forgeGild', symbol: 'bow' });
 }
 
+const ITEM_RANK = ['chalice', 'whetstone', 'boots', 'fork', 'mail', 'amulet', 'thorns', 'frost', 'boss', 'holy_water', 'string', 'rabbit'];
+
+/** Pazar habits: from night 2, spend up to a third of the purse on gear for the best placed fighters. */
+function shop(g: Game): void {
+  const s = g.state;
+  if (s.night < 2) return;
+  const floor = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BOT_SHOP === '0' ? Infinity : Math.floor(s.gold * 0.66);
+  const fighters = () => s.units
+    .filter((u) => u.slot !== 'bench' && !u.item && g.reg.unit(u.def).role !== 'support')
+    .sort((a, b) => b.tier - a.tier || a.uid - b.uid);
+  for (let k = 0; k < 3; k++) {
+    const offers = s.itemOffers.map((id, i) => ({ id, i, r: ITEM_RANK.indexOf(id) })).sort((a, b) => a.r - b.r);
+    let bought = false;
+    for (const o of offers) {
+      if (s.gold - g.itemPrice(o.id) < floor) continue;
+      const it = g.reg.item(o.id);
+      const u = fighters().find((x) => !it.roles || it.roles.includes(g.reg.unit(x.def).role));
+      if (u && g.dispatch({ type: 'buyItem', index: o.i, uid: u.uid }).ok) { bought = true; break; }
+    }
+    if (!bought) break;
+  }
+}
+
 const RELIC_RANK = ['iron_discipline', 'archer_seal', 'treasury', 'spear_wall', 'iron_hinge', 'watchtower', 'scales', 'oracle_die'];
 
 /** Pick the highest-ranked relic on offer (else the first). */
@@ -42,7 +65,7 @@ export function chooseRelic(g: Game): void {
 
 export function playDay(g: Game, reserve = 0, useForge = true): void {
   chooseRelic(g);
-  if (useForge) forge(g);
+  if (useForge) { forge(g); shop(g); }
   const pickOdd = () => { if (g.state.oddChoice) g.dispatch({ type: 'pickOdd', index: g.state.oddsFound.length % 2 }); };
   for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {
     pickOdd();

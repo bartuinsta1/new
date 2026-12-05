@@ -62,7 +62,8 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'kingDamaged': return 'kingHurt';
     case 'enemyLeaked': return null; // kingDamaged already plays
     case 'nightWon': return 'nightWon';
-    case 'offersRolled': return null;
+    case 'offersRolled': case 'itemsRolled': return null;
+    case 'itemBought': return 'forge';
     case 'forgeBought': case 'forgeRemoved': case 'forgeGilded': return 'forge';
     case 'relicsOffered': return 'relic';
     case 'relicGained': return 'relicPick';

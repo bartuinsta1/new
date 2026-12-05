@@ -21,6 +21,14 @@ export function rollOffers(rng: Rng, reg: Registry): ForgeOffer[] {
   return offers;
 }
 
+/** Today's Pazar stall: `n` different items. */
+export function rollItems(rng: Rng, reg: Registry): string[] {
+  const left = reg.content.items.map((i) => i.id);
+  const out: string[] = [];
+  while (out.length < reg.content.balance.itemOffers && left.length) out.push(left.splice(rng.int(left.length), 1)[0]!);
+  return out;
+}
+
 export const poolSize = (pool: Record<SymbolId, number>) => Object.values(pool).reduce((a, n) => a + n, 0);
 
 export const removeCost = (s: RunState, b: Balance) => b.forgeRemoveBase + b.forgeRemoveStep * s.forgeRemoves;

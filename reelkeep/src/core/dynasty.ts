@@ -28,10 +28,10 @@ export const DIE_FACES = 6;
 
 /** What a new run starts with. Recorded in the bug report. */
 export type Difficulty = 'easy' | 'normal' | 'hard';
-export const DIFFICULTIES: Record<Difficulty, { name: string; hp: number; glory: number }> = {
-  easy: { name: 'Kolay', hp: 0.8, glory: 0.5 },
-  normal: { name: 'Normal', hp: 1, glory: 1 },
-  hard: { name: 'Zor', hp: 1.25, glory: 1.5 },
+export const DIFFICULTIES: Record<Difficulty, { name: string; hp: number; atk: number; glory: number }> = {
+  easy: { name: 'Kolay', hp: 0.8, atk: 0.8, glory: 0.5 },
+  normal: { name: 'Normal', hp: 1, atk: 1, glory: 1 },
+  hard: { name: 'Zor', hp: 1.2, atk: 1.2, glory: 1.5 },
 };
 export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 

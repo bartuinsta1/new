@@ -2,7 +2,7 @@
 // link in the content graph. If a symbol points at a missing unit, or a night
 // spawns an enemy that does not exist, this reports it before the game runs.
 
-import type { Content, EdictDef, EnemyDef, RelicDef, SymbolDef, UnitDef } from './types';
+import type { Content, EdictDef, EnemyDef, ItemDef, RelicDef, SymbolDef, UnitDef } from './types';
 import { ZONES } from './types';
 
 export interface Registry {
@@ -12,6 +12,7 @@ export interface Registry {
   enemy(id: string): EnemyDef;
   relic(id: string): RelicDef;
   edict(id: string): EdictDef;
+  item(id: string): ItemDef;
 }
 
 export function createRegistry(content: Content): Registry {
@@ -22,6 +23,7 @@ export function createRegistry(content: Content): Registry {
   const enemies = new Map(content.enemies.map((e) => [e.id, e]));
   const relics = new Map(content.relics.map((r) => [r.id, r]));
   const edicts = new Map(content.edicts.map((e) => [e.id, e]));
+  const items = new Map(content.items.map((i) => [i.id, i]));
   const get = <T>(m: Map<string, T>, kind: string, id: string): T => {
     const v = m.get(id);
     if (!v) throw new Error(`Unknown ${kind}: ${id}`);
@@ -34,6 +36,7 @@ export function createRegistry(content: Content): Registry {
     enemy: (id) => get(enemies, 'enemy', id),
     relic: (id) => get(relics, 'relic', id),
     edict: (id) => get(edicts, 'edict', id),
+    item: (id) => get(items, 'item', id),
   };
 }
 
@@ -118,5 +121,11 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
   const poolSize = Object.values(b.startingPool).reduce((a, n) => a + n, 0);
   if (poolSize < b.minPoolSize) errs.push(`startingPool has ${poolSize} symbols, below minPoolSize ${b.minPoolSize}`);
   if (b.coinPay.length !== 3) errs.push('balance.coinPay needs three tiers');
+  dup('item', c.items.map((i) => i.id));
+  for (const it of c.items) {
+    if (!(it.price > 0)) errs.push(`item "${it.id}" needs a price`);
+    if (spriteKeys && !spriteKeys.has(it.sprite)) errs.push(`item "${it.id}" → missing sprite "${it.sprite}"`);
+  }
+  if (c.items.length < c.balance.itemOffers) errs.push('fewer items than the Pazar stall shows');
   return errs;
 }

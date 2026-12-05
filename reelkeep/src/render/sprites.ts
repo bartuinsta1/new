@@ -123,3 +123,8 @@ for (const [k, from] of [['wolf', 'runner'], ['bomber', 'runner'], ['thief', 'ru
   ['ghost', 'shaman'], ['troll', 'brute'], ['assassin', 'runner'], ['golem', 'brute'], ['pebble', 'raider'], ['lancer', 'man_at_arms'], ['drummer', 'raider'], ['rat', 'runner']] as const) {
   SPRITES[`enemy.${k}`] = SPRITES[`enemy.${from}`]!;
 }
+// Pazar gear: pixel fallbacks for the hi-res icons
+for (const [k, from] of [['whetstone', 'sym.sword'], ['mail', 'sym.shield'], ['boots', 'relic.flag'], ['string', 'sym.bow'], ['frost', 'sym.potion'], ['holy', 'sym.cross'],
+  ['boss', 'sym.shield'], ['chalice', 'relic.cauldron'], ['thorns', 'relic.bone'], ['amulet', 'relic.beads'], ['fork', 'sym.spear'], ['rabbit', 'relic.horn']] as const) {
+  SPRITES[`item.${k}`] = SPRITES[from]!;
+}

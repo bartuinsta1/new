@@ -9,13 +9,13 @@ import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
 import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
 import { EventBus } from './events';
-import { gildBlocker, gildCost, removeBlocker, removeCost, rollOffers } from './forge';
+import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers } from './forge';
 import { cascade, coinPay, countGrid, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, Slot, UnitInstance } from './types';
-import { effectiveStats, findMerge, slotCapacity, slotCount, zoneAura } from './units';
+import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura } from './units';
 
 export const SAVE_VERSION = 1;
 
@@ -59,6 +59,8 @@ export class Game {
       runes: [],
       storm: null,
       offers: [],
+      itemOffers: [],
+      itemRerolls: 0,
       forgeRemoves: 0,
       forgeGilds: 0,
       relics: [],
@@ -85,6 +87,7 @@ export class Game {
     };
     this.state.offers = rollOffers(this.rng, this.reg);
     this.state.edict = this.rng.pick(content.edicts).id;
+    this.state.itemOffers = rollItems(this.rng, this.reg);
     // Hanedan: heirloom relic and treasury gold (rng-free, so the seed's rolls are unchanged)
     if (options.bonusGold) this.state.gold += options.bonusGold;
     if (options.die) {
@@ -133,9 +136,20 @@ export class Game {
   /** Stats as they fight right now: zone, relics and banner auras included. */
   unitStats(u: UnitInstance) {
     const m = this.mods();
-    const st = effectiveStats(this.reg.unit(u.def), u.tier, u.slot, this.balance, m, u, this.state.curse);
+    const st = effectiveStats(wornDef(this.reg, u), u.tier, u.slot, this.balance, m, u, this.state.curse);
     const aura = zoneAura(this.state.units, u.slot, this.reg, m);
     return aura ? { ...st, atk: Math.round(st.atk * (1 + aura)) } : st;
+  }
+
+  /** What an item costs today: dearer every act. */
+  itemPrice(id: string): number {
+    const act = this.nightDef()?.act ?? 3;
+    return Math.round(this.reg.item(id).price * (1 + this.balance.itemPriceAct * (act - 1)));
+  }
+
+  /** Restocking the stall costs a little more each time in a day. */
+  rerollCost(): number {
+    return this.balance.itemReroll + this.state.itemRerolls;
   }
 
   /** Gold earned at dawn for gold saved now. */
@@ -216,7 +230,7 @@ export class Game {
 
   private apply(cmd: Command): CommandResult {
     const s = this.state;
-    const blockedByChoice = ['spin', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild'];
+    const blockedByChoice = ['spin', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild', 'buyItem', 'rerollItems'];
     if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce bir rölik seç.');
     if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail('Önce tuhaf birleşimden birini seç.');
     switch (cmd.type) {
@@ -294,7 +308,7 @@ export class Game {
         if (s.phase !== 'day') return fail('Sadece gündüz satılabilir.');
         const u = this.unit(cmd.uid);
         if (!u) return fail('Birim bulunamadı.');
-        const gold = this.balance.sellValue[u.tier] ?? 0;
+        const gold = (this.balance.sellValue[u.tier] ?? 0) + (u.item ? Math.floor(this.reg.item(u.item).price / 2) : 0);
         s.units = s.units.filter((x) => x !== u);
         this.addGold(gold, 'sell');
         this.bus.emit({ type: 'unitSold', uid: u.uid, gold });
@@ -305,8 +319,39 @@ export class Game {
         if (s.storm) return fail('Fırtına dinmeden gece başlamaz: bedava çevirmelerin var.');
         this.startNight();
         return OK;
+      case 'buyItem': {
+        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
+        const id = s.itemOffers[cmd.index];
+        if (!id) return fail('Bu eşya artık yok.');
+        if (s.gold < this.itemPrice(id)) return fail('Yeterli altın yok.');
+        const u = this.unit(cmd.uid);
+        if (!u) return fail('Birim bulunamadı.');
+        const it = this.reg.item(id);
+        if (it.roles && !it.roles.includes(this.reg.unit(u.def).role)) return fail(`${this.reg.unit(u.def).name} bunu kullanamaz.`);
+        if (u.item === id) return fail('Zaten bunu taşıyor.');
+        const price = this.itemPrice(id);
+        if (s.gold < price) return fail('Yeterli altın yok.');
+        this.addGold(-price, 'forge');
+        const replaced = u.item;
+        const before = this.unitStats(u).maxHp;
+        u.item = id;
+        u.hp = Math.min(this.unitStats(u).maxHp, u.hp + Math.max(0, this.unitStats(u).maxHp - before));
+        s.itemOffers = s.itemOffers.filter((_, i) => i !== cmd.index);
+        this.bus.emit({ type: 'itemBought', item: id, uid: u.uid, price, ...(replaced ? { replaced } : {}) });
+        return OK;
+      }
+      case 'rerollItems': {
+        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
+        const cost = this.rerollCost();
+        if (s.gold < cost) return fail('Yeterli altın yok.');
+        this.addGold(-cost, 'forge');
+        s.itemRerolls++;
+        s.itemOffers = rollItems(this.rng, this.reg);
+        this.bus.emit({ type: 'itemsRolled', items: [...s.itemOffers] });
+        return OK;
+      }
       case 'forgeBuy': {
-        if (s.phase !== 'day') return fail('Demirci sadece gündüz çalışır.');
+        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
         const offer = s.offers[cmd.index];
         if (!offer) return fail('Bu teklif artık yok.');
         if (s.gold < offer.price) return fail('Yeterli altın yok.');
@@ -317,7 +362,7 @@ export class Game {
         return OK;
       }
       case 'forgeRemove': {
-        if (s.phase !== 'day') return fail('Demirci sadece gündüz çalışır.');
+        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
         const why = removeBlocker(s, this.balance, cmd.symbol);
         if (why) return fail(why);
         const cost = this.removeCost();
@@ -329,7 +374,7 @@ export class Game {
         return OK;
       }
       case 'forgeGild': {
-        if (s.phase !== 'day') return fail('Demirci sadece gündüz çalışır.');
+        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
         if (!s.pool[cmd.symbol]) return fail('Çarkta bu sembol yok.');
         const why = gildBlocker(s, this.balance, this.reg, cmd.symbol);
         if (why) return fail(why);
@@ -540,6 +585,8 @@ export class Game {
     for (let m = findMerge(s.units, this.balance.maxTier); m; m = findMerge(s.units, this.balance.maxTier)) {
       const consumed = new Set(m.consume);
       s.units = s.units.filter((u) => !consumed.has(u));
+      // the kept unit keeps its gear; with none, it takes the first one the others wore
+      if (!m.keep.item) { const worn = m.consume.find((u) => u.item); if (worn) m.keep.item = worn.item; }
       m.keep.tier++;
       m.keep.hp = this.unitStats(m.keep).maxHp;
       s.stats.merges++;
@@ -574,7 +621,7 @@ export class Game {
     const pending: PendingSpawn[] = [];
     for (const g of night.groups) {
       for (let i = 0; i < g.count; i++) {
-        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp });
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp, atkMult: (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk });
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);
@@ -644,6 +691,9 @@ export class Game {
     s.streak = 0;
     s.offers = rollOffers(this.rng, this.reg);
     this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });
+    s.itemOffers = rollItems(this.rng, this.reg);
+    s.itemRerolls = 0;
+    this.bus.emit({ type: 'itemsRolled', items: [...s.itemOffers] });
     s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, b.relicChoices);
     if (s.relicChoices.length) this.bus.emit({ type: 'relicsOffered', choices: [...s.relicChoices] });
     this.bus.emit({ type: 'phaseChanged', phase: 'day', night: s.night });

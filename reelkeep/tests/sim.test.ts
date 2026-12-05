@@ -36,13 +36,13 @@ describe('simulation', () => {
     expect(winRate).toBeLessThan(0.95);
   }, LONG);
 
-  it('the Blacksmith helps: forging bot beats the plain bot', () => {
+  it('the Pazar helps: shopping bot beats the plain bot', () => {
     let plain = 0, forged = 0;
     for (let seed = 1; seed <= RUNS; seed++) {
       if (playRun(seed, 20000, false).state.phase === 'victory') plain++;
       if (playRun(seed, 20000, true).state.phase === 'victory') forged++;
     }
-    console.log(`\nFORGE IMPACT: plain ${(plain / RUNS * 100).toFixed(1)}% → forging ${(forged / RUNS * 100).toFixed(1)}%`);
+    console.log(`\nPAZAR IMPACT: plain ${(plain / RUNS * 100).toFixed(1)}% → forging ${(forged / RUNS * 100).toFixed(1)}%`);
     expect(forged).toBeGreaterThanOrEqual(plain);
   }, LONG);
 

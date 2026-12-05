@@ -85,6 +85,74 @@ Bunlar bir kez çıkan sürprizler. Koleksiyon ekranında "bulunan tuhaflıklar"
 - **Kural:** Mizah oyunu bölmez. Tek satır, hızlı okunur, tekrar etmesin diye her replik havuzdan
   seçilir.
 
+## 0b. Savaş 2.0, Pazar ve adil zorluk (yapıldı)
+
+Oyuncu notu: "3. perdeye kadar hep aynı hissettirdi, düşmanlar bana bir şey yapamıyor."
+
+**Savaş 2.0: 3D sahnede 2D savaş.** Düşmanlar artık derinlik şeritlerinde yürür (z: -1 yakın, 1 uzak).
+Yakın dövüşçüler yalnızca yatayda vurur, uçanlara yetişemez; oklar ve alan saldırıları x ve derinliği
+birlikte ölçer. Çarpışmalar etkileşimli:
+
+| Etkileşim | Kim |
+|---|---|
+| Uçar, kapının üstünden geçer, surdakileri didikler | Harpi |
+| Toprağın altından gelir, avluda çıkar | Lağımcı |
+| Oklar içinden geçer (kutsal güç ve kılıç işler) | Hayalet |
+| Kapıda patlar, yakındaki muhafızları yakar | Barutçu |
+| Muhafızları yok sayar, kraldan altın çalar | Kese Hırsızı |
+| Arkasındakileri oklardan korur | Kalkan Duvarı |
+| Düşenleri iskelet olarak kaldırır | Ölü Çağıran |
+| Yakındakilere hız ve saldırı verir / herkesi hızlandırır | Sancaklı, Davulcu |
+| Yaralandıkça hızlanır | Öfkeli Barbar |
+| Vurduğunu sersemletir | Sopalı Dev |
+| Yaşadıkça laneti artırır | Bataklık Cadısı |
+| Uzaktan kapıya taş yağdırır | Düşman Mancınığı |
+| Saniyede can yeniler | Köprü Trolü |
+| Kapıdan avluya dumanla geçer | Gölge Hançer |
+| Ölünce çakıllara bölünür | Taş Golem |
+| İlk darbesi üç kat | Mızraklı Atlı |
+| Isırığı zehirler (rahip temizler) | Veba Faresi |
+| En zayıf muhafızın şeridine kayar | Kurt Postlu |
+
+Bizim tarafta: Kalkanlı, Paladin ve Mancınık geri iter (devler ve kuşatma makineleri etkilenmez);
+Paladin ve Rahip kutsaldır. Toplam 31 düşman. Her gece en az bir yeni düşman tanıtır ve bu düşman
+arayüzde **YENİ** etiketiyle görünür; ipucunda kendi mizahi satırı vardır.
+
+**Pazar (Demirci'nin yerine).** İki sekme:
+- *Askere eşya:* her gün 4 eşya. Bileği Taşı, Zincir Zırh, Çevik Çizme, Uzun Kiriş, Buz Taşı, Kutsal Su,
+  Kalkan Kabarası, Kan Kadehi, Dikenli Yelek, Nazar Muskası, Çatal Ok, Tavşan Ayağı. Bir eşyayı tek bir
+  asker taşır. Birleşen asker eşyasını korur. Satışta eşya fiyatının yarısı geri gelir. Fiyatlar her
+  perdede %50 artar; tezgâh yenilemenin fiyatı gün içinde her seferinde 1 artar.
+- *Çark sembolü:* eski demirci işleri (al, sök, varakla).
+
+**Adil zorluk.** Ölçüm: ordu gücü 1. geceden 8. geceye ~17 kat büyüyordu, düşman canı ~3 kat; düşman
+saldırısı hiç büyümüyordu. Bu yüzden II. perdede kimse ölmüyordu. Düzeltme:
+- Düşman saldırısı da gecenin can çarpanıyla büyür (`atkPerHp` 0.3). Kolay/Zor modu hem canı hem
+  saldırıyı ×0.8 / ×1.2 yapar.
+- Gece can eğrisi: I. perde 1.0 → 1.65, II. perde 2.6 → 4.2, III. perde 3.1 → 3.0 (III. perde
+  düşmanları zaten daha nitelikli).
+- Eşyalar ölçülü (ör. +%20 saldırı, +%40 can).
+- Hedef ve sonuç (Normal, 200 bot koşusu): kazanma %35. Kayıplar her perdeye yayılır ve boss
+  gecelerinde zirve yapar (5. gece 11, 9–10. geceler 29, 15. gece 49 kayıp). Pazar kullanmayan bot
+  %24 kazanır; Pazar fark yaratır ama tek başına oyunu kazandırmaz.
+
+## 0c. Fikir (en sona): Savunma ve saldırı bölümleri
+
+Oyuncu fikri: bir bölüm savunuruz, bir bölüm biz saldırırız. Kral aslında **ölmeye gider ama
+ölemez**: Çark hep kazandırır, gücünü kimse elinden alamaz. Bu, hikâyenin kara mizahı olur.
+
+- **Ritim:** her perde "savunma → saldırı → savunma → saldırı → kuşatma bossu" diye ilerler.
+- **Saldırı bölümü:** sahne ters döner. Biz soldan düşman kalesine yürürüz, kapıyı biz kırarız. Çark
+  aynı. Askerler yerine *dalga sırası* kurarız (önden kalkanlı, arkadan okçu, mancınık en arkada).
+  Düşmanın surlarında ve kulesinde okçular, kapısında muhafızlar bulunur.
+- **Kralın ölüm arzusu:** kral her saldırıda en öne geçmek ister ("Bugün güzel bir gün ölmek
+  için."). Ölemez: bir vuruş alırsa Çark onu geri çevirir ve Efendi bir laf sokar ("Yine mi? Sözleşmeyi
+  okumadın mı?"). Bu, kralın kaybedemeyeceği ama asıl bedeli halkın ve köyün ödediği bir oyun
+  döngüsüdür: saldırıda kaybedilen askerler kalıcı olarak gider.
+- **Ödül:** saldırı bölümünü kazanmak, düşmanın hazinesinden bir rölik ve köy için ganimet verir.
+- **Final bağlantısı:** son perdede kral, Çarkın Efendisine saldırır ve ilk kez ölmeyi başarır ya da
+  başaramaz (iki son).
+
 ## 1. Hikâye ve final: Çarkın Efendisi
 
 - Kader Çarkı bir lütuf değil, bir **anlaşma**. Hanedanın kurucusu, krallığı kurtarmak için çarkın
@@ -251,7 +319,7 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
 
 ## 9. Uygulama sırası
 
-0. **Çark v2:** 6×5 ızgara, düşme, Lanet Rünleri, Fırtına, kral zarı ve mühür uyarlaması; yeni
+0. ✅ **Çark v2:** 6×5 ızgara, düşme, Lanet Rünleri, Fırtına, kral zarı ve mühür uyarlaması; yeni
    çark gösterisi ve alt panel; öğretici güncellemesi. Tuhaf birleşimler ve Efendinin replikleri.
 1. **Güç matematiği:** etiketler, 6 yeni birim, 3★ birleşme, düşman eğrisi. Testler ve bot dengesi.
 2. **Hazine Çarkı:** gece sonu mini çark, rölik nadirliği, şans birikmesi.
@@ -261,3 +329,6 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
 5. **Hükümdarlar:** seçim ekranı, 6 hükümdar, kilitler.
 6. **Final:** zincirler, Çarkın Efendisi perdesi, epilog, sonsuz mod.
 7. **Cila:** ses, son efektler, Steam (masaüstü sürüm, başarımlar, kayıt).
+8. **Saldırı bölümleri** (0c): en sona.
+
+✅ Ara adım (0b): Savaş 2.0, 31 düşman, Pazar ve adil zorluk.

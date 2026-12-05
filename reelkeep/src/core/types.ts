@@ -6,6 +6,7 @@ import type { Rune } from './reel';
 export type SymbolId = string;
 export type UnitId = string;
 export type EnemyId = string;
+export type ItemId = string;
 export type SpriteKey = string;
 
 export const ZONES = ['wall', 'gate', 'courtyard', 'tower'] as const;
@@ -77,6 +78,34 @@ export interface UnitDef {
   odd?: boolean;
   zoneBonus: Partial<Record<ZoneId, ZoneBonus>>;
   sprite: SpriteKey;
+}
+
+/** Gear sold at the Pazar: worn by one unit, it bends how that unit fights. */
+export interface ItemDef {
+  id: ItemId;
+  name: string;
+  desc: string;
+  price: number;
+  sprite: SpriteKey;
+  /** only these roles can make use of it (all if omitted) */
+  roles?: UnitRole[];
+  /** fractions added to base hp / attack, px added to range, fraction taken off cooldown */
+  hp?: number;
+  atk?: number;
+  range?: number;
+  haste?: number;
+  slow?: number;
+  knockback?: number;
+  holy?: boolean;
+  pierce?: number;
+  /** heals this fraction of the damage it deals */
+  lifesteal?: number;
+  /** melee attackers take this fraction of the damage they deal back */
+  thorns?: number;
+  /** shrugs off stuns and poison */
+  ward?: boolean;
+  /** extra gold for each enemy it finishes off */
+  bounty?: number;
 }
 
 export interface EnemyDef {
@@ -161,6 +190,8 @@ export interface NightDef {
   act?: number;
   /** Enemy hp multiplier for this night (default 1). */
   hpMult?: number;
+  /** Enemy attack multiplier (default: grows with hpMult, see Balance.atkPerHp). */
+  atkMult?: number;
   groups: SpawnGroup[];
 }
 
@@ -208,6 +239,10 @@ export interface Balance {
   gildWeight: number; // a gilded symbol counts as this many toward a win
   minPoolSize: number; // the reel never holds fewer symbols than this
   relicChoices: number; // relics offered after each night
+  itemOffers: number; // items on the Pazar stall each day
+  itemPriceAct: number; // item prices grow by this fraction every act
+  itemReroll: number; // gold to restock the stall
+  atkPerHp: number; // a night's enemy attack grows by this share of its hp multiplier above 1
   endlessGrowth: number; // extra enemy hp per endless night
   healRadius: number; // px around a healer enemy
   /** Anti-stall: after this many seconds enemies grow stronger every second, so no night lasts forever. */
@@ -274,6 +309,7 @@ export interface Content {
   relics: RelicDef[];
   oddPairs: OddPairDef[];
   edicts: EdictDef[];
+  items: ItemDef[];
   balance: Balance;
 }
 
@@ -291,6 +327,8 @@ export interface UnitInstance {
   alive: boolean; // false = fell this night; revives at dawn
   /** enemies finished off (units that grow on kills) */
   kills?: number;
+  /** the Pazar item it wears */
+  item?: ItemId;
   /** tick until which it cannot act (stunned by an ogre) */
   stunUntil?: number;
   /** poison: hp lost per tick, until tick */
@@ -314,6 +352,8 @@ export interface EnemyInstance {
   stunUntil?: number;
   /** under the ground (burrowers), not targetable */
   under?: boolean;
+  /** attack multiplier from the night and difficulty */
+  pow?: number;
   /** has used its one-off trick (blink, charge) */
   used?: boolean;
   /** gold it carries off (thieves) */
@@ -324,6 +364,8 @@ export interface PendingSpawn {
   enemy: EnemyId;
   atTick: number;
   hpMult: number;
+  /** how hard it hits, against its base attack */
+  atkMult?: number;
 }
 
 export interface ForgeOffer {
@@ -359,6 +401,9 @@ export interface RunState {
   /** Curse Storm: free spins left and the multiplier built up so far */
   storm: { left: number; mult: number; extended: number } | null;
   offers: ForgeOffer[];
+  /** today's Pazar stall: item ids, sold ones removed */
+  itemOffers: ItemId[];
+  itemRerolls: number;
   forgeRemoves: number;
   forgeGilds: number;
   relics: RelicId[];
@@ -404,6 +449,8 @@ export type Command =
   | { type: 'startNight' }
   | { type: 'advance'; ticks: number }
   | { type: 'forgeBuy'; index: number }
+  | { type: 'buyItem'; index: number; uid: number }
+  | { type: 'rerollItems' }
   | { type: 'forgeRemove'; symbol: SymbolId }
   | { type: 'forgeGild'; symbol: SymbolId }
   | { type: 'chooseRelic'; index: number }

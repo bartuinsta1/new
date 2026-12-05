@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -62,7 +62,7 @@ if (!params.has('flat')) {
 let game: Game;
 let fx: Fx;
 let renderer: Renderer;
-const ui: UiState = { selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false, endNote: '', hint: '', paused: false, confirmAbandon: false, volume: 1 };
+const ui: UiState = { shopTab: 'items', equip: null, selected: null, hoverX: -1, hoverY: -1, speed: 1, time: 0, forgeOpen: false, endNote: '', hint: '', paused: false, confirmAbandon: false, volume: 1 };
 
 // ---------- what the browser remembers ----------
 const settings = loadSettings();
@@ -182,6 +182,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   if (mode !== 'debug' || !report) newTutorial();
   sfx.attach(game);
   const debug = !!report && mode === 'debug';
+  game.bus.on('itemsRolled', () => { ui.equip = null; });
   game.bus.on('phaseChanged', (e) => {
     if (!debug && (e.phase === 'victory' || e.phase === 'defeat')) {
       creditRun();
@@ -370,6 +371,15 @@ canvas.addEventListener('click', (e) => {
     return void (ui.forgeOpen = s.phase === 'day' && !ui.forgeOpen);
   }
   if (ui.forgeOpen && p.y < SCENE_H) return forgeClick(p.x, p.y);
+  if (ui.equip !== null && ui.equip !== undefined && s.phase === 'day') {
+    const at = slotAt(p.x, p.y);
+    const who = at ? unitIn(at.slot, at.index) : undefined;
+    if (who) {
+      if (game.dispatch({ type: 'buyItem', index: ui.equip, uid: who.uid }).ok) { ui.equip = null; ui.selected = who.uid; }
+      return;
+    }
+    if (p.y < SCENE_H || at) return void (ui.equip = null);
+  }
   if (inRect(BTN_NIGHT, p.x, p.y) && s.phase === 'night') return void game.dispatch({ type: 'edict' });
   if (inRect(BTN_NIGHT, p.x, p.y)) {
     ui.selected = null;
@@ -393,6 +403,22 @@ canvas.addEventListener('click', (e) => {
 
 function forgeClick(px: number, py: number) {
   if (!inRect(FORGE_PANEL, px, py)) return void (ui.forgeOpen = false);
+  if (inRect(SHOP_TABS.items, px, py)) return void (ui.shopTab = 'items');
+  if (inRect(SHOP_TABS.reel, px, py)) return void (ui.shopTab = 'reel');
+  if ((ui.shopTab ?? 'items') === 'items') {
+    if (inRect(BTN_REROLL, px, py)) return void game.dispatch({ type: 'rerollItems' });
+    for (let j = 0; j < game.state.itemOffers.length; j++) {
+      if (!inRect(itemCardRect(j).buy, px, py)) continue;
+      const price = game.itemPrice(game.state.itemOffers[j]!);
+      if (game.state.gold < price) return void game.dispatch({ type: 'buyItem', index: j, uid: -1 });
+      // a unit picked before opening the Pazar wears it at once; otherwise choose who
+      if (ui.selected !== null) return void game.dispatch({ type: 'buyItem', index: j, uid: ui.selected });
+      ui.equip = j;
+      ui.forgeOpen = false;
+      return;
+    }
+    return;
+  }
   const symbols = game.reg.content.symbols;
   for (let i = 0; i < Math.min(FORGE_POOL_CELLS, symbols.length); i++) {
     const r = forgePoolRects(i);
@@ -428,7 +454,7 @@ addEventListener('keydown', (e) => {
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
   else if (e.key === 'Delete' || e.key === 's' || e.key === 'S') sellSelected();
   else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
-    if ((ui.selected !== null || ui.forgeOpen) && e.key === 'Escape') { ui.selected = null; ui.forgeOpen = false; }
+    if ((ui.selected !== null || ui.forgeOpen || (ui.equip ?? null) !== null) && e.key === 'Escape') { ui.selected = null; ui.forgeOpen = false; ui.equip = null; }
     else { paused = true; ui.confirmAbandon = false; }
   }
   else if (e.key === 'd' || e.key === 'D') ui.forgeOpen = game.state.phase === 'day' && !ui.forgeOpen;

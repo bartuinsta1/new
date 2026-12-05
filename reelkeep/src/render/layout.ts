@@ -52,6 +52,17 @@ export function forgePoolRects(i: number) {
   };
 }
 
+/** Pazar tabs: gear for the army, or the reel's symbols. */
+export const SHOP_TABS = { items: { x: 300, y: 21, w: 82, h: 13 }, reel: { x: 386, y: 21, w: 82, h: 13 } } as const;
+
+/** Item card j on the Pazar stall and its buy button. */
+export function itemCardRect(j: number) {
+  const x = 12 + j * 115, y = 40;
+  return { card: { x, y, w: 110, h: 96 }, buy: { x: x + 20, y: y + 76, w: 70, h: 15 } };
+}
+
+export const BTN_REROLL: Rect = { x: 372, y: 140, w: 96, h: 14 };
+
 /** Offer card j and its buy button. */
 export function forgeOfferRects(j: number) {
   const x = 318, y = 40 + j * 38;

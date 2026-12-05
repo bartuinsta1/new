@@ -11,7 +11,7 @@ import type { EventBus } from './events';
 import type { Registry } from './registry';
 import type { EnemyDef, EnemyInstance, RunState, UnitInstance, ZoneId } from './types';
 import type { Modifiers } from './relics';
-import { effectiveStats, zoneAura } from './units';
+import { effectiveStats, wornDef, zoneAura } from './units';
 
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
@@ -58,6 +58,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     const maxHp = Math.round(def.hp * p.hpMult * (1 + b.curseHpPerStack * s.curse * (1 - m.curseWard)));
     const eid = s.nextUid++;
     const e: EnemyInstance = { eid, def: def.id, x: b.spawnX, z: laneOf(eid), hp: maxHp, maxHp, cd: 0 };
+    if (p.atkMult && p.atkMult !== 1) e.pow = p.atkMult;
     if (def.burrow) e.under = true;
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });
@@ -74,7 +75,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       if (!u.alive) continue;
     }
     if (u.stunUntil !== undefined && s.tick < u.stunUntil) continue;
-    const def = reg.unit(u.def);
+    const def = wornDef(reg, u);
+    const gear = u.item ? reg.item(u.item) : undefined;
     if (def.role === 'support') continue; // banners only lift the others
     const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
     const lifted = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
@@ -88,7 +90,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     if (def.role === 'healer') {
       const target = s.units
         .filter((o) => o.alive && o.slot !== 'bench')
-        .map((o) => ({ o, max: effectiveStats(reg.unit(o.def), o.tier, o.slot, b, m, o, s.curse).maxHp }))
+        .map((o) => ({ o, max: effectiveStats(wornDef(reg, o), o.tier, o.slot, b, m, o, s.curse).maxHp }))
         .filter(({ o, max }) => o.hp < max || o.poison)
         .sort((x, y) => x.o.hp / x.max - y.o.hp / y.max)[0];
       if (target) {
@@ -131,6 +133,14 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
             if (e.x < before) bus.emit({ type: 'enemyKnocked', eid: e.eid, dx: e.x - before });
           }
           if (def.killGrow && wasAlive && e.hp <= 0) u.kills = (u.kills ?? 0) + 1;
+          if (gear?.lifesteal && dmg > 0) {
+            const max = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse).maxHp;
+            u.hp = Math.min(max, u.hp + Math.max(1, Math.round(dmg * gear.lifesteal)));
+          }
+          if (gear?.bounty && wasAlive && e.hp <= 0) {
+            s.gold += gear.bounty;
+            bus.emit({ type: 'goldChanged', gold: s.gold, delta: gear.bounty, reason: 'bounty' });
+          }
         }
         acted = true;
       }
@@ -181,7 +191,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
         for (let i = 0; i < n; i++) {
           const g = s.graves.pop()!;
           const hp = Math.round(rdef.hp * mult);
-          spawned.push({ eid: s.nextUid++, def: rdef.id, x: g.x, z: g.z, hp, maxHp: hp, cd: 10 });
+          spawned.push({ eid: s.nextUid++, def: rdef.id, x: g.x, z: g.z, hp, maxHp: hp, cd: 10, ...(e.pow ? { pow: e.pow } : {}) });
         }
         bus.emit({ type: 'enemyRaised', eid: e.eid, count: n });
       }
@@ -205,7 +215,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       for (let i = 0; i < n; i++) {
         const hp = Math.round(sdef.hp * mult);
         const eid = s.nextUid++;
-        spawned.push({ eid, def: sdef.id, x: b.spawnX - i * 8, z: laneOf(eid), hp, maxHp: hp, cd: 0 });
+        spawned.push({ eid, def: sdef.id, x: b.spawnX - i * 8, z: laneOf(eid), hp, maxHp: hp, cd: 0, ...(e.pow ? { pow: e.pow } : {}) });
       }
       bus.emit({ type: 'bossSummoned', eid: e.eid, count: n });
     }
@@ -293,16 +303,16 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     if (e.cd > 0) continue;
     e.cd = def.cooldown;
 
-    let dmg = Math.round(def.atk * fury * rage);
+    let dmg = Math.round(def.atk * (e.pow ?? 1) * fury * rage);
     if (def.charge && !e.used) { dmg = Math.round(dmg * def.charge); e.used = true; }
 
     if (def.explode) {
       // the bomber's last act: the target and everyone near the blast
       const bx = target!.kind === 'gate' ? b.zoneX.gate : e.x;
-      if (target!.kind === 'gate') s.gateHp = Math.max(0, s.gateHp - def.explode.damage);
+      if (target!.kind === 'gate') s.gateHp = Math.max(0, s.gateHp - Math.round(def.explode.damage * (e.pow ?? 1)));
       for (const u of s.units) {
         if (!u.alive || u.slot === 'bench') continue;
-        if (dist2(b.zoneX[u.slot], unitZ(s, u), bx, e.z) <= def.explode.radius) hurtUnit(u, Math.round(def.explode.damage * 0.6));
+        if (dist2(b.zoneX[u.slot], unitZ(s, u), bx, e.z) <= def.explode.radius) hurtUnit(u, Math.round(def.explode.damage * (e.pow ?? 1) * 0.6));
       }
       bus.emit({ type: 'enemyExploded', eid: e.eid, x: bx, z: e.z, radius: def.explode.radius });
       if (target!.kind === 'gate' && s.gateHp === 0) bus.emit({ type: 'gateBroken' });
@@ -319,8 +329,10 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       const u = target!.unit;
       hurtUnit(u, dmg);
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
-      if (def.stun && u.alive) { u.stunUntil = s.tick + Math.round(def.stun * TICKS_PER_SECOND); bus.emit({ type: 'unitStunned', uid: u.uid, seconds: def.stun }); }
-      if (def.poison && u.alive) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };
+      const gear = u.item ? reg.item(u.item) : undefined;
+      if (gear?.thorns && !def.ranged) e.hp -= Math.max(1, Math.round(dmg * gear.thorns));
+      if (def.stun && u.alive && !gear?.ward) { u.stunUntil = s.tick + Math.round(def.stun * TICKS_PER_SECOND); bus.emit({ type: 'unitStunned', uid: u.uid, seconds: def.stun }); }
+      if (def.poison && u.alive && !gear?.ward) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };
     } else if (target!.kind === 'gate') {
       const gdmg = def.bombard ? Math.round(dmg * 0.7) : dmg;
       s.gateHp = Math.max(0, s.gateHp - gdmg);
@@ -381,7 +393,7 @@ function splitInto(s: RunState, reg: Registry, bus: EventBus, e: EnemyInstance, 
   const mult = e.maxHp / def.hp;
   for (let i = 0; i < def.split!.count; i++) {
     const hp = Math.round(kid.hp * mult);
-    const k: EnemyInstance = { eid: s.nextUid++, def: kid.id, x: e.x - 4 - i * 5, z: Math.max(-1, Math.min(1, e.z + (i - (def.split!.count - 1) / 2) * 0.4)), hp, maxHp: hp, cd: 6 };
+    const k: EnemyInstance = { eid: s.nextUid++, def: kid.id, x: e.x - 4 - i * 5, z: Math.max(-1, Math.min(1, e.z + (i - (def.split!.count - 1) / 2) * 0.4)), hp, maxHp: hp, cd: 6, ...(e.pow ? { pow: e.pow } : {}) };
     s.enemies.push(k);
     bus.emit({ type: 'enemySpawned', eid: k.eid, def: k.def });
   }

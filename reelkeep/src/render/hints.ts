@@ -33,7 +33,7 @@ export const HINTS: Hint[] = [
   { id: 'night', text: 'Hazırsan GECEYİ BAŞLAT (Enter). Gece birimler kendi savaşır.', when: (s) => s.phase === 'day' && s.night === 1 && placed(s) && s.stats.spins >= 3 },
   { id: 'edict', text: 'Zor anda FERMAN (F): her gece bir kez okunur.', when: (s) => s.phase === 'night' && !s.edictUsed && s.enemies.length >= 4 },
   { id: 'interest', text: 'Faiz: şafakta her 10 altın için +1 altın (en çok +4). Biriktirmek de bir seçenek.', when: (s) => s.phase === 'day' && s.night >= 2 && s.gold >= 10 && !s.relicChoices.length },
-  { id: 'forge', text: 'DEMİRCİ (D): çarka sembol ekle, işe yaramayanı sök. Güçlü çark burada kurulur.', when: (s) => s.phase === 'day' && s.night >= 2 && !s.relicChoices.length },
+  { id: 'forge', text: 'PAZAR (D): askerlerine eşya al, çarka sembol ekle ya da sök.', when: (s) => s.phase === 'day' && s.night >= 2 && !s.relicChoices.length },
 ];
 
 export class HintTracker {

@@ -16,6 +16,25 @@ export interface EffectiveStats {
 /** Most kills a unit that grows on kills counts. */
 export const KILL_GROW_CAP = 10;
 
+/** A unit's def as worn: its Pazar item folded in (base hp/atk scaled, range and quirks added). */
+export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item'>): UnitDef {
+  const def = reg.unit(u.def);
+  if (!u.item) return def;
+  const it = reg.item(u.item);
+  if (it.roles && !it.roles.includes(def.role)) return def;
+  return {
+    ...def,
+    hp: def.hp * (1 + (it.hp ?? 0)),
+    atk: def.atk * (1 + (it.atk ?? 0)),
+    range: def.range + (it.range ?? 0),
+    cooldown: Math.max(4, Math.round(def.cooldown * (1 - (it.haste ?? 0)))),
+    slow: Math.max(def.slow ?? 0, it.slow ?? 0) || undefined,
+    knockback: Math.max(def.knockback ?? 0, it.knockback ?? 0) || undefined,
+    holy: def.holy || it.holy,
+    pierce: (def.pierce ?? 0) + (it.pierce ?? 0) || undefined,
+  };
+}
+
 export function effectiveStats(def: UnitDef, tier: number, slot: Slot, b: Balance, m: Modifiers = NO_MODS, u?: Pick<UnitInstance, 'kills'>, curse = 0): EffectiveStats {
   const mult = Math.pow(b.tierMultiplier, tier - 1);
   const bonus = slot === 'bench' ? undefined : def.zoneBonus[slot];

@@ -12,7 +12,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, ZOOM_C, FORGE_PANEL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -29,6 +29,10 @@ export interface UiState {
   speed: 1 | 2 | 4;
   time: number;
   forgeOpen: boolean;
+  /** which Pazar tab is up */
+  shopTab?: 'items' | 'reel';
+  /** an item bought, waiting for the unit to wear it (stall index) */
+  equip?: number | null;
   /** glory earned, shown on the end screen */
   endNote: string;
   /** first-run hint text, empty when none */
@@ -231,6 +235,7 @@ export class Renderer {
     }
     x.globalAlpha = 1;
     if (!this.world3d || u.slot === 'bench') for (let t = 0; t < u.tier; t++) diamond(x, px + 1 + t * 5, py - 2, 2, U.gold, U.ink, 0.5);
+    if (u.item) { const ib = u.slot === 'bench' ? [px + 14, py + 18] : [px + 8, py - 9]; x.fillStyle = 'rgba(16,12,18,0.7)'; x.beginPath(); x.arc(ib[0]! + 4, ib[1]! + 4, 5, 0, 7); x.fill(); drawSprite(x, this.game.reg.item(u.item).sprite, ib[0]!, ib[1]!, 8, 8); }
     if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.bar(px, py + 18, 12, u.hp / st.maxHp, C.M!);
     if (ui.selected === u.uid) {
       x.strokeStyle = C.G!;
@@ -314,7 +319,7 @@ export class Renderer {
     }
     this.button(BTN_SPEED, `HIZ ×${ui.speed}`, true, ui, C.p!, 8, { icon: 'speed' });
     this.button(BTN_SELL, 'SAT', day && ui.selected !== null, ui, C.n!, 8, { icon: 'sell' });
-    this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'DEMİRCİ', day, ui, C.m!, 8, { icon: ui.forgeOpen && day ? 'close' : 'anvil' });
+    this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'PAZAR', day, ui, C.m!, 8, { icon: ui.forgeOpen && day ? 'close' : 'anvil' });
   }
 
   /** Double-or-nothing: pops up over the reel once a paying spin has been revealed; a coin spins while it flips. */
@@ -502,7 +507,11 @@ export class Renderer {
     const t = shownFor('forge', true);
     x.save(); x.globalAlpha = easeOut(t / 0.2); this.veil(); x.restore();
     x.save(); slideIn(x, t, 'top', 70);
-    panel(x, p, { title: 'DEMİRCİ', font, fill: 'rgba(16,18,16,0.96)' });
+    panel(x, p, { title: 'PAZAR', font, fill: 'rgba(16,18,16,0.96)' });
+    const tab = ui.shopTab ?? 'items';
+    this.button(SHOP_TABS.items, tab === 'items' ? '• ASKERE EŞYA •' : 'ASKERE EŞYA', true, ui, tab === 'items' ? C.g! : C.n!, 6);
+    this.button(SHOP_TABS.reel, tab === 'reel' ? '• ÇARK SEMBOLÜ •' : 'ÇARK SEMBOLÜ', true, ui, tab === 'reel' ? C.g! : C.n!, 6);
+    if (tab === 'items') { this.stall(ui); x.restore(); return; }
     shadowText(x, `Çarkta ${poolSize(s.pool)} sembol · çıkar ${g.removeCost()} · varak ${g.gildCost()} altın · varaklı sembol 2 sayılır`, 12, p.y + 15, U.creamDim, font(6));
 
     g.reg.content.symbols.forEach((sym, i) => {
@@ -535,6 +544,32 @@ export class Renderer {
       this.button(r.buy, `AL ${o.price}`, s.gold >= o.price, ui, C.g!, 7);
     });
     x.restore();
+  }
+
+  /** The Pazar's gear stall: four items, each worn by one unit. */
+  private stall(ui: UiState) {
+    const x = this.ctx;
+    const g = this.game;
+    const s = g.state;
+    const p = FORGE_PANEL;
+    const sel = ui.selected !== null ? g.unit(ui.selected) : undefined;
+    shadowText(x, sel ? `Seçili: ${g.reg.unit(sel.def).name} — aldığın eşya ona takılır.` : 'Al, sonra kime takılacağını seç. Birleşen asker eşyasını korur.', 12, p.y + 15, U.creamDim, font(6));
+    if (!s.itemOffers.length) shadowText(x, 'Tezgâh boşaldı. Yarın yine gel ya da yenile.', W / 2, 90, U.mute, font(7), 'center');
+    s.itemOffers.forEach((id, j) => {
+      const it = g.reg.item(id);
+      const r = itemCardRect(j);
+      const price = g.itemPrice(id);
+      const fits = !sel || !it.roles || it.roles.includes(g.reg.unit(sel.def).role);
+      slot(x, r.card, hoverAmt(`item:${j}`, inRect(r.card, ui.hoverX, ui.hoverY)) * 0.7, ui.equip === j ? U.gold : undefined);
+      x.globalAlpha = fits ? 1 : 0.4;
+      drawSprite(x, it.sprite, r.card.x + 41, r.card.y + 4, 28, 28);
+      shadowText(x, it.name, r.card.x + 55, r.card.y + 42, U.cream, font(7), 'center');
+      wrap(it.desc, 26).slice(0, 3).forEach((line, k) => shadowText(x, line, r.card.x + 55, r.card.y + 51 + k * 7, U.creamDim, font(5), 'center'));
+      x.globalAlpha = 1;
+      if (it.roles) shadowText(x, it.roles.map((ro) => ROLE_TR[ro]).join(' · ') + ' için', r.card.x + 55, r.card.y + 72, U.mute, font(5), 'center');
+      this.button(r.buy, `AL ${price}`, s.gold >= price && fits && s.units.length > 0, ui, C.g!, 7);
+    });
+    this.button(BTN_REROLL, `TEZGÂHI YENİLE ${g.rerollCost()}`, s.gold >= g.rerollCost(), ui, C.n!, 6);
   }
 
   // ---------- HUD + overlays ----------
@@ -686,7 +721,7 @@ export class Renderer {
       [BTN_NIGHT, day ? 'Geceyi Başlat (Enter)' : 'Ferman (F)', day ? ['Düşmanlar yoldan gelir; birimlerin kendi savaşır.', 'Hazır değilsen önce çevir ve yerleştir.'] : [g.reg.edict(s.edict).desc, 'Her gece yalnız bir kez okunur.'], day ? 'red' : 'gold'],
       [BTN_SPEED, 'Savaş Hızı', ['Gecenin akış hızı: ×1 → ×2 → ×4.']],
       [BTN_SELL, 'Sat (S)', ['Seçili birimi altına çevirir.', 'Önce bir birime tıkla. Sağ tık da satar.']],
-      [BTN_FORGE, 'Demirci (D)', ['Çarkına yeni sembol al, işe yaramayanı sök,', 'sevdiğin sembolü varakla (iki kat sayılır).']],
+      [BTN_FORGE, 'Pazar (D)', ['Askerlerine eşya al: zırh, bileği taşı, muska…', 'Çark sekmesi: sembol al, sök, varakla.', 'Bir askeri seçip açarsan eşya ona takılır.']],
     ];
     if (s.wager > 0) tips.unshift([BTN_GAMBLE, 'Ya Hep Ya Hiç (K)', [`Son çevirmenin kazancını (${s.wager} altın) yazı-turaya koy.`, 'Tura: ikiye katlanır, istersen yine katlarsın (en çok 3 kez).', 'Yazı: o kazanç gider. Başka bir şey yaparsan kazanç cebine girer.'], 'gold']);
     for (const [r, title, lines, color] of tips) if (inRect(r, hx, hy)) return { title, lines, color: color ?? 'gold' } as Info;
@@ -752,8 +787,33 @@ export class Renderer {
         shadowText(x, zones ? `Güçlü olduğu yer: ${zones}` : 'Lanetli: her gece krala 1 hasar', r.x + 44, r.y + 40, def.upkeepKingDamage ? U.redHi : U.creamDim, font(7));
       }
     }
+    // equipping: the bought item waits for its wearer
+    const g = this.game;
+    const equipId = ui.equip !== null && ui.equip !== undefined ? s.itemOffers[ui.equip] : undefined;
+    if (equipId && s.phase === 'day' && !ui.forgeOpen) {
+      const it = g.reg.item(equipId);
+      const text = `${it.name} (${g.itemPrice(equipId)} altın): kime takılsın? Bir askere tıkla · Esc iptal`;
+      x.font = font(7);
+      const w = Math.ceil(x.measureText(text).width) + 40;
+      const hx = Math.round(W / 2 - w / 2);
+      ribbon(x, { x: hx, y: 20, w, h: 13 }, U.gold, 'rgba(42,29,31,0.35)');
+      drawSprite(x, it.sprite, hx + 8, 21, 11, 11);
+      x.textAlign = 'left'; x.fillStyle = '#2a1d1f'; x.fillText(text, hx + 24, 29.5);
+      for (const u of s.units) {
+        const ok = !it.roles || it.roles.includes(g.reg.unit(u.def).role);
+        if (!ok) continue;
+        const rects = slotRects(u.slot, g.balance, g.slotCapacity(u.slot));
+        const mates = s.units.filter((o) => o.slot === u.slot).sort((p1, p2) => p1.uid - p2.uid);
+        const r0 = rects[mates.indexOf(u)];
+        if (!r0) continue;
+        const a = r0.y < SCENE_H ? fromSceneSpace(r0.x, r0.y) : r0, z = r0.y < SCENE_H ? sceneZoom.s : 1;
+        const r = { x: a.x, y: a.y, w: r0.w * z, h: r0.h * z };
+        x.strokeStyle = U.gold; x.globalAlpha = 0.5 + 0.4 * Math.sin(ui.time * 8); x.lineWidth = 1;
+        x.strokeRect(r.x - 0.5, r.y - 0.5, r.w + 1, r.h + 1); x.globalAlpha = 1;
+      }
+    }
     // first-run hint: parchment prompt ribbon under the night title
-    if (ui.hint && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && (s.phase === 'day' || s.phase === 'night')) {
+    if (ui.hint && !equipId && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && (s.phase === 'day' || s.phase === 'night')) {
       x.font = font(7);
       const w = Math.ceil(x.measureText(ui.hint).width) + 30;
       const hx = Math.round(W / 2 - w / 2);
@@ -918,3 +978,15 @@ export class Renderer {
   }
 }
 
+const ROLE_TR: Record<string, string> = { melee: 'yakın', ranged: 'okçu', splash: 'alan', healer: 'şifacı', support: 'destek' };
+
+/** Greedy word wrap by character count (the pixel font is near monospace). */
+function wrap(text: string, n: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    if (line && (line + ' ' + w).length > n) { out.push(line); line = w; } else line = line ? line + ' ' + w : w;
+  }
+  if (line) out.push(line);
+  return out;
+}

@@ -2,7 +2,7 @@
 // Every id reference (symbol → unit, night → enemy, def → sprite) is checked
 // by `validateContent` and by tests/registry.test.ts.
 
-import type { Balance, Content, EdictDef, EnemyDef, NightDef, OddPairDef, RelicDef, SymbolDef, UnitDef } from '../types';
+import type { Balance, Content, EdictDef, EnemyDef, ItemDef, NightDef, OddPairDef, RelicDef, SymbolDef, UnitDef } from '../types';
 
 export const SYMBOLS: SymbolDef[] = [
   { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', price: 3, gildable: true, sprite: 'sym.shield' },
@@ -156,22 +156,22 @@ export const NIGHTS: NightDef[] = [
   // Every night brings someone new: the first time a raider shows up, it is the
   // night's lesson; later nights mix the lessons together.
   // ---- Perde I · Yağmacılar
-  { id: 'n1', name: 'Birinci Gece', act: 1, groups: [
+  { id: 'n1', name: 'Birinci Gece', act: 1, hpMult: 1.0, groups: [
     { enemy: 'raider', count: 5, start: 3, every: 2.4 },
     { enemy: 'thief', count: 1, start: 12, every: 1 },
   ] },
-  { id: 'n2', name: 'Kurt Postlular', act: 1, groups: [
+  { id: 'n2', name: 'Kurt Postlular', act: 1, hpMult: 1.2, groups: [
     { enemy: 'raider', count: 10, start: 1, every: 1.5 },
     { enemy: 'runner', count: 4, start: 5, every: 2 },
     { enemy: 'wolf', count: 6, start: 8, every: 1.2 },
   ] },
-  { id: 'n3', name: 'Barut Kokusu', act: 1, groups: [
+  { id: 'n3', name: 'Barut Kokusu', act: 1, hpMult: 1.35, groups: [
     { enemy: 'raider', count: 12, start: 1, every: 1.2 },
     { enemy: 'brute', count: 3, start: 8, every: 4 },
     { enemy: 'bomber', count: 3, start: 6, every: 5 },
     { enemy: 'thief', count: 2, start: 10, every: 6 },
   ] },
-  { id: 'n4', name: 'Davul ve Sancak', act: 1, groups: [
+  { id: 'n4', name: 'Davul ve Sancak', act: 1, hpMult: 1.5, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1.1 },
     { enemy: 'standard', count: 2, start: 4, every: 8 },
     { enemy: 'drummer', count: 1, start: 6, every: 1 },
@@ -179,7 +179,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'wolf', count: 6, start: 3, every: 1.5 },
     { enemy: 'ram', count: 2, start: 12, every: 8 },
   ] },
-  { id: 'n5', name: 'Kuşatma: Yağmacı Baron', act: 1, groups: [
+  { id: 'n5', name: 'Kuşatma: Yağmacı Baron', act: 1, hpMult: 1.65, groups: [
     { enemy: 'raider', count: 16, start: 1, every: 1.1 },
     { enemy: 'brute', count: 4, start: 5, every: 3.5 },
     { enemy: 'berserker', count: 3, start: 7, every: 4 },
@@ -189,20 +189,20 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'baron', count: 1, start: 12, every: 1 },
   ] },
   // ---- Perde II · Veba
-  { id: 'n6', name: 'Hastalıklı Sis', act: 2, hpMult: 2.0, groups: [
+  { id: 'n6', name: 'Hastalıklı Sis', act: 2, hpMult: 2.6, groups: [
     { enemy: 'raider', count: 12, start: 1, every: 1.1 },
     { enemy: 'rat', count: 12, start: 3, every: 0.7 },
     { enemy: 'crossbow', count: 4, start: 6, every: 3 },
     { enemy: 'harpy', count: 4, start: 9, every: 2.5 },
   ] },
-  { id: 'n7', name: 'Çan Susmaz', act: 2, hpMult: 2.2, groups: [
+  { id: 'n7', name: 'Çan Susmaz', act: 2, hpMult: 2.85, groups: [
     { enemy: 'raider', count: 12, start: 1, every: 1.1 },
     { enemy: 'necro', count: 2, start: 6, every: 8 },
     { enemy: 'man_at_arms', count: 4, start: 5, every: 3 },
     { enemy: 'ghost', count: 4, start: 9, every: 3 },
     { enemy: 'shaman', count: 1, start: 10, every: 1 },
   ] },
-  { id: 'n8', name: 'Bataklık Yolu', act: 2, hpMult: 2.4, groups: [
+  { id: 'n8', name: 'Bataklık Yolu', act: 2, hpMult: 3.3, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1 },
     { enemy: 'witch', count: 2, start: 5, every: 7 },
     { enemy: 'sapper', count: 4, start: 7, every: 3 },
@@ -210,7 +210,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'rat', count: 10, start: 4, every: 0.8 },
     { enemy: 'ram', count: 1, start: 16, every: 1 },
   ] },
-  { id: 'n9', name: 'Köprü Altında', act: 2, hpMult: 2.5, groups: [
+  { id: 'n9', name: 'Köprü Altında', act: 2, hpMult: 3.8, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 0.9 },
     { enemy: 'troll', count: 2, start: 6, every: 9 },
     { enemy: 'man_at_arms', count: 6, start: 4, every: 2 },
@@ -218,7 +218,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'necro', count: 1, start: 10, every: 1 },
     { enemy: 'thief', count: 3, start: 12, every: 4 },
   ] },
-  { id: 'n10', name: 'Kuşatma: Veba Anası', act: 2, hpMult: 3.0, groups: [
+  { id: 'n10', name: 'Kuşatma: Veba Anası', act: 2, hpMult: 4.2, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1 },
     { enemy: 'rat', count: 10, start: 3, every: 1 },
     { enemy: 'ghost', count: 3, start: 6, every: 4 },
@@ -227,21 +227,21 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'plague_mother', count: 1, start: 14, every: 1 },
   ] },
   // ---- Perde III · Kara Şövalye
-  { id: 'n11', name: 'Sancaklar Kararıyor', act: 3, hpMult: 2.7, groups: [
+  { id: 'n11', name: 'Sancaklar Kararıyor', act: 3, hpMult: 3.1, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 0.9 },
     { enemy: 'shieldwall', count: 4, start: 3, every: 4 },
     { enemy: 'crossbow', count: 8, start: 5, every: 1.8 },
     { enemy: 'lancer', count: 5, start: 8, every: 3 },
     { enemy: 'standard', count: 2, start: 6, every: 8 },
   ] },
-  { id: 'n12', name: 'Gölgeler ve Devler', act: 3, hpMult: 3.0, groups: [
+  { id: 'n12', name: 'Gölgeler ve Devler', act: 3, hpMult: 3.2, groups: [
     { enemy: 'man_at_arms', count: 8, start: 2, every: 2 },
     { enemy: 'assassin', count: 5, start: 6, every: 3 },
     { enemy: 'ogre', count: 2, start: 8, every: 10 },
     { enemy: 'drummer', count: 1, start: 5, every: 1 },
     { enemy: 'crossbow', count: 6, start: 6, every: 2 },
   ] },
-  { id: 'n13', name: 'Yanan Köprü', act: 3, hpMult: 2.8, groups: [
+  { id: 'n13', name: 'Yanan Köprü', act: 3, hpMult: 3.2, groups: [
     { enemy: 'raider', count: 16, start: 1, every: 0.8 },
     { enemy: 'mangonel', count: 2, start: 6, every: 10 },
     { enemy: 'golem', count: 2, start: 8, every: 9 },
@@ -249,16 +249,16 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'harpy', count: 6, start: 5, every: 2 },
     { enemy: 'sapper', count: 4, start: 9, every: 3 },
   ] },
-  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 2.5, groups: [
+  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 2.9, groups: [
     { enemy: 'shieldwall', count: 6, start: 2, every: 3 },
-    { enemy: 'crossbow', count: 8, start: 5, every: 1.8 },
-    { enemy: 'berserker', count: 6, start: 4, every: 2.5 },
+    { enemy: 'crossbow', count: 6, start: 5, every: 1.8 },
+    { enemy: 'berserker', count: 4, start: 4, every: 2.5 },
     { enemy: 'necro', count: 2, start: 8, every: 8 },
-    { enemy: 'troll', count: 2, start: 10, every: 8 },
-    { enemy: 'assassin', count: 4, start: 12, every: 3 },
+    { enemy: 'troll', count: 1, start: 10, every: 8 },
+    { enemy: 'assassin', count: 3, start: 12, every: 3 },
     { enemy: 'witch', count: 1, start: 14, every: 1 },
   ] },
-  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 2.85, groups: [
+  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 3.0, groups: [
     { enemy: 'man_at_arms', count: 8, start: 2, every: 2 },
     { enemy: 'shieldwall', count: 3, start: 3, every: 5 },
     { enemy: 'crossbow', count: 6, start: 5, every: 2 },
@@ -268,6 +268,22 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'drummer', count: 1, start: 12, every: 1 },
     { enemy: 'black_knight', count: 1, start: 16, every: 1 },
   ] },
+];
+
+// ---- Pazar: gear one unit wears. Bought for a chosen unit; a merge keeps it.
+export const ITEMS: ItemDef[] = [
+  { id: 'whetstone', name: 'Bileği Taşı', desc: '+%20 saldırı.', price: 9, atk: 0.2, sprite: 'item.whetstone' },
+  { id: 'mail', name: 'Zincir Zırh', desc: '+%40 can.', price: 8, hp: 0.4, sprite: 'item.mail' },
+  { id: 'boots', name: 'Çevik Çizme', desc: 'Saldırı arası %15 kısa.', price: 11, haste: 0.15, sprite: 'item.boots' },
+  { id: 'string', name: 'Uzun Kiriş', desc: '+25 menzil.', price: 7, range: 25, roles: ['ranged', 'splash', 'healer'], sprite: 'item.string' },
+  { id: 'frost', name: 'Buz Taşı', desc: 'Vuruşu yavaşlatır (%30, 3 sn).', price: 9, slow: 0.3, sprite: 'item.frost' },
+  { id: 'holy_water', name: 'Kutsal Su', desc: 'Kutsal vuruş: hayaletleri oklar bile deler.', price: 6, holy: true, sprite: 'item.holy' },
+  { id: 'boss', name: 'Kalkan Kabarası', desc: 'Vuruşu düşmanı 6 geri iter.', price: 9, knockback: 6, roles: ['melee', 'splash'], sprite: 'item.boss' },
+  { id: 'chalice', name: 'Kan Kadehi', desc: 'Verdiği hasarın %15\'i kadar iyileşir.', price: 11, lifesteal: 0.15, roles: ['melee', 'ranged', 'splash'], sprite: 'item.chalice' },
+  { id: 'thorns', name: 'Dikenli Yelek', desc: 'Ona vuran, vurduğunun üçte birini yer.', price: 9, thorns: 0.35, sprite: 'item.thorns' },
+  { id: 'amulet', name: 'Nazar Muskası', desc: 'Sersemlemez, zehirlenmez. Nazar da değmez.', price: 7, ward: true, sprite: 'item.amulet' },
+  { id: 'fork', name: 'Çatal Ok', desc: 'Atış bir düşmana daha işler.', price: 13, pierce: 1, roles: ['ranged'], sprite: 'item.fork' },
+  { id: 'rabbit', name: 'Tavşan Ayağı', desc: 'Bitirdiği her düşman +1 altın. Tavşan için kötü haber.', price: 7, bounty: 1, roles: ['melee', 'ranged', 'splash'], sprite: 'item.rabbit' },
 ];
 
 export const RELICS: RelicDef[] = [
@@ -337,6 +353,10 @@ export const BALANCE: Balance = {
   curseHpPerStack: 0.05,
   startingPool: { shield: 4, spear: 4, bow: 4, sword: 2, cross: 2, potion: 2, crown: 1, skull: 2, coin: 3 },
   forgeOffers: 3,
+  itemOffers: 4,
+  itemPriceAct: 0.5,
+  itemReroll: 2,
+  atkPerHp: 0.3,
   forgeRemoveBase: 3,
   forgeRemoveStep: 1,
   forgeGildBase: 6,
@@ -367,5 +387,6 @@ export const DEFAULT_CONTENT: Content = {
   relics: RELICS,
   oddPairs: ODD_PAIRS,
   edicts: EDICTS,
+  items: ITEMS,
   balance: BALANCE,
 };

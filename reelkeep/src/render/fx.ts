@@ -112,7 +112,7 @@ export class Fx {
     bus.on('forgeBought', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarka eklendi.`));
     bus.on('forgeRemoved', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarktan söküldü.`));
     bus.on('forgeGilded', (e) => this.say(`${game.reg.symbol(e.symbol).name} altın varaklandı: küme sayısı ×2.`));
-    bus.on('offersRolled', () => this.say('Demirci yeni semboller getirdi.'));
+    bus.on('offersRolled', () => this.say('Pazar kuruldu: yeni eşyalar ve semboller.'));
     bus.on('relicsOffered', () => this.say('Şafak söktü: bir rölik seç.'));
     bus.on('relicGained', (e) => this.flashScreen('#c9a227', `${game.reg.relic(e.relic).name} kazanıldı.`));
     bus.on('edictUsed', (e) => {
