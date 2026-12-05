@@ -37,6 +37,8 @@ const PITCH = THREE.MathUtils.degToRad(30);
 
 // ---------------- materials ----------------
 
+/** World units a puppet's depth is pulled towards the camera (see PUPPET_VERT). */
+const PUPPET_DEPTH_BIAS = 26;
 const PUPPET_VERT = /* glsl */ `
   varying vec2 vUv;
   #include <fog_pars_vertex>
@@ -44,6 +46,11 @@ const PUPPET_VERT = /* glsl */ `
     vUv = uv;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
+    // Paper puppets lean back towards the walls they stand in front of; pull their
+    // depth (not their screen position) towards the camera so heads never sink into
+    // the masonry. Relative order between puppets is unchanged.
+    vec4 nearer = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ${PUPPET_DEPTH_BIAS.toFixed(1)}, 0.0));
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
     #include <fog_vertex>
   }
 `;

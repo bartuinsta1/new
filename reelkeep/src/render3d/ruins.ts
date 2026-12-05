@@ -30,7 +30,12 @@ export interface RuinsKit {
 }
 
 async function parse(url: string): Promise<THREE.Group> {
-  const buf = await (await fetch(url)).arrayBuffer();
+  // decode the inlined data: URL by hand; sandboxed hosts may block fetch() of data URLs
+  const b64 = url.slice(url.indexOf(',') + 1);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const buf = bytes.buffer;
   return new Promise((ok, fail) => new GLTFLoader().parse(buf, '', (g) => ok(g.scene), fail));
 }
 
