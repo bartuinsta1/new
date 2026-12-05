@@ -20,6 +20,8 @@ import {
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
+import { Tutorial } from './render/tutorial';
+import { Intro } from './render/intro';
 import { drawTitle, type TitleView } from './render/title';
 import { setUiClock } from './render/ui';
 import { World3D } from './render3d/world';
@@ -66,6 +68,11 @@ const settings = loadSettings();
 ui.speed = settings.speed;
 const hints = new HintTracker(new Set(load<string[]>(KEYS.hints, [])));
 const sfx = new Sfx(settings.volume);
+let tutorial = new Tutorial(true, () => {});
+const tutorialDone = () => load<boolean>(KEYS.tutorial, false);
+function newTutorial() {
+  tutorial = new Tutorial(tutorialDone() || !!replayParam || !!params.get('seed'), () => save(KEYS.tutorial, true));
+}
 addEventListener('pointerdown', () => sfx.unlock());
 addEventListener('keydown', () => sfx.unlock());
 
@@ -83,7 +90,8 @@ function cycleVolume() {
 }
 
 // ---------- Hanedan: the dynasty lives between runs ----------
-let screen: 'title' | 'game' = 'title';
+let screen: 'intro' | 'title' | 'game' = 'intro';
+const intro = new Intro();
 let paused = false;
 const title: TitleView = { dynasty: loadDynasty(load(KEYS.dynasty, null), DEFAULT_CONTENT), message: '', time: 0, canResume: false };
 title.heirloom = title.dynasty.vault.at(-1);
@@ -165,6 +173,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   savedLogLength = game.log.length;
   ui.endNote = '';
   ui.inherit = undefined;
+  if (mode !== 'debug' || !report) newTutorial();
   sfx.attach(game);
   const debug = !!report && mode === 'debug';
   game.bus.on('phaseChanged', (e) => {
@@ -313,8 +322,10 @@ function pauseClick(px: number, py: number) {
 
 canvas.addEventListener('click', (e) => {
   const p = toLogical(e);
+  if (screen === 'intro') return void intro.skip();
   if (screen === 'title') return titleClick(p.x, p.y);
   if (paused) return pauseClick(p.x, p.y);
+  if (tutorial.click(p.x, p.y, game)) return;
   const s = game.state;
   if (inRect(BTN_PAUSE, p.x, p.y) && s.phase !== 'victory' && s.phase !== 'defeat') return void (paused = true, ui.confirmAbandon = false);
   if (s.phase === 'victory' && inRect(BTN_ENDLESS, p.x, p.y)) return void game.dispatch({ type: 'continueEndless' });
@@ -379,10 +390,12 @@ function forgeClick(px: number, py: number) {
 addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') return cycleVolume();
   if (e.key === 'F9' && screen === 'game') { e.preventDefault(); return exportBugReport(); }
+  if (screen === 'intro') return void intro.skip();
   if (screen === 'title') {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (title.canResume) resumeRun(); else startRun(); }
     return;
   }
+  if (!paused && tutorial.key(e.key)) { e.preventDefault(); return; }
   if (paused) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === ' ') { e.preventDefault(); paused = false; }
     return;
@@ -416,7 +429,7 @@ function exportBugReport() {
 let last = performance.now();
 let acc = 0;
 function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   ui.time += dt;
   title.time = ui.time;
@@ -424,6 +437,17 @@ function frame(now: number) {
   const k0 = canvas.width / W;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (screen === 'intro') {
+    intro.update(dt);
+    if (intro.done) screen = 'title';
+    else {
+      // the world warms up (shaders, textures) unseen behind the cards
+      world?.render(dt, ui);
+      ctx.setTransform(k0, 0, 0, k0, 0, 0);
+      intro.draw(ctx);
+      return void requestAnimationFrame(frame);
+    }
+  }
   if (screen === 'title') {
     if (world) world.moodTarget = 0.25;
     world?.render(dt, ui);
@@ -431,7 +455,7 @@ function frame(now: number) {
     drawTitle(ctx, DEFAULT_CONTENT, title, ui, !!world);
     return void requestAnimationFrame(frame);
   }
-  const h = hints.update(game.state);
+  const h = tutorial.active ? { hint: null, changed: false } : hints.update(game.state);
   ui.hint = h.hint?.text ?? '';
   if (h.changed) save(KEYS.hints, [...hints.seen]);
   ui.paused = paused;
@@ -444,7 +468,8 @@ function frame(now: number) {
       lastSaveAt = ui.time;
     }
   }
-  if (game.state.phase === 'night' && !paused) {
+  tutorial.update(dt, game, fx.reel.busy());
+  if (game.state.phase === 'night' && !paused && !tutorial.modal) {
     acc += dt * ui.speed * TICKS_PER_SECOND;
     const ticks = Math.floor(acc);
     if (ticks > 0) {
@@ -462,6 +487,7 @@ function frame(now: number) {
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   renderer.draw(ui);
+  if (!paused) tutorial.draw(ctx, game, ui.time);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

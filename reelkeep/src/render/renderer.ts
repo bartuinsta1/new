@@ -326,7 +326,7 @@ export class Renderer {
       x.save(); x.translate(r.x + r.w / 2, r.y + r.h / 2 - 3); x.rotate(wob);
       glyph(x, 'die', 0, 0, 14, ready ? U.gold : U.mute);
       x.restore();
-      shadowText(x, ready ? 'ZAR' : 'atıldı', r.x + r.w / 2, r.y + r.h - 4, ready ? U.gold : U.mute, font(6), 'center');
+      shadowText(x, ready ? 'ZAR' : s.phase === 'day' ? 'atıldı' : 'gündüz', r.x + r.w / 2, r.y + r.h - 4, ready ? U.gold : U.mute, font(6), 'center');
     }
   }
 
@@ -738,7 +738,7 @@ export class Renderer {
       slot(x, r, h);
       drawSprite(x, reg.symbol(id).sprite, r.x + 4, r.y + 3 - h * 2, 18, 18);
     });
-    if (hov >= 0) shadowText(x, `${reg.symbol(inh.offers[hov]!).name} → ${reg.symbol(die[weakest]!).name} yüzünün yerine`, W / 2 + 34, 222, U.gold, font(6), 'left');
+    if (hov >= 0) shadowText(x, `${reg.symbol(inh.offers[hov]!).name} → ${reg.symbol(die[weakest]!).name} yüzünün yerine`, W / 2 + 34, 184, U.gold, font(6), 'left');
   }
 
   private endScreen(ui: UiState) {
@@ -773,7 +773,7 @@ export class Renderer {
       prompt(x, BTN_ENDLESS, 'Sonsuz Moda Devam', inRect(BTN_ENDLESS, ui.hoverX, ui.hoverY), 'endless');
       shadowText(x, 'ya da hanedana dönmek için başka yere tıkla', W / 2, 246, U.creamDim, font(7), 'center');
     } else {
-      prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, 'Hanedana Dön', ui.hoverY > 200, 'back');
+      prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, 'Hanedana Dön', ui.hoverY > 212, 'back');
       shadowText(x, 'varisin tahta çıksın', W / 2, 246, U.creamDim, font(7), 'center');
     }
   }

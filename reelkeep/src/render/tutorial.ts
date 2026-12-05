@@ -1,0 +1,177 @@
+// First-run tutorial. A short guided first day: the screen dims except for the
+// thing to press, the royal advisor explains it in one or two lines, and the
+// step waits until the player actually does it. Reads state, never changes it
+// (all actions go through the normal input → Game.dispatch path).
+
+import type { Game } from '../core/game';
+import type { RunState } from '../core/types';
+import { portrait } from './art';
+import { font } from './draw';
+import { BENCH, BTN_DIE, BTN_NIGHT, BTN_SPIN, H, inRect, REEL, SCENE_H, W, type Rect } from './layout';
+import { diamond, dots, panel, shadowText, U, uiFont } from './ui';
+
+interface Step {
+  id: string;
+  /** what the advisor says */
+  text: string;
+  /** spotlight; null = whole screen dimmed, the plate only */
+  target?: (s: RunState) => Rect | null;
+  /** step is done when this holds; absent = "click to continue" */
+  done?: (s: RunState, g: Game) => boolean;
+  /** skip the step entirely when this holds (e.g. no gold left to spin) */
+  skip?: (s: RunState, g: Game) => boolean;
+  /** clicks outside the spotlight are ignored while this step shows */
+  strict?: boolean;
+}
+
+const benched = (s: RunState) => s.units.some((u) => u.slot === 'bench');
+const placed = (s: RunState) => s.units.some((u) => u.slot !== 'bench');
+const broke = (s: RunState, g: Game) => s.gold < g.spinCost();
+const REEL_RECT: Rect = { x: REEL.x - 4, y: REEL.y - 4, w: 104, h: 104 };
+const BENCH_RECT: Rect = { x: BENCH.x - 4, y: BENCH.y - 4, w: BENCH.w * 4 + 6, h: BENCH.h * 2 + 6 };
+const SCENE_RECT: Rect = { x: 150, y: 40, w: 330, h: SCENE_H - 40 };
+
+const STEPS: Step[] = [
+  { id: 'hello', text: 'Hükümdarım! Yağmacılar her gece gelir. Kaleyi Kader Çarkı ile savunacağız. Önce gün, sonra gece.' },
+  { id: 'spin', text: 'Çarkı çevir. Her çevirme biraz altın ister. (Boşluk tuşu da olur.)', target: () => BTN_SPIN, done: (s) => s.stats.spins > 0, strict: true },
+  { id: 'reel', text: 'Bir hatta 3 aynı sembol ya da çarkın her yerinde 3+ asker sembolü bir asker çağırır. Altın para verir, kafatası bu geceki düşmanı güçlendirir.', target: () => REEL_RECT },
+  { id: 'more', text: 'Yedeğe bir asker gelene kadar çevirmeye devam.', target: () => BTN_SPIN, done: (s) => benched(s) || placed(s), skip: broke },
+  { id: 'pick', text: 'Yedekteki askere tıkla.', target: () => BENCH_RECT, done: (s) => placed(s), skip: (s) => !benched(s) && !placed(s) },
+  { id: 'place', text: 'Şimdi kalede parlayan bir yuvaya tıkla: Sur okçulara, Kapı kalkanlılara, Avlu herkese uygun.', target: () => SCENE_RECT, done: (s) => placed(s), skip: (s) => !benched(s) && !placed(s) },
+  { id: 'die', text: 'Bu senin Kader Zarın. Günde bir kez at: çıkan sembol bir sonraki çevirmede çarkın tam ortasına oturur.', target: () => BTN_DIE, done: (s) => s.dieThrown, strict: true },
+  { id: 'fate', text: 'Orta hücre dört hatta birden sayılır. Şimdi çevir ve zarın işini gör.', target: () => BTN_SPIN, done: (s) => !s.fate, skip: broke },
+  { id: 'heir', text: 'Kral düşerse zar varise geçer; ölürken bir yüzünü daha güçlü bir sembolle kazırsın.' },
+  { id: 'night', text: 'Hazırsan geceyi başlat. Gece askerler kendi savaşır; sen yalnız Ferman okursun.', target: () => BTN_NIGHT, done: (s) => s.phase !== 'day', strict: true },
+  { id: 'edict', text: 'Zor anda FERMAN: her gece bir kez. Şafak sökünce bir rölik seçip yeni güne başlarsın. Kolay gelsin, hükümdarım!', target: () => BTN_NIGHT },
+];
+
+export class Tutorial {
+  private i = 0;
+  private t = 0;
+  active: boolean;
+  /** advisor portrait (the court priest) */
+  private face = portrait('unit.priest');
+
+  constructor(done: boolean, private onFinish: () => void) {
+    this.active = !done;
+  }
+
+  get step(): Step | null { return this.active ? STEPS[this.i] ?? null : null; }
+
+  /** "Click to continue" steps freeze the night so nothing happens behind the plate. */
+  get modal() { const s = this.step; return !!s && !s.done; }
+
+  update(dt: number, g: Game, busy: boolean) {
+    if (!this.active) return;
+    this.t += dt;
+    const s = g.state;
+    if (s.phase === 'victory' || s.phase === 'defeat') return this.finish();
+    // advance past finished or impossible steps; wait for the reel show before judging a spin
+    for (let k = 0; k < STEPS.length && this.active; k++) {
+      const st = STEPS[this.i];
+      if (!st) return this.finish();
+      if (st.skip?.(s, g) || (st.done && !busy && st.done(s, g))) this.next();
+      else break;
+    }
+  }
+
+  private next() {
+    this.i++;
+    this.t = 0;
+    if (this.i >= STEPS.length) this.finish();
+  }
+
+  finish() {
+    if (!this.active) return;
+    this.active = false;
+    this.onFinish();
+  }
+
+  /** Returns true when the click was used by the tutorial (and must not reach the game). */
+  click(px: number, py: number, g: Game): boolean {
+    const st = this.step;
+    if (!st) return false;
+    if (inRect(SKIP, px, py)) { this.finish(); return true; }
+    const r = st.target?.(g.state) ?? null;
+    if (!st.done) { if (this.t > 0.25) this.next(); return true; }
+    if (st.strict && r && !inRect(r, px, py)) return true;
+    return false;
+  }
+
+  /** Enter / Space continue a "click to continue" step. */
+  key(k: string): boolean {
+    const st = this.step;
+    if (!st) return false;
+    if (k === 'Escape') { this.finish(); return true; }
+    if (!st.done && (k === 'Enter' || k === ' ')) { this.next(); return true; }
+    return false;
+  }
+
+  draw(x: CanvasRenderingContext2D, g: Game, time: number) {
+    const st = this.step;
+    if (!st) return;
+    const r = st.target?.(g.state) ?? null;
+    const a = Math.min(1, this.t * 4);
+    // dim everything but the spotlight
+    x.save();
+    x.globalAlpha = a;
+    x.fillStyle = 'rgba(8,5,10,0.62)';
+    x.beginPath();
+    x.rect(0, 0, W, H);
+    if (r) x.roundRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 4);
+    x.fill('evenodd');
+    if (r) {
+      // marching gold frame + a bobbing pointer
+      x.strokeStyle = U.gold; x.lineWidth = 1.5; x.setLineDash([4, 3]); x.lineDashOffset = -time * 14;
+      x.beginPath(); x.roundRect(r.x - 3.5, r.y - 3.5, r.w + 7, r.h + 7, 4); x.stroke();
+      x.setLineDash([]);
+      const below = r.y < H / 2;
+      const ax = r.x + r.w / 2, bob = Math.sin(time * 6) * 3;
+      const ay = below ? r.y + r.h + 10 + bob : r.y - 10 - bob;
+      x.fillStyle = U.gold; x.strokeStyle = U.ink; x.lineWidth = 1.2;
+      x.beginPath();
+      if (below) { x.moveTo(ax, ay - 6); x.lineTo(ax - 6, ay + 3); x.lineTo(ax + 6, ay + 3); }
+      else { x.moveTo(ax, ay + 6); x.lineTo(ax - 6, ay - 3); x.lineTo(ax + 6, ay - 3); }
+      x.closePath(); x.fill(); x.stroke();
+    }
+    x.restore();
+
+    // the advisor's plate: away from the spotlight
+    const pw = 236, ph = 58;
+    const top = !r || r.y > H / 2;
+    let px = r ? r.x + r.w / 2 - pw / 2 : W / 2 - pw / 2;
+    px = Math.max(6, Math.min(W - pw - 6, px));
+    const py = !r ? H / 2 - ph / 2 : top ? Math.max(22, r.y - ph - 22) : Math.min(H - ph - 6, r.y + r.h + 20);
+    const slide = (1 - a) * 8;
+    x.save();
+    x.globalAlpha = a;
+    x.translate(0, top ? -slide : slide);
+    panel(x, { x: px, y: py, w: pw, h: ph });
+    x.imageSmoothingEnabled = true;
+    const hop = Math.abs(Math.sin(time * 3)) * 1.5;
+    x.drawImage(this.face, px + 4, py + 6 - hop, 40, 46);
+    shadowText(x, 'DANIŞMAN', px + 52, py + 12, U.gold, uiFont(7, 800));
+    dots(x, px + 52, px + pw - 10, py + 16);
+    x.textAlign = 'left';
+    wrapLeft(x, st.text, px + 52, py + 26, pw - 60, 9, U.cream, 7);
+    const n = STEPS.indexOf(st) + 1;
+    for (let k = 0; k < STEPS.length; k++) diamond(x, px + pw - 10 - (STEPS.length - 1 - k) * 6, py + ph - 6, 1.8, k < n ? U.gold : U.slot, U.ink, 0.5);
+    if (!st.done) shadowText(x, 'tıkla ▸', px + pw - 10 - STEPS.length * 6 - 4, py + ph - 4, U.creamDim, font(6), 'right');
+    x.restore();
+    // skip
+    shadowText(x, 'Öğreticiyi geç (Esc)', SKIP.x + SKIP.w, SKIP.y + 9, U.creamDim, font(6), 'right');
+  }
+}
+
+const SKIP: Rect = { x: W - 96, y: H - 12, w: 92, h: 12 };
+
+function wrapLeft(x: CanvasRenderingContext2D, text: string, lx: number, y: number, maxW: number, lineH: number, color: string, size: number) {
+  x.font = font(size);
+  let cur = '', line = 0;
+  const flush = () => { shadowText(x, cur, lx, y + line * lineH, color, font(size)); line++; };
+  for (const w of text.split(' ')) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (x.measureText(t).width > maxW && cur) { flush(); cur = w; } else cur = t;
+  }
+  if (cur) flush();
+}
