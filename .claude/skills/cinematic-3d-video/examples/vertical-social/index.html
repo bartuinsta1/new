@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example: vertical social clip with a call to action</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #ff5a36; overflow: hidden; }
+  canvas { display: block; }
+  /* Everything stays inside the vertical safe area: 10% from the top, 15% from the bottom, 5% from the sides. */
+  .card { position: absolute; left: 8vw; right: 8vw; text-align: center; color: #fff; pointer-events: none; opacity: 0;
+    font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; text-transform: uppercase; }
+  #kicker { top: 13vh; font-size: min(3.2vh, 5.4vw); letter-spacing: .3em; text-indent: .3em; white-space: nowrap; }
+  #headline { top: 18.5vh; font-size: min(10vh, 16vw); line-height: .95; }
+  #offer { top: 17vh; font-size: min(13vh, 21vw); line-height: .9; }
+  #offer small { display: block; margin-top: 1.4vh; font-size: min(3.4vh, 6vw); letter-spacing: .25em; text-indent: .25em; }
+  #cta { bottom: 17vh; }
+  #cta .button { display: inline-block; padding: 1.8vh 7vw; border-radius: 99vh; background: #1d1dff; color: #fff;
+    font-size: min(4.4vh, 7.5vw); letter-spacing: .08em; box-shadow: 0 1vh 0 #0b0b8a; }
+  #cta small { display: block; margin-top: 2.2vh; font-size: min(2.6vh, 4.6vw); letter-spacing: .3em; text-indent: .3em; color: #fff3e6; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "../../templates/starter/vendor/three/build/three.module.min.js",
+    "three/addons/": "../../templates/starter/vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="kicker" class="card">Just landed</div>
+<div id="headline" class="card">Aurora<br>Bottle</div>
+<div id="offer" class="card">-30%<small>This week only</small></div>
+<div id="cta" class="card"><span class="button">Shop now</span><small>Link in bio</small></div>
+
+<script type="module">
+// A 7-second vertical (1080x1920) product clip for Reels, TikTok or Shorts: the product drops in, an offer pops, and
+// it ends on a call-to-action card. The "Bold pop" look from references/looks.md. Rendered from the repository root:
+//   node scripts/render.mjs examples/vertical-social/index.html --root . --size vertical --out social.mp4
+// To use it elsewhere, copy templates/starter/, replace its index.html with this file and change every
+// ../../templates/starter/ to ./
+import { THREE, createStage, installTimeline, ease, seg, keys, rng, clamp01 } from '../../templates/starter/lib/stage.js';
+
+const DURATION = 7;
+const stage = createStage({ background: 0xff5a36, envIntensity: 0.6, bloom: null });
+const { scene, camera } = stage;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xff8a6a, 0.8));
+
+// ---- the product: a bottle turned on a lathe, with a cap and a label band ---------------------------
+const profile = [[0, 0], [0.62, 0], [0.7, 0.08], [0.72, 1.55], [0.6, 1.9], [0.34, 2.15], [0.3, 2.45], [0, 2.45]]
+  .map(([x, y]) => new THREE.Vector2(x, y));
+const product = new THREE.Group();
+const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), new THREE.MeshStandardMaterial({ color: 0xfff3e6, roughness: 0.35 }));
+const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.45, 64), new THREE.MeshStandardMaterial({ color: 0x1d1dff, roughness: 0.4 }));
+cap.position.y = 2.6;
+const label = new THREE.Mesh(new THREE.CylinderGeometry(0.735, 0.735, 0.55, 96, 1, true), new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.6 }));
+label.position.y = 0.85;
+// round logos on the front and back of the label: a lathe shape looks the same from every side, so without them the
+// turn would not show (--qa reported "nothing moves" while the logo was round the back)
+for (const side of [1, -1]) {
+  const logo = new THREE.Mesh(new THREE.CircleGeometry(0.2, 48), new THREE.MeshStandardMaterial({ color: 0x1d1dff, roughness: 0.5 }));
+  logo.position.set(0, 0.85, 0.745 * side);
+  logo.rotation.y = side > 0 ? 0 : Math.PI;
+  product.add(logo);
+}
+for (const m of [body, cap, label]) { m.castShadow = true; product.add(m); }
+product.position.y = -1.2;
+scene.add(product);
+
+// shadow-only floor, so the background colour runs on without a horizon line (skipped with --query alpha)
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.ShadowMaterial({ color: 0x7a1a05, opacity: 0.35 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -1.2;
+floor.receiveShadow = true;
+if (!stage.alpha) scene.add(floor);
+
+// two flat accent rings that burst out when the offer appears
+const rings = [0x1d1dff, 0xffd23f].map((c) => {
+  const r = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.03, 12, 160), new THREE.MeshBasicMaterial({ color: c, transparent: true }));
+  r.position.y = 0.1;
+  scene.add(r);
+  return r;
+});
+
+// confetti: flat discs in the accent colours drifting up and turning, so the frame never stands still
+const rand = rng(4);
+const confetti = Array.from({ length: 36 }, (_, i) => {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.09 + rand() * 0.08, 24),
+    new THREE.MeshBasicMaterial({ color: [0x1d1dff, 0xffd23f, 0xfff3e6][i % 3], side: THREE.DoubleSide }));
+  scene.add(m);
+  return { m, x: (rand() - 0.5) * 9, y: rand() * 9, z: -1.5 - rand() * 4, speed: 0.35 + rand() * 0.5, spin: 1 + rand() * 2 };
+});
+
+const key = new THREE.DirectionalLight(0xffffff, 2.5);
+key.position.set(3, 8, 5);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
+scene.add(key);
+
+const el = (id) => document.getElementById(id);
+const cards = { kicker: el('kicker'), headline: el('headline'), offer: el('offer'), cta: el('cta') };
+// in at `a`, out at `b` (seconds), with a pop on the way in
+const card = (node, t, a, b) => {
+  const i = seg(t, a, 0.45, ease.outBack), o = b === null ? 0 : seg(t, b, 0.3, ease.inOutSine);
+  node.style.opacity = String(clamp01(seg(t, a, 0.2) * (1 - o)));
+  node.style.transform = `scale(${0.6 + 0.4 * i}) translateY(${-4 * o}vh)`;
+};
+
+function update(t) {
+  // the product drops in, bounces once, then turns; it leans with the offer
+  const drop = seg(t, 0.1, 0.9, ease.outBack);
+  product.position.y = -1.2 + 6 * (1 - drop);
+  product.rotation.set(0, t * 1.1 + 0.6, 0.12 * Math.sin(Math.PI * seg(t, 2.4, 0.8)));
+
+  for (const c of confetti) {
+    c.m.position.set(c.x + Math.sin(t * 0.8 + c.spin) * 0.3, ((c.y + t * c.speed) % 9) - 3.5, c.z);
+    c.m.rotation.set(t * c.spin, t * c.spin * 0.7, 0);
+  }
+
+  rings.forEach((r, i) => {
+    const k = seg(t, 2.5 + i * 0.12, 1.1, ease.outCubic);
+    r.scale.setScalar(0.3 + 1.7 * k);
+    r.material.opacity = k > 0 ? 1 - k : 0;
+    r.rotation.set(Math.PI / 2 - 0.35, 0, t * 0.5);
+  });
+
+  // Vertical frame: text in the top third, the product in the middle, the CTA at the bottom. Pull back when the frame
+  // is narrow and aim above the product so it sits below the text; when the CTA card arrives the product moves up.
+  const vertical = camera.aspect < 1;
+  const room = seg(t, 4.3, 0.9, ease.inOutSine);
+  const dist = keys([[0, 7.8], [DURATION, 6.9]], t, ease.inOutSine) * (vertical ? 1.55 : 1) * (1 + 0.08 * room);
+  camera.position.set(Math.sin(t * 0.5) * 1.4, 1.4, dist);
+  camera.lookAt(0, vertical ? 0.75 - 1.0 * room : 0.2, 0);
+
+  card(cards.kicker, t, 0.7, 2.3);
+  card(cards.headline, t, 0.9, 2.3);
+  card(cards.offer, t, 2.5, 4.4);
+  card(cards.cta, t, 4.6, null);
+  // the button breathes once it is on screen
+  cards.cta.firstElementChild.style.transform = `scale(${1 + 0.04 * Math.sin(Math.max(0, t - 5.1) * 6) * (t > 5.1 ? 1 : 0)})`;
+
+  stage.renderer.toneMappingExposure = 0.3 + 0.7 * seg(t, 0, 0.4, ease.outCubic);
+}
+
+installTimeline({ duration: DURATION, update, render: stage.render });
+</script>
+</body>
+</html>

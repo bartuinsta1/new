@@ -1,0 +1,2 @@
+# Repository tooling, not part of the skill: left out of release zips (git archive).
+evals export-ignore

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "threejs-devtools": {
+      "command": "npx",
+      "args": ["-y", "threejs-devtools-mcp"]
+    }
+  }
+}

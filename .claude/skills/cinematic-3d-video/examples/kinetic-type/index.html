@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example: kinetic typography</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #07070c; overflow: hidden; }
+  canvas { display: block; }
+  /* Each phrase is centred; every letter is its own span, moved from update(t). perspective gives the 3D turns. */
+  .phrase { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    perspective: 900px; color: #f4f4f8; pointer-events: none; text-transform: uppercase;
+    font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; line-height: .95; }
+  .line { white-space: nowrap; }
+  .ch { display: inline-block; opacity: 0; will-change: transform; }
+  .accent { color: #ffd23f; }
+  #p1 .line { font-size: min(26vh, 19vw); letter-spacing: .02em; }
+  #p2 .small { font-size: min(7vh, 6vw); letter-spacing: .5em; text-indent: .5em; margin-bottom: 1.5vh; font-weight: 700; }
+  #p2 .big { font-size: min(22vh, 15vw); }
+  #p3 .line { font-size: min(15vh, 12vw); }
+  #p4 .big { font-size: min(13vh, 7.6vw); }
+  #p4 .small { font-size: min(3.4vh, 3vw); letter-spacing: .6em; text-indent: .6em; margin-top: 2.6vh; font-weight: 400; color: #b9bccb; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "../../templates/starter/vendor/three/build/three.module.min.js",
+    "three/addons/": "../../templates/starter/vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="phrase" id="p1"><div class="line">Ideas</div></div>
+<div class="phrase" id="p2"><div class="line small">in</div><div class="line big accent">Motion</div></div>
+<div class="phrase" id="p3"><div class="line">Frame</div><div class="line accent">by</div><div class="line">Frame</div></div>
+<div class="phrase" id="p4"><div class="line big">Cinematic <span class="accent">3D</span></div><div class="line small">Made with code</div></div>
+
+<script type="module">
+// Kinetic typography: four phrases whose letters fly in and out one by one, over speed lines that surge on every
+// phrase. 9 seconds; works in any aspect ratio (font sizes use min(vh, vw)). Rendered from the repository root:
+//   node scripts/render.mjs examples/kinetic-type/index.html --root . --out type.mp4
+// To use it elsewhere, copy templates/starter/, replace its index.html with this file and change every
+// ../../templates/starter/ to ./
+import { THREE, createStage, installTimeline, ease, seg, rng, clamp01 } from '../../templates/starter/lib/stage.js';
+
+const DURATION = 9;
+const stage = createStage({ background: 0x07070c, envIntensity: 0, bloom: { strength: 0.9, radius: 0.6, threshold: 0.9 } });
+const { scene, camera } = stage;
+if (!stage.alpha) scene.fog = new THREE.Fog(0x07070c, 20, 80);
+
+// ---- speed lines: short streaks in a tunnel around the camera, as a pure function of t ---------------------------
+const rand = rng(21);
+const N = 220, LEN = 85;
+const base = Array.from({ length: N }, () => {
+  const a = rand() * Math.PI * 2, r = 3 + rand() * 9;
+  return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.6, z: rand() * LEN, len: 1 + rand() * 3 };
+});
+const linePos = new Float32Array(N * 6);
+const lineGeo = new THREE.BufferGeometry();
+lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+const lineMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0x8fd8ff).multiplyScalar(1.6), transparent: true, opacity: 0.8 });
+scene.add(new THREE.LineSegments(lineGeo, lineMat));
+
+// ---- phrases: in-time, out-time (null = stays) and how each letter enters ------------------------------------------
+// enter(k) gets k = 0..1 (eased, may overshoot) and returns a CSS transform for one letter.
+const phrases = [
+  { el: 'p1', in: 0.3, out: 2.05, stagger: 0.07, dur: 0.7,
+    enter: (k) => `translate3d(0, ${(1 - k) * -25}vh, ${(1 - k) * -700}px) rotateX(${(1 - k) * 85}deg)` },
+  { el: 'p2', in: 2.35, out: 4.3, stagger: 0.06, dur: 0.6,
+    enter: (k) => `translate3d(${(1 - k) * 18}vw, 0, 0) skewX(${(1 - k) * -25}deg) rotateY(${(1 - k) * -70}deg)` },
+  { el: 'p3', in: 4.6, out: 6.55, stagger: 0.035, dur: 0.45, byLine: 0.32,
+    enter: (k) => `scale(${1 + (1 - k) * 2.2})` },
+  { el: 'p4', in: 6.85, out: null, stagger: 0.045, dur: 0.9,
+    enter: (k) => `translate3d(0, ${(1 - k) * 6}vh, 0) rotateZ(${(1 - k) * -12}deg) scale(${0.7 + 0.3 * k})` },
+];
+// Split every line into one span per letter (spaces stay as spaces).
+for (const p of phrases) {
+  p.letters = [];
+  document.getElementById(p.el).querySelectorAll('.line').forEach((line, li) => {
+    const walk = (node) => {
+      for (const child of [...node.childNodes]) {
+        if (child.nodeType !== Node.TEXT_NODE) { walk(child); continue; }
+        const frag = document.createDocumentFragment();
+        for (const c of child.textContent) {
+          if (c === ' ') { frag.append(' '); continue; }
+          const s = document.createElement('span');
+          s.className = 'ch';
+          s.textContent = c;
+          frag.append(s);
+          p.letters.push({ s, line: li });
+        }
+        child.replaceWith(frag);
+      }
+    };
+    walk(line);
+  });
+}
+const hits = phrases.map((p) => p.in);
+
+function update(t) {
+  // letters: staggered entrance, then a staggered exit upwards
+  for (const p of phrases) {
+    p.letters.forEach(({ s, line }, i) => {
+      const start = p.in + i * p.stagger + (p.byLine ? line * p.byLine : 0);
+      const k = seg(t, start, p.dur, ease.outBack);
+      const e = p.out === null ? 0 : seg(t, p.out + i * 0.025, 0.35, ease.inCubic);
+      s.style.opacity = String(clamp01(seg(t, start, Math.min(0.2, p.dur)) * (1 - e)));
+      s.style.transform = `translateY(${-10 * e}vh) ${p.enter(k)}`;
+    });
+  }
+  // the last card tightens its letter spacing as it settles
+  const settle = seg(t, 6.85, 2.0, ease.outCubic);
+  document.querySelector("#p4 .big").style.letterSpacing = `${0.22 - 0.18 * settle}em`;
+
+  // speed lines: a steady drift plus a surge on every phrase (distance is the integral of speed, so no state)
+  const travel = 7 * t + hits.reduce((d, h) => d + 14 * seg(t, h - 0.1, 0.9, ease.outCubic), 0);
+  base.forEach((b, i) => {
+    const z = 5 - ((b.z + travel) % LEN);
+    linePos.set([b.x, b.y, z, b.x, b.y, z - b.len], i * 6);
+  });
+  lineGeo.attributes.position.needsUpdate = true;
+  lineMat.opacity = 0.45 + 0.4 * Math.max(...hits.map((h) => Math.sin(Math.PI * seg(t, h - 0.1, 0.9))));
+
+  camera.position.set(0, 0, 6);
+  camera.rotation.set(0, 0, Math.sin(t * 0.7) * 0.04);
+
+  stage.renderer.toneMappingExposure = seg(t, 0, 0.4) * (1 - seg(t, 8.4, 0.6));
+  const fade = String(1 - seg(t, 8.4, 0.6)); // the type fades out with the picture
+  for (const p of phrases) document.getElementById(p.el).style.opacity = fade;
+}
+
+installTimeline({ duration: DURATION, update, render: stage.render });
+</script>
+</body>
+</html>

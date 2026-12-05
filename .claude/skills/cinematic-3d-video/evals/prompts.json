@@ -1,0 +1,25 @@
+{
+  "prompts": [
+    {
+      "id": "title-reveal",
+      "prompt": "Make a 6-second cinematic logo reveal for my studio called NOVA. Dark and glossy, with a light sweep across the logo."
+    },
+    {
+      "id": "product-turntable",
+      "prompt": "I need an 8-second 3D turntable video of a matte black smartwatch on a reflective floor with soft studio lighting."
+    },
+    {
+      "id": "fly-through",
+      "prompt": "Create a 10-second camera fly-through of a futuristic neon city made of floating cubes."
+    },
+    {
+      "id": "vertical-social",
+      "prompt": "Make a 7-second vertical 1080x1920 clip for Instagram Reels announcing our summer sale: a spinning 3D gift box and the text SUMMER SALE -40%."
+    },
+    {
+      "id": "audio-reactive",
+      "prompt": "Make an abstract 3D visual that pulses to the beat of track.wav (it's in this folder). Square format, as long as the track.",
+      "files": { "track.wav": "beat" }
+    }
+  ]
+}
