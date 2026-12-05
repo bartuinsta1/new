@@ -73,6 +73,8 @@ export async function loadRuins(ramp: THREE.Texture): Promise<RuinsKit> {
       copy.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh && /_glow/.test(m.name)) { const g = (m.material as THREE.MeshBasicMaterial).clone(); glows.push(g); m.material = g; }
+        // geometry and toon/ink materials are shared by every copy of the kit: never dispose them
+        else o.userData.shared = true;
       });
       return copy;
     },

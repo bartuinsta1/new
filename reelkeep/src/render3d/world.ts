@@ -1641,6 +1641,7 @@ function arrowTexCache(bolt: boolean) {
 /** Free per-object GPU buffers. Textures are shared through caches and stay alive. */
 export function disposeTree(o: THREE.Object3D) {
   o.traverse((c) => {
+    if (c.userData.shared) return; // shared with other objects (ruins kit)
     const m = c as THREE.Mesh;
     if (m.geometry) m.geometry.dispose();
     const mat = m.material as THREE.Material | THREE.Material[] | undefined;

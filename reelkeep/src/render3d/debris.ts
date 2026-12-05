@@ -116,6 +116,7 @@ export class Debris {
   private drop(p: Piece, scene: THREE.Object3D | null) {
     (p.mesh.parent ?? scene)?.remove(p.mesh);
     p.mesh.traverse((c) => {
+      if (c.userData.shared) return; // kit pieces share geometry and materials with the castle
       const m = c as THREE.Mesh;
       m.geometry?.dispose();
       (m.material as THREE.Material | undefined)?.dispose?.();
