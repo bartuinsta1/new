@@ -53,6 +53,11 @@ export class Fx {
     bus.on('enemyDied', (e) => this.text(150, 176, `+${e.bounty}`, '#f2d45c', 0.6));
     bus.on('enemyAttacked', (e) => {
       if (e.target === 'gate') this.shake = Math.max(this.shake, 0.12);
+      // ranged enemies (crossbows) show their bolt flying to the defender
+      const en = game.state.enemies.find((x) => x.eid === e.eid);
+      if (!en || !game.reg.enemy(en.def).ranged || e.target !== 'unit' || e.uid === undefined) return;
+      const to = this.unitPos(e.uid);
+      if (to) this.bolts.push({ x1: toScreenX(en.x) + 6, y1: GROUND_Y - 10, x2: to.x + 6, y2: to.y + 6, color: '#c94a3a', age: 0, life: 0.2 });
     });
     bus.on('gateBroken', () => this.flashScreen('#c94a3a', 'KAPI DÜŞTÜ!'));
     bus.on('kingDamaged', (e) => {
