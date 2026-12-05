@@ -259,17 +259,18 @@ Her gece sonunda bir sandık açılır ve **1×3'lük mini bir çark** döner. �
 
 ## 7. Güçlenme matematiği: Sinerji etiketleri
 
-**Etiketler.** Her birimin 2 etiketi var. Sefer boyunca aynı etiketten 2, 4 ya da 6 birim sahadaysa
-bonus açılır (yedek sayılmaz):
+**Etiketler.** Her birimin 2 etiketi var. Aynı etiketten 2, 4 ya da 6 **farklı** birim kalede
+duruyorsa bonus açılır (yedek sayılmaz; TFT'deki gibi aynı birimin kopyaları bir kez sayılır, ilk
+ölçümde kopyalar sayılınca bot %87 kazandı). Uygulanan değerler:
 
 | Etiket | 2 | 4 | 6 |
 |---|---|---|---|
-| Demir | +%15 can | +%35 can | +%60 can, kapı hasarı −%30 |
-| Avcı | +%15 saldırı hızı | +%30 | +%50, okların %20'si ikiye bölünür |
-| Kutsal | iyileştirme +%25 | +%50 | ölen birim gecede 1 kez dirilir |
-| Kuşatma | alan hasarı +%25 | +%50 | alan +%50 genişler |
-| Soylu | kahraman şansı +%10 | +%20 | taç hattı 2 birim çağırır |
-| Halk | çevirme −1 altın | vergi ×2 | her Halk birimi +%5 tüm saldırı |
+| Demir | +%15 can | +%35 can | +%60 can, kapı %30 az hasar alır |
+| Avcı | +%15 saldırı hızı | +%30 | +%45, atış bir düşmana daha işler |
+| Kutsal | iyileştirme +%25 | +%50 | +%75, ölen kutsal birim gecede 1 kez dirilir |
+| Kuşatma | alan hasarı +%25 | +%50 | +%70, alan %50 genişler |
+| Soylu | +%10 can ve saldırı | +%20 | +%35 |
+| Halk | çevirme −1 altın | şafakta +2 altın vergi | herkes +%15 saldırı |
 | Lanetli | lanet başına +%3 saldırı | +%5 | +%8, lanet düşmanları güçlendirmez |
 
 **Birimler (16).** Mevcut 10 birim etiketlenir, 6 yeni birim eklenir:
@@ -321,7 +322,7 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
 
 0. ✅ **Çark v2:** 6×5 ızgara, düşme, Lanet Rünleri, Fırtına, kral zarı ve mühür uyarlaması; yeni
    çark gösterisi ve alt panel; öğretici güncellemesi. Tuhaf birleşimler ve Efendinin replikleri.
-1. **Güç matematiği:** etiketler, 6 yeni birim, 3★ birleşme, düşman eğrisi. Testler ve bot dengesi.
+1. ✅ **Güç matematiği:** etiketler, 6 yeni birim, 3★ birleşme, düşman eğrisi. Testler ve bot dengesi.
 2. **Hazine Çarkı:** gece sonu mini çark, rölik nadirliği, şans birikmesi.
 3. **Köy:** ev canı, sızan düşmanın ev yakması, vergi, binalar.
 4. **Kuşatma senaryoları:** perde başında senaryo seçimi, önce hedefler ve kurallar, sonra köprü ve

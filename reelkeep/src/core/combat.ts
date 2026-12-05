@@ -12,6 +12,7 @@ import type { Registry } from './registry';
 import type { EnemyDef, EnemyInstance, RunState, UnitInstance, ZoneId } from './types';
 import type { Modifiers } from './relics';
 import { effectiveStats, wornDef, zoneAura } from './units';
+import { synergy } from './synergy';
 
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
@@ -41,9 +42,17 @@ const dist2 = (x1: number, z1: number, x2: number, z2: number) => Math.hypot(x1 
 
 export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifiers): CombatResult {
   const b = reg.content.balance;
+  const syn = synergy(s.units, reg);
   const hurtUnit = (u: UnitInstance, dmg: number) => {
     if (!u.alive) return;
     u.hp -= dmg;
+    if (u.hp <= 0 && syn.kutsal >= 3 && !u.revived && (reg.unit(u.def).tags ?? []).includes('kutsal')) {
+      // Kutsal 6: the fallen holy rise once a night, at half strength
+      u.revived = true;
+      u.hp = Math.round(effectiveStats(wornDef(reg, u, syn), u.tier, u.slot, b, m, u, s.curse).maxHp / 2);
+      bus.emit({ type: 'unitRevived', uid: u.uid });
+      return;
+    }
     if (u.hp <= 0) {
       u.hp = 0;
       u.alive = false;
@@ -55,7 +64,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   while (s.pending.length && s.pending[0]!.atTick <= s.tick) {
     const p = s.pending.shift()!;
     const def = reg.enemy(p.enemy);
-    const maxHp = Math.round(def.hp * p.hpMult * (1 + b.curseHpPerStack * s.curse * (1 - m.curseWard)));
+    const maxHp = Math.round(def.hp * p.hpMult * (1 + (syn.lanetli >= 3 ? 0 : b.curseHpPerStack * s.curse * (1 - m.curseWard))));
     const eid = s.nextUid++;
     const e: EnemyInstance = { eid, def: def.id, x: b.spawnX, z: laneOf(eid), hp: maxHp, maxHp, cd: 0 };
     if (p.atkMult && p.atkMult !== 1) e.pow = p.atkMult;
@@ -75,7 +84,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       if (!u.alive) continue;
     }
     if (u.stunUntil !== undefined && s.tick < u.stunUntil) continue;
-    const def = wornDef(reg, u);
+    const def = wornDef(reg, u, syn);
     const gear = u.item ? reg.item(u.item) : undefined;
     if (def.role === 'support') continue; // banners only lift the others
     const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
@@ -90,7 +99,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     if (def.role === 'healer') {
       const target = s.units
         .filter((o) => o.alive && o.slot !== 'bench')
-        .map((o) => ({ o, max: effectiveStats(wornDef(reg, o), o.tier, o.slot, b, m, o, s.curse).maxHp }))
+        .map((o) => ({ o, max: effectiveStats(wornDef(reg, o, syn), o.tier, o.slot, b, m, o, s.curse).maxHp }))
         .filter(({ o, max }) => o.hp < max || o.poison)
         .sort((x, y) => x.o.hp / x.max - y.o.hp / y.max)[0];
       if (target) {
@@ -335,7 +344,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       if (def.poison && u.alive && !gear?.ward) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };
     } else if (target!.kind === 'gate') {
       const gdmg = def.bombard ? Math.round(dmg * 0.7) : dmg;
-      s.gateHp = Math.max(0, s.gateHp - gdmg);
+      s.gateHp = Math.max(0, s.gateHp - (syn.demir >= 3 ? Math.round(gdmg * 0.7) : gdmg));
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: gdmg });
       if (def.bombard) {
         // the stone bursts over the gate guards

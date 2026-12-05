@@ -16,6 +16,12 @@ const PREFERRED: Record<string, ZoneId[]> = {
   priest: ['courtyard', 'wall', 'tower'],
   catapult: ['tower', 'wall', 'courtyard'],
   bannerman: ['gate', 'courtyard'],
+  militia: ['gate', 'courtyard'],
+  arbalest: ['tower', 'wall', 'courtyard'],
+  hunter: ['wall', 'tower', 'courtyard'],
+  rider: ['courtyard', 'gate'],
+  digger: ['courtyard', 'gate'],
+  pyro: ['tower', 'wall', 'courtyard'],
 };
 
 /** Blacksmith habits: strip skulls, buy cheap fighters, gild bows when rich. */

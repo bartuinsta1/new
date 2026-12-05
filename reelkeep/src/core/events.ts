@@ -35,6 +35,7 @@ export type GameEvent =
   | { type: 'enemyDied'; eid: number; def: EnemyId; bounty: number; x: number; z: number }
   | { type: 'enemyKnocked'; eid: number; dx: number }
   | { type: 'unitStunned'; uid: number; seconds: number }
+  | { type: 'unitRevived'; uid: number }
   | { type: 'enemyExploded'; eid: number; x: number; z: number; radius: number }
   | { type: 'enemyStole'; eid: number; gold: number }
   | { type: 'enemyBlinked'; eid: number }

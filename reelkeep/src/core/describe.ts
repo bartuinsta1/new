@@ -1,6 +1,7 @@
 // Plain-language descriptions of units, enemies, symbols and the coming night.
 // Pure: the renderer shows these as tooltips, tests check them. Turkish copy.
 
+import { TAGS } from './synergy';
 import type { Game } from './game';
 import type { EnemyId, NightDef, SymbolId, UnitInstance, UnitRole, ZoneId } from './types';
 import { ZONES } from './types';
@@ -26,7 +27,7 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   const def = g.reg.unit(u.def);
   const st = g.unitStats(u);
   const lines: string[] = [];
-  lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? ' · kahraman' : ''}`);
+  lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? ' · kahraman' : ''}${def.tags ? ' · ' + [...new Set(def.tags)].map((t) => TAGS[t].name).join(', ') : ''}`);
   const perSec = (10 / st.cooldown).toFixed(1);
   const verb = def.role === 'healer' ? 'iyileştirme' : 'hasar';
   if (def.role === 'support') {

@@ -41,15 +41,20 @@ export const relicIconRect = (i: number): Rect => ({ x: W - 20 - (i % 8) * 13, y
 // ---- Blacksmith overlay (covers the scene during the day)
 export const FORGE_PANEL: Rect = { x: 6, y: 18, w: 468, h: 140 };
 
-export const FORGE_POOL_CELLS = 12;
-/** Pool cell i (0..11, content.symbols order) and its two buttons. */
+export const FORGE_POOL_CELLS = 18;
+/** Pool cell i (0..17, content.symbols order) and its two buttons. */
 export function forgePoolRects(i: number) {
-  const x = 12 + (i % 4) * 76, y = 38 + Math.floor(i / 4) * 40;
+  const x = 12 + (i % 6) * 50, y = 38 + Math.floor(i / 6) * 40;
   return {
-    cell: { x, y, w: 73, h: 37 },
-    remove: { x: x + 37, y: y + 3, w: 34, h: 14 },
-    gild: { x: x + 37, y: y + 20, w: 34, h: 14 },
+    cell: { x, y, w: 48, h: 37 },
+    remove: { x: x + 2, y: y + 22, w: 21, h: 12 },
+    gild: { x: x + 25, y: y + 22, w: 21, h: 12 },
   };
+}
+
+/** Synergy chip i in the HUD list (left edge, under tonight's raiders). */
+export function synergyRect(i: number): Rect {
+  return { x: 4, y: 70 + i * 10, w: 62, h: 9 };
 }
 
 /** Pazar tabs: gear for the army, or the reel's symbols. */

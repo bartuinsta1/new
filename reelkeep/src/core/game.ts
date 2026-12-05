@@ -15,6 +15,7 @@ import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, Slot, UnitInstance } from './types';
+import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura } from './units';
 
 export const SAVE_VERSION = 1;
@@ -113,7 +114,12 @@ export class Game {
   spinCost(): number {
     const b = this.balance;
     const raw = b.spinBaseCost + Math.floor(b.spinCostPerNight * (this.state.night - 1)) + Math.floor(this.state.spinsToday / b.spinCostStepEvery);
-    return Math.max(1, raw - this.mods().spinDiscount);
+    return Math.max(1, raw - this.mods().spinDiscount - (this.synergy().halk >= 1 ? 1 : 0));
+  }
+
+  /** Which synergy bonuses stand in the castle right now. */
+  synergy(): Synergy {
+    return synergy(this.state.units, this.reg);
   }
 
   /** All relic effects folded together. */
@@ -136,7 +142,7 @@ export class Game {
   /** Stats as they fight right now: zone, relics and banner auras included. */
   unitStats(u: UnitInstance) {
     const m = this.mods();
-    const st = effectiveStats(wornDef(this.reg, u), u.tier, u.slot, this.balance, m, u, this.state.curse);
+    const st = effectiveStats(wornDef(this.reg, u, this.synergy()), u.tier, u.slot, this.balance, m, u, this.state.curse);
     const aura = zoneAura(this.state.units, u.slot, this.reg, m);
     return aura ? { ...st, atk: Math.round(st.atk * (1 + aura)) } : st;
   }
@@ -627,6 +633,7 @@ export class Game {
     pending.sort((a, c) => a.atTick - c.atTick);
     s.pending = pending;
     s.enemies = [];
+    for (const u of s.units) u.revived = undefined;
     s.graves = [];
     s.tick = 0;
     s.edictUsed = false;
@@ -664,6 +671,7 @@ export class Game {
     this.addGold(reward, 'nightReward');
     const dawnGold = this.mods().dawnGold;
     if (dawnGold) this.addGold(dawnGold, 'relic');
+    if (this.synergy().halk >= 2) this.addGold(2, 'tax');
     // odd units that charge interest
     const owed = s.units.filter((u) => u.slot !== 'bench').reduce((n, u) => n + (this.reg.unit(u.def).upkeepGold ?? 0), 0);
     if (owed) this.addGold(-Math.min(s.gold, owed), 'usury');

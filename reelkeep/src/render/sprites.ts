@@ -128,3 +128,8 @@ for (const [k, from] of [['whetstone', 'sym.sword'], ['mail', 'sym.shield'], ['b
   ['boss', 'sym.shield'], ['chalice', 'relic.cauldron'], ['thorns', 'relic.bone'], ['amulet', 'relic.beads'], ['fork', 'sym.spear'], ['rabbit', 'relic.horn']] as const) {
   SPRITES[`item.${k}`] = SPRITES[from]!;
 }
+// second wave of the army: pixel fallbacks
+for (const [k, from] of [['unit.militia', 'unit.spearman'], ['unit.arbalest', 'unit.archer'], ['unit.hunter', 'unit.archer'], ['unit.rider', 'unit.knight'], ['unit.digger', 'unit.revenant'], ['unit.pyro', 'unit.alchemist'],
+  ['sym.pitchfork', 'sym.spear'], ['sym.bolt', 'sym.bow'], ['sym.stake', 'sym.cross'], ['sym.horseshoe', 'sym.shield'], ['sym.shovel', 'sym.spear'], ['sym.fire', 'sym.potion']] as const) {
+  SPRITES[k] = SPRITES[from]!;
+}

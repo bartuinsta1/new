@@ -1,6 +1,7 @@
 // Unit math: effective stats per tier and zone, slot occupancy, merging.
 
 import type { Registry } from './registry';
+import { withSynergy, type Synergy } from './synergy';
 import { NO_MODS, type Modifiers } from './relics';
 import type { Balance, RunState, Slot, UnitDef, UnitInstance } from './types';
 
@@ -17,8 +18,8 @@ export interface EffectiveStats {
 export const KILL_GROW_CAP = 10;
 
 /** A unit's def as worn: its Pazar item folded in (base hp/atk scaled, range and quirks added). */
-export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item'>): UnitDef {
-  const def = reg.unit(u.def);
+export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item'>, syn?: Synergy): UnitDef {
+  const def = syn ? withSynergy(reg.unit(u.def), syn) : reg.unit(u.def);
   if (!u.item) return def;
   const it = reg.item(u.item);
   if (it.roles && !it.roles.includes(def.role)) return def;
@@ -31,7 +32,7 @@ export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item'>): U
     slow: Math.max(def.slow ?? 0, it.slow ?? 0) || undefined,
     knockback: Math.max(def.knockback ?? 0, it.knockback ?? 0) || undefined,
     holy: def.holy || it.holy,
-    pierce: (def.pierce ?? 0) + (it.pierce ?? 0) || undefined,
+    pierce: it.pierce ? (def.pierce ?? 1) + it.pierce : def.pierce,
   };
 }
 

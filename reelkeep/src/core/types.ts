@@ -76,6 +76,8 @@ export interface UnitDef {
   holy?: boolean;
   /** odd units are never offered by the reel, only by a pairing */
   odd?: boolean;
+  /** synergy tags (two each; the militia counts Halk twice) */
+  tags?: import('./synergy').Tag[];
   zoneBonus: Partial<Record<ZoneId, ZoneBonus>>;
   sprite: SpriteKey;
 }
@@ -329,6 +331,8 @@ export interface UnitInstance {
   kills?: number;
   /** the Pazar item it wears */
   item?: ItemId;
+  /** already rose again tonight (Kutsal 6) */
+  revived?: boolean;
   /** tick until which it cannot act (stunned by an ogre) */
   stunUntil?: number;
   /** poison: hp lost per tick, until tick */

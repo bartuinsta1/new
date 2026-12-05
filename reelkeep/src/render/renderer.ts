@@ -5,6 +5,7 @@ import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { weakestFace } from '../core/dynasty';
+import { TAGS, TAG_ORDER, TAG_STEPS, levelOf, tagCounts } from '../core/synergy';
 import { enemyInfo, nightPreview, newcomers, sortPreview, symbolInfo, unitInfo, type Info } from '../core/describe';
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import { button as drawButton, label as drawLabel, sprite as drawSprite, wrap as drawWrap, type ButtonOpts } from './draw';
@@ -12,7 +13,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -521,13 +522,13 @@ export class Renderer {
       const gilded = s.gilded[sym.id] ?? 0;
       slot(x, r.cell, 0, gilded ? U.gold : U.lineDim);
       x.globalAlpha = count ? 1 : 0.35;
-      drawSprite(x, sym.sprite, r.cell.x + 4, r.cell.y + 4, 16, 16);
+      drawSprite(x, sym.sprite, r.cell.x + 3, r.cell.y + 3, 16, 16);
       x.globalAlpha = 1;
-      shadowText(x, `×${count}`, r.cell.x + 22, r.cell.y + 14, count ? U.cream : U.mute, font(8));
-      if (gilded) shadowText(x, `★${gilded}`, r.cell.x + 22, r.cell.y + 24, U.gold, font(7));
-      shadowText(x, sym.name, r.cell.x + 4, r.cell.y + 33, U.creamDim, font(6));
-      this.button(r.remove, 'ÇIKAR', !removeBlocker(s, b, sym.id), ui, C.n!, 6);
-      if (sym.gildable) this.button(r.gild, 'VARAK', count > 0 && !gildBlocker(s, b, g.reg, sym.id), ui, C.g!, 6);
+      shadowText(x, `×${count}`, r.cell.x + 21, r.cell.y + 12, count ? U.cream : U.mute, font(7));
+      if (gilded) shadowText(x, `★${gilded}`, r.cell.x + 35, r.cell.y + 12, U.gold, font(6));
+      shadowText(x, sym.name, r.cell.x + 21, r.cell.y + 19, U.creamDim, font(5));
+      this.button(r.remove, 'SÖK', !removeBlocker(s, b, sym.id), ui, C.n!, 5);
+      if (sym.gildable) this.button(r.gild, 'VARAK', count > 0 && !gildBlocker(s, b, g.reg, sym.id), ui, C.g!, 5);
     });
 
     x.fillStyle = U.lineDim; x.fillRect(312, p.y + 18, 1, p.h - 26);
@@ -643,6 +644,21 @@ export class Renderer {
       });
     }
 
+    // synergies standing in the castle
+    if (s.phase === 'day' || s.phase === 'night') {
+      this.synergyRows().forEach((row, i) => {
+        const r = synergyRect(i);
+        const tag = TAGS[row.tag];
+        const on = row.lv > 0;
+        x.fillStyle = on ? 'rgba(16,12,18,0.78)' : 'rgba(16,12,18,0.45)';
+        x.beginPath(); x.roundRect(r.x, r.y, r.w, r.h, 2); x.fill();
+        diamond(x, r.x + 5, r.y + 4.5, 3, on ? tag.color : U.mute, U.ink, 0.5);
+        shadowText(x, tag.name, r.x + 11, r.y + 7, on ? U.cream : U.mute, font(5));
+        const next = TAG_STEPS.find((n) => n > row.count) ?? 6;
+        shadowText(x, `${row.count}/${row.lv >= 3 ? 6 : next}`, r.x + r.w - 2, r.y + 7, on ? tag.color : U.mute, font(5), 'right');
+      });
+    }
+
     // boss bar (bottom centre of the scene)
     const boss = s.phase === 'night' ? s.enemies.find((e) => g.reg.enemy(e.def).boss) : undefined;
     if (boss) {
@@ -662,6 +678,13 @@ export class Renderer {
       return sortPreview(this.game, [...m.entries()].map(([enemy, count]) => ({ enemy, count })), this.fresh()).slice(0, 6);
     }
     return sortPreview(this.game, nightPreview(this.game.nightDef()), this.fresh()).slice(0, 6);
+  }
+
+  /** Tags with at least one unit in the castle, active ones first. */
+  synergyRows() {
+    const c = tagCounts(this.game.state.units, this.game.reg);
+    return TAG_ORDER.filter((t) => c[t] > 0).map((tag) => ({ tag, count: c[tag], lv: levelOf(c[tag]) }))
+      .sort((a, b) => b.lv - a.lv || b.count - a.count).slice(0, 7);
   }
 
   /** Raiders who first come tonight (marked YENİ in the HUD). */
@@ -692,6 +715,12 @@ export class Renderer {
     const rows = this.preview();
     const pi = rows.findIndex((_, i) => inRect(previewRect(i, rows.length), hx, hy));
     if (pi >= 0) return enemyInfo(g, rows[pi]!.enemy);
+    const syn = this.synergyRows();
+    const si = syn.findIndex((_, i) => inRect(synergyRect(i), hx, hy));
+    if (si >= 0) {
+      const row = syn[si]!, tag = TAGS[row.tag];
+      return { title: `${tag.name} (${row.count})`, lines: tag.steps.map((t, k) => `${row.lv > k ? '●' : '○'} ${TAG_STEPS[k]}: ${t}`), color: row.lv ? 'gold' : undefined };
+    }
     // scene objects are hit-tested in layout space (the scene layer may be zoomed out)
     ({ x: hx, y: hy } = toSceneSpace(hx, hy));
     for (const e of [...s.enemies].reverse()) {

@@ -153,7 +153,7 @@ describe('royal edicts', () => {
 describe('banners and extra slots', () => {
   it('a bannerman lifts attack of allies in the same zone, war banner doubles it', () => {
     const g = new Game(1);
-    g.state.units.push({ uid: 900, def: 'knight', tier: 1, slot: 'gate', hp: 1, cd: 0, alive: true });
+    g.state.units.push({ uid: 900, def: 'spearman', tier: 1, slot: 'gate', hp: 1, cd: 0, alive: true });
     const base = g.unitStats(g.unit(900)!).atk;
     g.state.units.push({ uid: 901, def: 'bannerman', tier: 2, slot: 'gate', hp: 1, cd: 0, alive: true });
     const lifted = g.unitStats(g.unit(900)!).atk;
