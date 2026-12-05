@@ -74,3 +74,7 @@ Alır almaz borsaya emirleri koy:
 - **Stop: 0,033** (+%28 → ≈ -5,6 $) · **Hedef: 0,020** (-%22 → ≈ +4,4 $) · Tasfiye ≈ 0,038
 - Risk: 2 günde ~%45 düştü, aşırı satım; 0,035–0,045 (eski destek) yönüne tepki gelebilir.
 - Üç pozisyonun ortak kontrolü: ~22:08 TR
+
+### 3 saat kontrolü (22:08 TR)
+- XPL (Binance verisi, girişten beri 5 dk mumlar): son **0,02520** → **+0,44 $**. En yüksek 0,02774 (stop 0,033'e uzak), en düşük 0,02438 (o an +1,08 $).
+- EVAA ve RITUAL: veri bu ortamdan alınamadı (MEXC kapalı, Binance'te yok) → ekran görüntüsü bekleniyor.
