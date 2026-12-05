@@ -6,6 +6,7 @@ import { inRect, type Rect } from './layout';
 import { PALETTE as C, spriteCanvas } from './sprites';
 import { glyph, type Glyph } from './glyphs';
 import { brush, diamond, hoverAmt, shadowText, U } from './ui';
+import { squash } from './motion';
 
 export const FONT = '"Grenze", Georgia, serif';
 /** Canvas font string for a logical size. Grenze is condensed with a small x-height, so it is drawn a touch larger. */
@@ -28,6 +29,17 @@ export interface ButtonOpts {
 }
 
 export function button(x: CanvasRenderingContext2D, r: Rect, text: string, enabled: boolean, p: Pointer, color: string, size = 8, opts: ButtonOpts = {}) {
+  const [sx, sy] = enabled ? squash(r) : [1, 1];
+  if (sx === 1 && sy === 1) return buttonBody(x, r, text, enabled, p, color, size, opts);
+  x.save();
+  x.translate(r.x + r.w / 2, r.y + r.h);
+  x.scale(sx, sy);
+  x.translate(-(r.x + r.w / 2), -(r.y + r.h));
+  buttonBody(x, r, text, enabled, p, color, size, opts);
+  x.restore();
+}
+
+function buttonBody(x: CanvasRenderingContext2D, r: Rect, text: string, enabled: boolean, p: Pointer, color: string, size: number, opts: ButtonOpts) {
   // Occult storybook plate: ink frame, dark body, hairline cream border,
   // a crimson brush sweeps in on hover. Red/blue "primary" buttons keep a
   // dark-red body so the main action stands out.

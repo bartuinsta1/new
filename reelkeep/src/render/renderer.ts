@@ -19,6 +19,7 @@ import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 import { blotches, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
 
 import { FONT, font } from './draw';
+import { dealCard, easeOut, shownFor, slideIn } from './motion';
 export { FONT };
 
 export interface UiState {
@@ -65,8 +66,10 @@ export class Renderer {
     this.panel(ui);
     this.fx.reel.drawFlyers(x, ui.time);
     this.hud();
-    if (ui.forgeOpen && this.game.state.phase === 'day') this.forge(ui);
-    if (this.game.state.relicChoices.length && this.game.state.phase === 'day') this.relicChoice(ui);
+    const forgeOn = ui.forgeOpen && this.game.state.phase === 'day';
+    const relicOn = this.game.state.relicChoices.length > 0 && this.game.state.phase === 'day';
+    if (forgeOn) this.forge(ui); else shownFor('forge', false);
+    if (relicOn) this.relicChoice(ui); else shownFor('relics', false);
     this.relicTooltip(ui);
     this.overlays(ui);
   }
@@ -343,11 +346,16 @@ export class Renderer {
 
   private relicChoice(ui: UiState) {
     const x = this.ctx;
-    this.veil();
+    const t = shownFor('relics', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
+    x.save(); slideIn(x, t, 'top', 30);
     flourishTitle(x, 'Şafak Söktü · Bir Rölik Seç', W / 2, 32, 11);
+    x.restore();
     this.game.state.relicChoices.forEach((id, j) => {
       const def = this.game.reg.relic(id);
       const base = relicCardRect(j);
+      x.save();
+      if (!dealCard(x, t, 0.12 + j * 0.1, base.x + base.w / 2, base.y + base.h / 2)) return void x.restore();
       const hov = inRect(base, ui.hoverX, ui.hoverY);
       const a = hoverAmt(`relic:${j}`, hov);
       const r = { ...base, y: base.y - Math.round(a * 3) };
@@ -366,6 +374,7 @@ export class Renderer {
       dots(x, r.x + 30, r.x + r.w - 30, r.y + 62);
       this.wrap(def.desc, r.x + r.w / 2, r.y + 74, r.w - 22, 9, U.creamDim, 7);
       prompt(x, { x: r.x + 34, y: r.y + r.h - 19, w: r.w - 68, h: 13 }, 'Seç', hov, `relic${j}`);
+      x.restore();
     });
   }
 
@@ -397,7 +406,9 @@ export class Renderer {
     const s = g.state;
     const b = g.balance;
     const p = FORGE_PANEL;
-    this.veil();
+    const t = shownFor('forge', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.2); this.veil(); x.restore();
+    x.save(); slideIn(x, t, 'top', 70);
     panel(x, p, { title: 'DEMİRCİ', font, fill: 'rgba(16,18,16,0.96)' });
     shadowText(x, `Çarkta ${poolSize(s.pool)} sembol · çıkar ${g.removeCost()} · varak ${g.gildCost()} altın · varaklı sembol 2 sayılır`, 12, p.y + 15, U.creamDim, font(6));
 
@@ -430,6 +441,7 @@ export class Renderer {
       shadowText(x, unit, r.card.x + 29, r.card.y + 26, U.creamDim, font(6));
       this.button(r.buy, `AL ${o.price}`, s.gold >= o.price, ui, C.g!, 7);
     });
+    x.restore();
   }
 
   // ---------- HUD + overlays ----------
@@ -659,8 +671,8 @@ export class Renderer {
       x.globalAlpha = 1;
     }
     this.tooltip(ui);
-    if (ui.paused) this.pauseScreen(ui);
-    if (s.phase === 'victory' || s.phase === 'defeat') this.endScreen(ui);
+    if (ui.paused) this.pauseScreen(ui); else shownFor('pause', false);
+    if (s.phase === 'victory' || s.phase === 'defeat') this.endScreen(ui); else shownFor('end', false);
   }
 
   private pauseScreen(ui: UiState) {
@@ -668,7 +680,9 @@ export class Renderer {
     const s = this.game.state;
     const g = x.createLinearGradient(0, 0, W, 0);
     g.addColorStop(0, 'rgba(11,8,12,0.97)'); g.addColorStop(0.45, 'rgba(11,8,12,0.88)'); g.addColorStop(1, 'rgba(11,8,12,0.6)');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const t = shownFor('pause', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.18); x.fillStyle = g; x.fillRect(0, 0, W, H); x.restore();
+    x.save(); x.translate(-90 * (1 - easeOut(t / 0.28)), 0);
     flourishTitle(x, 'Duraklatıldı', 110, 56, 14);
     dots(x, 40, 180, 66);
     const labels: Record<(typeof PAUSE_ITEMS)[number], string> = {
@@ -683,6 +697,8 @@ export class Renderer {
       menuItem(x, r, labels[it], { hovered: inRect(r, ui.hoverX, ui.hoverY), key: `pause:${it}`, size: 9, accent: it === 'abandon' && ui.confirmAbandon });
       if (it === 'volume') slider(x, r.x + 70, r.y + r.h / 2, 90, ui.volume);
     });
+    x.restore();
+    x.save(); slideIn(x, t - 0.06, 'bottom', 50);
     // run summary
     const P = { x: 250, y: 56, w: 210, h: 74 + Math.ceil(Math.max(1, s.relics.length) / 9) * 20 };
     panel(x, P, { title: 'HÜKÜMDARLIK', font });
@@ -692,6 +708,7 @@ export class Renderer {
     divider(x, P.x + 14, P.x + P.w - 14, P.y + 42);
     this.relicGrid(s.relics, P.x + P.w / 2, P.y + 52, 9);
     if (!s.relics.length) shadowText(x, 'Henüz rölik yok.', P.x + P.w / 2, P.y + 62, U.mute, font(7), 'center');
+    x.restore();
     shadowText(x, `Seed ${s.seed} · F9: bug kaydı · Esc: devam`, W / 2, H - 8, U.mute, font(6), 'center');
   }
 
@@ -745,6 +762,8 @@ export class Renderer {
     const x = this.ctx;
     const s = this.game.state;
     const win = s.phase === 'victory';
+    const t = shownFor('end', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.4);
     x.fillStyle = 'rgba(11,8,12,0.94)'; x.fillRect(0, 0, W, H);
     if (!win) blotches(x, W, H, 11);
     else {
@@ -753,8 +772,12 @@ export class Renderer {
       for (let i = 0; i < 18; i++) { x.rotate((Math.PI * 2) / 18); x.fillStyle = i % 2 ? 'rgba(233,185,73,0.10)' : 'rgba(233,185,73,0.04)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(320, -22); x.lineTo(320, 22); x.closePath(); x.fill(); }
       x.restore();
     }
+    x.restore();
+    x.save(); slideIn(x, t - 0.15, 'top', 50, 0.45);
     drawSprite(x, win ? 'sym.crown' : 'ui.skull', W / 2 - 14, 18, 28, 28);
     flourishTitle(x, win ? 'Kale Ayakta!' : 'Kral Düştü', W / 2, 74, 22, win ? U.gold : U.cream);
+    x.restore();
+    x.save(); x.globalAlpha = easeOut((t - 0.35) / 0.3); slideIn(x, t - 0.35, 'bottom', 40, 0.4);
     dots(x, W / 2 - 80, W / 2 + 80, 82);
     const reached = s.endless ? s.night : Math.min(s.night, this.game.totalNights());
     const stats: [string, string][] = [['☾', `${reached}. gece`], ['☠', `${s.stats.kills} düşman`], ['⟳', `${s.stats.spins} çevirme`], ['✦', `${s.stats.merges} birleşme`]];
@@ -767,6 +790,8 @@ export class Renderer {
       shadowText(x, t, cx, P.y + 36, U.cream, font(7), 'center');
     });
     this.relicGrid(s.relics, W / 2, P.y + 46, 12);
+    x.restore();
+    if (t < 0.55) return;
     if (ui.endNote) shadowText(x, ui.endNote, W / 2, 177, U.gold, font(8), 'center');
     if (ui.inherit) this.inheritRow(ui);
     if (win) {

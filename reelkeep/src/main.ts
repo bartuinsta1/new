@@ -24,6 +24,7 @@ import { Tutorial } from './render/tutorial';
 import { Intro } from './render/intro';
 import { drawTitle, type TitleView } from './render/title';
 import { setUiClock } from './render/ui';
+import { drawWipe, inkWipe, notePress, wiping } from './render/motion';
 import { World3D } from './render3d/world';
 import { rulerLook } from './render/art';
 
@@ -74,6 +75,7 @@ function newTutorial() {
   tutorial = new Tutorial(tutorialDone() || !!replayParam || !!params.get('seed'), () => save(KEYS.tutorial, true));
 }
 addEventListener('pointerdown', () => sfx.unlock());
+canvas.addEventListener('pointerdown', (e) => { const p = toLogical(e); notePress(p.x, p.y); });
 addEventListener('keydown', () => sfx.unlock());
 
 function saveSettings() {
@@ -124,7 +126,8 @@ function creditRun() {
   ui.endNote = `+${r.earned} şan · hanedanın toplam şanı ${title.dynasty.glory}`;
 }
 
-function toTitle() {
+function toTitle() { inkWipe(toTitleNow); }
+function toTitleNow() {
   if (game.state.phase === 'victory' || game.state.phase === 'defeat') save(KEYS.run, null);
   else saveRun();
   screen = 'title';
@@ -134,7 +137,8 @@ function toTitle() {
 }
 
 /** Give up the current run: it ends as a defeat on the night reached. */
-function abandonRun() {
+function abandonRun() { inkWipe(abandonRunNow); }
+function abandonRunNow() {
   if (game.state.phase !== 'victory' && game.state.phase !== 'defeat') creditRun();
   save(KEYS.run, null);
   screen = 'title';
@@ -143,14 +147,16 @@ function abandonRun() {
   title.message = ui.endNote ? `Taht terk edildi. ${ui.endNote}` : '';
 }
 
-function startRun() {
+function startRun() { inkWipe(startRunNow); }
+function startRunNow() {
   save(KEYS.run, null);
   screen = 'game';
   paused = false;
   newGame(Math.floor(Math.random() * 1e9));
 }
 
-function resumeRun() {
+function resumeRun() { inkWipe(resumeRunNow); }
+function resumeRunNow() {
   const r = savedRun();
   if (!r) return void (title.canResume = false);
   try {
@@ -183,6 +189,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
       if (!ui.inherit) ui.inherit = { offers: inheritOffers(game.state, DEFAULT_CONTENT), done: null, die: [...title.dynasty.die] };
     }
     if (!debug) saveRun();
+    if (e.phase === 'night' || (e.phase === 'day' && e.night > 1)) inkWipe(undefined, false);
   });
   fx = new Fx(game, (uid) => renderer.unitPos(uid));
   fx.reel.play = (c) => sfx.play(c);
@@ -323,6 +330,7 @@ function pauseClick(px: number, py: number) {
 
 canvas.addEventListener('click', (e) => {
   const p = toLogical(e);
+  if (wiping()) return;
   if (screen === 'intro') return void intro.skip();
   if (screen === 'title') return titleClick(p.x, p.y);
   if (paused) return pauseClick(p.x, p.y);
@@ -391,6 +399,7 @@ function forgeClick(px: number, py: number) {
 addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') return cycleVolume();
   if (e.key === 'F9' && screen === 'game') { e.preventDefault(); return exportBugReport(); }
+  if (wiping()) return;
   if (screen === 'intro') return void intro.skip();
   if (screen === 'title') {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (title.canResume) resumeRun(); else startRun(); }
@@ -440,12 +449,13 @@ function frame(now: number) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (screen === 'intro') {
     intro.update(dt);
-    if (intro.done) screen = 'title';
+    if (intro.done) { screen = 'title'; inkWipe(undefined, false); }
     else {
       // the world warms up (shaders, textures) unseen behind the cards
       world?.render(dt, ui);
       ctx.setTransform(k0, 0, 0, k0, 0, 0);
       intro.draw(ctx);
+      drawWipe(ctx);
       return void requestAnimationFrame(frame);
     }
   }
@@ -454,6 +464,7 @@ function frame(now: number) {
     world?.render(dt, ui);
     ctx.setTransform(k0, 0, 0, k0, 0, 0);
     drawTitle(ctx, DEFAULT_CONTENT, title, ui, !!world);
+    drawWipe(ctx);
     return void requestAnimationFrame(frame);
   }
   const h = tutorial.active ? { hint: null, changed: false } : hints.update(game.state);
@@ -489,6 +500,7 @@ function frame(now: number) {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   renderer.draw(ui);
   if (!paused) tutorial.draw(ctx, game, ui.time);
+  drawWipe(ctx);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
