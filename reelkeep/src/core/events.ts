@@ -28,6 +28,7 @@ export type GameEvent =
   | { type: 'auraPulse'; eid: number; damage: number; hits: number }
   | { type: 'bossFrenzy'; eid: number }
   | { type: 'kingDamaged'; hp: number; damage: number }
+  | { type: 'enemyLeaked'; eid: number; def: EnemyId; damage: number }
   | { type: 'nightWon'; night: number; reward: number }
   | { type: 'offersRolled'; offers: { symbol: SymbolId; price: number }[] }
   | { type: 'forgeBought'; symbol: SymbolId; price: number }

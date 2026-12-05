@@ -16,13 +16,38 @@ function runNight(g: Game, maxTicks = 5000) {
 }
 
 describe('night combat', () => {
-  it('an undefended gate gets hit, then the night ends when the raider dies or the king falls', () => {
+  it('an undefended gate breaks; the raider leaks: one blow to the king, then it is gone', () => {
     const g = new Game(1, contentWith({ gateHp: 20, kingHp: 3 }, { nights: oneRaider }));
+    let broke = false, leaks = 0;
+    g.bus.on('gateBroken', () => (broke = true));
+    g.bus.on('enemyLeaked', () => leaks++);
     g.dispatch({ type: 'startNight' });
     runNight(g);
-    // nobody kills the raider → gate breaks → king dies
-    expect(g.state.gateHp).toBe(0);
+    expect(broke).toBe(true);
+    expect(leaks).toBe(1);
+    expect(g.state.kingHp).toBe(2);
+    expect(g.state.phase).toBe('victory'); // the only night survived, barely
+  });
+
+  it('enough leaks kill the king', () => {
+    const many: NightDef[] = [{ id: 'm', name: 'm', groups: [{ enemy: 'raider', count: 5, start: 0, every: 1 }] }];
+    const g = new Game(1, contentWith({ gateHp: 20, kingHp: 3 }, { nights: many }));
+    g.dispatch({ type: 'startNight' });
+    runNight(g);
+    expect(g.state.kingHp).toBe(0);
     expect(g.state.phase).toBe('defeat');
+  });
+
+  it('each gate guard holds two enemies; the rest batter the gate', () => {
+    const crowd: NightDef[] = [{ id: 'c', name: 'c', groups: [{ enemy: 'brute', count: 4, start: 0, every: 0.1 }] }];
+    const g = new Game(1, contentWith({}, { nights: crowd }));
+    g.state.units.push({ uid: 900, def: 'shieldbearer', tier: 3, slot: 'gate', hp: 1, cd: 0, alive: true });
+    let gateHits = 0, guardHits = 0;
+    g.bus.on('enemyAttacked', (e) => (e.target === 'gate' ? gateHits++ : e.target === 'unit' ? guardHits++ : 0));
+    g.dispatch({ type: 'startNight' });
+    g.dispatch({ type: 'advance', ticks: 400 });
+    expect(guardHits).toBeGreaterThan(0);
+    expect(gateHits).toBeGreaterThan(0);
   });
 
   it('archers on the wall kill a raider before it reaches the gate', () => {

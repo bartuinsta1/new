@@ -215,6 +215,8 @@ export const BALANCE: Balance = {
   kingHp: 20,
   gateHp: 200,
   gateRepairPerDay: 0.5,
+  gateBlock: 2,
+  difficulty: 1.2,
   sealMax: 4,
   benchSize: 8,
   zoneCapacity: { wall: 5, gate: 3, courtyard: 3, tower: 2 },

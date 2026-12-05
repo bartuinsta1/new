@@ -395,7 +395,7 @@ export class Game {
     const pending: PendingSpawn[] = [];
     for (const g of night.groups) {
       for (let i = 0; i < g.count; i++) {
-        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: night.hpMult ?? 1 });
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: (night.hpMult ?? 1) * this.balance.difficulty });
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);

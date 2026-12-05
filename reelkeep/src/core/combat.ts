@@ -82,6 +82,10 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   if (s.tick === enrageTick && s.enemies.length) bus.emit({ type: 'enemiesEnraged' });
   const fury = s.tick > enrageTick ? 1 + (b.enragePerSecond * (s.tick - enrageTick)) / TICKS_PER_SECOND : 1;
   const spawned: EnemyInstance[] = [];
+  const leaked: EnemyInstance[] = [];
+  // gate guards each hold up to `gateBlock` enemies standing at the gate; the rest batter the gate
+  const guards = s.units.filter((u) => u.alive && u.slot === 'gate').sort((a, c) => a.uid - c.uid);
+  let held = 0;
   for (const e of s.enemies) {
     const def = reg.enemy(e.def);
     const gateUp = s.gateHp > 0;
@@ -139,7 +143,13 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       target = { kind: 'unit', unit: sniperMark };
     } else if (gateUp) {
       stopX = b.zoneX.gate - STOP_OFFSET;
-      const guard = def.siege ? undefined : aliveIn('gate');
+      const atGate = e.x >= stopX;
+      const alive = guards.filter((u) => u.alive);
+      let guard: UnitInstance | undefined;
+      if (!def.siege && alive.length) {
+        if (!atGate) guard = alive[0];
+        else if (held < alive.length * b.gateBlock) guard = alive[held++ % alive.length];
+      }
       target = guard ? { kind: 'unit', unit: guard } : { kind: 'gate' };
     } else {
       const guard = def.siege ? undefined : aliveIn('courtyard');
@@ -176,12 +186,16 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: dmg });
       if (s.gateHp === 0) bus.emit({ type: 'gateBroken' });
     } else {
+      // reaching the king: one blow, then the enemy is gone (a leak, like lives in a tower defense)
       s.kingHp = Math.max(0, s.kingHp - def.kingDamage);
+      leaked.push(e);
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'king', damage: def.kingDamage });
+      bus.emit({ type: 'enemyLeaked', eid: e.eid, def: e.def, damage: def.kingDamage });
       bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: def.kingDamage });
       if (s.kingHp === 0) return { nightOver: true, kingDead: true };
     }
   }
+  if (leaked.length) s.enemies = s.enemies.filter((e) => !leaked.includes(e));
   for (const e of spawned) {
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });

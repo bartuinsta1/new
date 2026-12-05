@@ -108,6 +108,8 @@ export interface Balance {
   kingHp: number;
   gateHp: number;
   gateRepairPerDay: number; // fraction of max hp repaired each day
+  gateBlock: number;
+  difficulty: number; // global enemy hp multiplier (Normal = this; easy/hard scale it) // enemies one gate guard can hold; the rest hit the gate
   sealMax: number;
   benchSize: number;
   zoneCapacity: Record<ZoneId, number>;

@@ -48,6 +48,7 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'auraPulse': return 'aura';
     case 'bossFrenzy': return 'frenzy';
     case 'kingDamaged': return 'kingHurt';
+    case 'enemyLeaked': return null; // kingDamaged already plays
     case 'nightWon': return 'nightWon';
     case 'offersRolled': return null;
     case 'forgeBought': case 'forgeRemoved': case 'forgeGilded': return 'forge';
