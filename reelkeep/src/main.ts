@@ -197,6 +197,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   ui.selected = null;
   ui.forgeOpen = false;
   (window as unknown as { __game: Game }).__game = game;
+  (window as unknown as { __world?: unknown }).__world = world;
   fx.say(debug ? 'Bug kaydı yeniden oynatıldı.' : mode === 'resume' ? 'Kaldığın yerden devam.' : 'Çarkı çevir, birimleri kaleye yerleştir.');
 }
 

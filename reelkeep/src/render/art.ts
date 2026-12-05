@@ -10,12 +10,17 @@ export const INK = '#1b1020';
 /** One drawable part. w/h in world units (≈ logical pixels), pivot in 0..1 from the left / bottom. */
 export interface PartTex { canvas: HTMLCanvasElement; w: number; h: number; px: number; py: number }
 
+export type Mood = 'joy' | 'fear' | 'love';
+export const MOODS: Mood[] = ['joy', 'fear', 'love'];
+
 export interface Rig {
   key: string;
   scale: number;
   machine?: 'catapult' | 'ram';
   head?: PartTex;
   blink?: PartTex;
+  /** the same head with an expression (joy ^^, fear, heart eyes) */
+  moods?: Partial<Record<Mood, PartTex>>;
   body: PartTex;
   weapon?: PartTex;
   off?: PartTex;
@@ -156,7 +161,7 @@ function part(w: number, h: number, px: number, py: number, draw: (x: CanvasRend
 
 // ---------- heads ----------
 
-function head(L: Look, blink: boolean): PartTex {
+function head(L: Look, blink: boolean, mood?: Mood): PartTex {
   return part(15, 19, 0.49, 0.22, (x) => {
     x.translate(10, 44);
     const cx = 62, cy = 72, r = 42;
@@ -171,7 +176,7 @@ function head(L: Look, blink: boolean): PartTex {
       // visor slit
       x.fillStyle = INK; x.beginPath(); x.roundRect(cx - 18, cy - 4, 64, 13, 6); x.fill();
       if (L.helm === 'great') { x.fillStyle = INK; x.fillRect(cx + 20, cy + 14, 5, 18); x.fillRect(cx + 32, cy + 14, 5, 18); }
-      eyes(x, L, cx, cy + 2, blink, true);
+      eyes(x, L, cx, cy + 2, blink, true, mood);
       return;
     }
     // face
@@ -185,7 +190,7 @@ function head(L: Look, blink: boolean): PartTex {
       for (let i = 0; i < 4; i++) x.fillRect(cx + 16 + i * 8, cy + 24, 4, 8);
     }
     if (L.beard) blob(x, (p) => { p.moveTo(cx - 14, cy + 6); p.quadraticCurveTo(cx + 2, cy + 58, cx + 30, cy + 50); p.quadraticCurveTo(cx + 50, cy + 40, cx + 44, cy + 12); p.quadraticCurveTo(cx + 20, cy + 26, cx - 14, cy + 6); }, L.beard, shadeOf(L.beard));
-    if (L.helm !== 'skull') eyes(x, L, cx, cy, blink, false);
+    if (L.helm !== 'skull') eyes(x, L, cx, cy, blink, false, mood);
     // hats and helmets on top
     switch (L.helm) {
       case 'round':
@@ -249,7 +254,7 @@ function head(L: Look, blink: boolean): PartTex {
   }, 148);
 }
 
-function eyes(x: CanvasRenderingContext2D, L: Look, cx: number, cy: number, blink: boolean, inHelm: boolean) {
+function eyes(x: CanvasRenderingContext2D, L: Look, cx: number, cy: number, blink: boolean, inHelm: boolean, mood?: Mood) {
   const ex = [cx + 14, cx + 38], ey = cy + 2;
   if (L.eyes === 'none') return;
   if (L.eyes === 'glow') {
@@ -257,6 +262,7 @@ function eyes(x: CanvasRenderingContext2D, L: Look, cx: number, cy: number, blin
     for (const e of ex) dot(x, e, ey, blink ? 2 : 6, L.eyeC ?? '#fff');
     return;
   }
+  if (mood) { moodEyes(x, mood, ex, ey, inHelm); return; }
   if (blink) {
     for (const e of ex) line(x, INK, 1, e - 7, ey + 2, e + 7, ey + 2);
     return;
@@ -269,6 +275,38 @@ function eyes(x: CanvasRenderingContext2D, L: Look, cx: number, cy: number, blin
     x.lineWidth = 6; x.strokeStyle = INK;
     x.beginPath(); x.moveTo(ex[0]! - 10, ey - 18); x.lineTo(ex[0]! + 8, ey - 11); x.stroke();
     x.beginPath(); x.moveTo(ex[1]! + 10, ey - 18); x.lineTo(ex[1]! - 8, ey - 11); x.stroke();
+  }
+}
+
+/** Expression eyes: joy ^^ with blush, fear with pinprick pupils and a sweat drop, heart eyes. */
+function moodEyes(x: CanvasRenderingContext2D, mood: Mood, ex: number[], ey: number, inHelm: boolean) {
+  if (mood === 'joy') {
+    x.lineWidth = 6; x.lineCap = 'round'; x.strokeStyle = INK;
+    for (const e of ex) { x.beginPath(); x.moveTo(e - 8, ey + 4); x.quadraticCurveTo(e, ey - 10, e + 8, ey + 4); x.stroke(); }
+    if (!inHelm) for (const e of ex) { x.fillStyle = 'rgba(232,106,122,0.55)'; x.beginPath(); x.ellipse(e - 2, ey + 14, 8, 4, 0, 0, 7); x.fill(); }
+    return;
+  }
+  if (mood === 'fear') {
+    for (const e of ex) {
+      x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 3;
+      x.beginPath(); x.ellipse(e, ey, 9, 12, 0, 0, 7); x.fill(); x.stroke();
+      dot(x, e + 1, ey + 1, 2.6, INK);
+    }
+    if (!inHelm) {
+      x.fillStyle = '#9fd8ff'; x.strokeStyle = INK; x.lineWidth = 2.5;
+      const sx = ex[1]! + 18, sy = ey - 20;
+      x.beginPath(); x.moveTo(sx, sy - 9); x.quadraticCurveTo(sx + 7, sy + 2, sx, sy + 5); x.quadraticCurveTo(sx - 7, sy + 2, sx, sy - 9); x.fill(); x.stroke();
+    }
+    return;
+  }
+  for (const e of ex) {
+    x.fillStyle = '#e8394a'; x.strokeStyle = INK; x.lineWidth = 2.5;
+    x.beginPath();
+    x.moveTo(e, ey + 9);
+    x.bezierCurveTo(e - 14, ey, e - 9, ey - 13, e, ey - 5);
+    x.bezierCurveTo(e + 9, ey - 13, e + 14, ey, e, ey + 9);
+    x.fill(); x.stroke();
+    dot(x, e - 4, ey - 4, 2, '#fff');
   }
 }
 
@@ -501,6 +539,7 @@ export function rigFor(key: string): Rig {
   else rig = {
     key, scale: L.scale ?? 1,
     head: head(L, false), blink: head(L, true),
+    moods: L.eyes === 'none' || L.eyes === 'glow' || L.helm === 'skull' ? undefined : { joy: head(L, false, 'joy'), fear: head(L, false, 'fear'), love: head(L, false, 'love') },
     body: body(L), weapon: weapon(L), off: offhand(L), back: backItem(L), foot: foot(L),
     glow: L.eyes === 'glow' ? L.eyeC : undefined,
     hand: L.weapon === 'bow' ? [4.2, 6.4] : L.weapon === 'crossbow' ? [3.2, 6] : [4.4, 4.6],

@@ -19,7 +19,7 @@ import {
 import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
-import { GLOW_EYES, rigFor, type PartTex, type Rig } from '../render/art';
+import { GLOW_EYES, MOODS, rigFor, type Mood, type PartTex, type Rig } from '../render/art';
 import type { Fx } from '../render/fx';
 import { GROUND_Y, SCENE_H, slotRects, toScreenX, W } from '../render/layout';
 import { spriteCanvas } from '../render/sprites';
@@ -92,6 +92,75 @@ function puppetMat(map: THREE.Texture): THREE.ShaderMaterial {
 }
 
 /** Plane mesh for a part, with its pivot moved to the origin. */
+/** Puppet heads are drawn a touch bigger than the body for a chibi read. */
+const HEAD_BIG = 1.16;
+
+/** Merge swell: up fast with a wobble, then settle back to 1. */
+function growPulse(t: number): number {
+  if (t < 0 || t > 1) return 1;
+  if (t < 0.22) return 1 + 0.38 * easeBack(t / 0.22);
+  const k = (t - 0.22) / 0.78;
+  return 1 + 0.38 * (1 - k * k * (3 - 2 * k)) * (1 + 0.12 * Math.sin(t * 38));
+}
+function easeBack(t: number): number { const c = 1.9; const u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; }
+
+export type BubbleKind = '!' | '?' | 'heart' | 'star' | 'sweat';
+const bubbleCache = new Map<BubbleKind, THREE.Texture>();
+/** A little ink-outlined speech bubble with one glyph. */
+function bubbleTex(k: BubbleKind): THREE.Texture {
+  const hit = bubbleCache.get(k);
+  if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d')!;
+  x.lineJoin = 'round';
+  x.fillStyle = '#fff6e4'; x.strokeStyle = '#120a10'; x.lineWidth = 4;
+  x.beginPath(); x.ellipse(32, 28, 24, 21, 0, 0, 7); x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(22, 45); x.lineTo(16, 58); x.lineTo(32, 47); x.fill(); x.stroke();
+  x.fillStyle = '#fff6e4'; x.beginPath(); x.ellipse(32, 28, 21.5, 18.5, 0, 0, 7); x.fill();
+  if (k === '!' || k === '?') {
+    x.fillStyle = k === '!' ? '#d9453b' : '#4a3a63';
+    x.font = 'bold 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(k, 32, 30);
+  } else if (k === 'heart') {
+    x.fillStyle = '#e8394a';
+    x.beginPath(); x.moveTo(32, 42); x.bezierCurveTo(12, 30, 18, 12, 32, 22); x.bezierCurveTo(46, 12, 52, 30, 32, 42); x.fill();
+  } else if (k === 'star') {
+    x.fillStyle = '#f2c84b'; x.strokeStyle = '#8a5a14'; x.lineWidth = 2;
+    x.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 6 : 15, a = -Math.PI / 2 + i * Math.PI / 5; x.lineTo(32 + Math.cos(a) * r, 28 + Math.sin(a) * r); }
+    x.closePath(); x.fill(); x.stroke();
+  } else {
+    x.fillStyle = '#9fd8ff'; x.strokeStyle = '#120a10'; x.lineWidth = 2.5;
+    for (const [sx, sy, r] of [[26, 26, 8], [40, 34, 5]] as const) {
+      x.beginPath(); x.moveTo(sx, sy - r * 1.6); x.quadraticCurveTo(sx + r, sy + r * 0.3, sx, sy + r * 0.8); x.quadraticCurveTo(sx - r, sy + r * 0.3, sx, sy - r * 1.6); x.fill(); x.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  bubbleCache.set(k, t);
+  return t;
+}
+let raysCache: THREE.Texture | undefined;
+/** Soft sunburst used behind a merging unit. */
+function raysTex(): THREE.Texture {
+  if (raysCache) return raysCache;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,240,190,0.9)'); g.addColorStop(0.5, 'rgba(255,210,120,0.35)'); g.addColorStop(1, 'rgba(255,200,100,0)');
+  x.fillStyle = g;
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, w = 0.11;
+    x.beginPath(); x.moveTo(64, 64);
+    x.lineTo(64 + Math.cos(a - w) * 64, 64 + Math.sin(a - w) * 64);
+    x.lineTo(64 + Math.cos(a + w) * 64, 64 + Math.sin(a + w) * 64);
+    x.fill();
+  }
+  x.beginPath(); x.arc(64, 64, 16, 0, 7); x.fill();
+  raysCache = new THREE.CanvasTexture(c);
+  return raysCache;
+}
+
 function partMesh(p: PartTex): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
   const g = new THREE.PlaneGeometry(p.w, p.h);
   g.translate((0.5 - p.px) * p.w, (0.5 - p.py) * p.h, 0);
@@ -256,6 +325,16 @@ interface Actor {
   clock: number;
   stop: number;
   xeyes?: THREE.Group;
+  /** expression heads, the active one and when it ends */
+  moodHeads?: Partial<Record<Mood, THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>>;
+  mood?: Mood;
+  moodUntil: number;
+  /** reaction bubble over the head */
+  bubble?: THREE.Sprite;
+  bubbleAt: number;
+  bubbleUntil: number;
+  /** merge "grow" moment start time */
+  growAt: number;
   /** smoothed screen x and speed (enemies), time of the last sim step */
   dispX: number;
   spd: number;
@@ -739,6 +818,8 @@ export class World3D {
     this.particles = [];
     this.debris.clear(this.scene);
     this.vfx.clear();
+    for (const r of this.rays) { this.scene.remove(r.sp); r.sp.material.dispose(); }
+    this.rays = [];
     this.kingDie ??= new KingDie(this.scene, softDotCache());
     this.kingDie.clear();
     this.kingDie.onLand = (at) => {
@@ -782,6 +863,7 @@ export class World3D {
       if (a) this.act(a, 'cast');
       const p = (t ?? a)?.pos;
       if (p) this.burst(p.clone().add(new THREE.Vector3(0, 8, 0)), ['#b6ff6a', '#fff2b0', '#7ad66a'], 10, { speed: 10, grav: -18, glow: true, size: 2.2, life: 0.9 });
+      this.react(t ?? a, 'love', 1.4, Math.random() < 0.5 ? 'heart' : undefined);
     });
     on('enemyAttacked', (e) => {
       const en = this.actors.get(`e${e.eid}`);
@@ -823,14 +905,19 @@ export class World3D {
       const a = this.actors.get(`u${e.uid}`);
       if (!a) return;
       a.state.down = { t0: a.clock };
+      if (a.bubble) { this.scene.remove(a.bubble); a.bubble.material.dispose(); a.bubble = undefined; }
       this.setXEyes(a, true);
+      // friends nearby gasp
+      for (const b of this.actors.values()) if (b !== a && b.id.startsWith('u') && Math.abs(b.pos.x - a.pos.x) < 60 && Math.random() < 0.6) this.react(b, 'fear', 1.2, Math.random() < 0.5 ? '!' : undefined);
       this.burst(a.pos.clone().add(new THREE.Vector3(0, 6, 0)), ['#8b8599', '#5a5470', '#e8dcc0'], 12, { speed: 22, grav: 60, size: 2 });
     });
-    on('unitSummoned', (e) => this.pendingPop.add(e.uid));
+    on('unitSummoned', (e) => { this.pendingPop.add(e.uid); this.pendingMood.set(e.uid, 'joy'); });
     on('unitMerged', (e) => {
-      this.pendingPop.add(e.uid);
       const a = this.actors.get(`u${e.uid}`);
-      if (a) this.burst(a.pos.clone().add(new THREE.Vector3(0, 8, 0)), ['#f2d45c', '#fff2b0', '#c9a227'], 26, { speed: 26, grav: 10, glow: true, size: 2.4 });
+      if (a) {
+        this.burst(a.pos.clone().add(new THREE.Vector3(0, 8, 0)), ['#f2d45c', '#fff2b0', '#c9a227'], 26, { speed: 26, grav: 10, glow: true, size: 2.4 });
+        this.growMoment(a);
+      } else { this.pendingPop.add(e.uid); this.pendingMood.set(e.uid, 'grow'); }
     });
     on('unitPlaced', (e) => this.pendingPop.add(e.uid));
     on('gateBroken', () => {
@@ -852,16 +939,18 @@ export class World3D {
       }
       this.burst(p.clone().add(new THREE.Vector3(0, h / 2, 2)), ['#8a5a34', '#c9a477', '#3a2a2a'], 40, { speed: 40, grav: 60, size: 2.4 });
       this.chromaKick = 1;
+      for (const b of this.actors.values()) if (b.id.startsWith('u') || b.id === 'king') this.react(b, 'fear', 1.8, Math.random() < 0.4 ? '!' : 'sweat');
     });
     on('kingDamaged', () => {
       this.kingHurt = 1;
       const k = this.actors.get('king');
-      if (k) this.act(k, 'hurt');
+      if (k) { this.act(k, 'hurt'); this.react(k, 'fear', 1.2, k.bubble ? undefined : '!'); }
     });
     on('dieThrown', (e) => {
       const k = this.actors.get('king');
       if (!k || !this.kingDie) return;
       const at = this.act(k, 'throw');
+      this.react(k, null, 1.6, '?');
       const faces = game.state.die.map((f) => game.reg.symbol(f).sprite);
       this.later(at, () => this.kingDie!.throw(this.handPos(k, 2), this.altarTop?.clone() ?? this.at(380, GROUND_Y, 24), faces, e.face, 13));
     });
@@ -875,7 +964,10 @@ export class World3D {
     });
     on('bossFrenzy', (e) => {
       const a = this.actors.get(`e${e.eid}`);
-      if (a) { a.frenzy = true; this.chromaKick = 0.8; this.ring(a.pos, '#ff3b2f', 40); }
+      if (a) {
+        a.frenzy = true; this.chromaKick = 0.8; this.ring(a.pos, '#ff3b2f', 40);
+        for (const b of this.actors.values()) if (b.id.startsWith('u') && Math.random() < 0.5) this.react(b, 'fear', 1.5, Math.random() < 0.5 ? 'sweat' : undefined);
+      }
     });
     on('edictUsed', (e) => {
       const ed = game.reg.edict(e.edict);
@@ -884,15 +976,21 @@ export class World3D {
         for (let k = 0; k < 4; k++) this.later(k * 0.06, () => this.burst(p.clone().add(new THREE.Vector3(-10 - k * 6, 30, 4)), ['#ff9a3a', '#ffcf6a', '#2a1a14'], 30, { speed: 30, grav: 120, glow: true, size: 3 }));
         this.chromaKick = 0.7;
       } else if (ed.effect.type === 'rally') {
-        for (const a of this.actors.values()) if (a.id.startsWith('u')) { this.act(a, 'cheer'); this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), ['#f2d45c', '#fff2b0'], 8, { speed: 18, grav: -10, glow: true, size: 2 }); }
+        for (const a of this.actors.values()) if (a.id.startsWith('u')) { this.act(a, 'cheer'); this.react(a, 'joy', 1.6); this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), ['#f2d45c', '#fff2b0'], 8, { speed: 18, grav: -10, glow: true, size: 2 }); }
       } else {
         this.burst(this.gateDoor.position.clone().add(new THREE.Vector3(0, 12, 3)), ['#f2d45c', '#c9a477', '#fff2b0'], 30, { speed: 20, grav: -8, glow: true, size: 2.2 });
       }
     });
     on('nightWon', () => {
-      for (const a of this.actors.values()) if (a.id.startsWith('u') && !a.state.down) startAction(a.state, 'cheer', a.clock + Math.random() * 0.3);
+      for (const a of this.actors.values()) if ((a.id.startsWith('u') || a.id === 'king') && !a.state.down) {
+        startAction(a.state, 'cheer', a.clock + Math.random() * 0.3);
+        this.react(a, 'joy', 2.6, Math.random() < 0.35 ? 'star' : undefined);
+      }
     });
-    on('lineWon', (e) => { if (e.symbol === 'crown') this.chromaKick = 0.5; });
+    on('lineWon', (e) => {
+      if (e.symbol === 'crown') { this.chromaKick = 0.5; this.react(this.actors.get('king'), 'joy', 1.5, 'star'); }
+      else if (e.symbol === 'skull') this.react(this.actors.get('king'), 'fear', 1.2, 'sweat');
+    });
   }
 
   /** Start an action on the actor's own clock; returns seconds until it lands. */
@@ -949,7 +1047,48 @@ export class World3D {
     a.xeyes = g;
   }
 
+  /** Show an expression for a while; optionally a reaction bubble. */
+  private react(a: Actor | undefined, mood: Mood | null, dur: number, bubble?: BubbleKind) {
+    if (!a || a.state.down || !this.actors.has(a.id)) return;
+    if (mood) { a.mood = mood; a.moodUntil = this.now + dur; }
+    if (bubble) {
+      if (a.bubble) { this.scene.remove(a.bubble); a.bubble.material.dispose(); }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex(bubble), transparent: true, depthWrite: false, depthTest: false, fog: false }));
+      sp.renderOrder = 20;
+      sp.scale.set(0.01, 0.01, 1);
+      this.scene.add(sp);
+      a.bubble = sp; a.bubbleAt = this.now; a.bubbleUntil = this.now + Math.max(0.9, dur);
+    }
+  }
+
+  /** The merge moment: the puppet swells, a sunburst spins behind it, then it settles. */
+  private growMoment(a: Actor) {
+    a.growAt = this.now;
+    const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: raysTex(), color: new THREE.Color(2.4, 1.8, 0.7), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
+    const at = a.pos.clone().add(new THREE.Vector3(0, 9 * a.scale, -1.5));
+    rays.position.copy(at);
+    this.scene.add(rays);
+    this.rays.push({ sp: rays, t0: this.now, size: 46 * a.scale });
+    this.ring(a.pos, '#f2d45c', 26);
+    this.vfx.star(at.clone().add(new THREE.Vector3(0, 2, 3)), 16);
+    this.react(a, 'joy', 2.2, 'star');
+  }
+  private rays: { sp: THREE.Sprite; t0: number; size: number }[] = [];
+  private updateRays() {
+    this.rays = this.rays.filter((r) => {
+      const t = (this.now - r.t0) / 1.1;
+      if (t >= 1) { this.scene.remove(r.sp); r.sp.material.dispose(); return false; }
+      const s = r.size * (t < 0.2 ? easeBack(t / 0.2) : 1 + 0.15 * t);
+      r.sp.scale.set(s, s, 1);
+      r.sp.material.rotation = this.now * 1.4;
+      r.sp.material.opacity = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+      return true;
+    });
+  }
+
+  private tmpV = new THREE.Vector3();
   private pendingPop = new Set<number>();
+  private pendingMood = new Map<number, Mood | 'grow'>();
   private timers: { at: number; f: () => void }[] = [];
   private later(sec: number, f: () => void) { this.timers.push({ at: this.now + sec, f }); }
 
@@ -969,6 +1108,11 @@ export class World3D {
     const footR = mk(rig.foot, 0.15)!;
     const head = mk(rig.head, 0.3);
     const blink = mk(rig.blink, 0.31);
+    let moodHeads: Actor['moodHeads'];
+    if (rig.moods) {
+      moodHeads = {};
+      for (const m of MOODS) { const h = mk(rig.moods[m], 0.32); if (h) { h.visible = false; moodHeads[m] = h; } }
+    }
     const weapon = mk(rig.weapon, kind === 'catapult' ? 0.2 : 0.5);
     const off = mk(rig.off, 0.7);
     if (blink) blink.visible = false;
@@ -993,11 +1137,13 @@ export class World3D {
       id, rig, kind, root, pivot, head, blink, body, weapon, off, back, footL, footR, glow, shadow,
       state: { seed: (hash(id) % 1000) / 1000, walking: false, speed: 10, gait: GAIT[key] ?? (kind === 'humanoid' ? 'hop' : 'roll'), stride: (hash(id) % 100) / 10, walkAmt: 0 },
       facing, scale: rig.scale * PUPPET, lastX: NaN, seen: true, heavy, pos: new THREE.Vector3(), frenzy: false, clock: this.now, stop: 0, dispX: NaN, spd: 0, lastMoveAt: -9,
+      moodHeads, moodUntil: 0, bubbleAt: 0, bubbleUntil: 0, growAt: -9,
     };
     return a;
   }
 
   private removeActor(a: Actor) {
+    if (a.bubble) { this.scene.remove(a.bubble); a.bubble.material.dispose(); a.bubble = undefined; }
     this.scene.remove(a.root);
     this.scene.remove(a.shadow);
     disposeTree(a.root);
@@ -1011,6 +1157,8 @@ export class World3D {
     this.vfx.shock(a.pos.clone(), (boss ? 14 : 6) * a.scale, 0.3);
     this.vfx.star(a.pos.clone().add(new THREE.Vector3(0, 7 * a.scale, 2)), (boss ? 26 : 13) * a.scale);
     this.kick = Math.max(this.kick, boss ? 1 : 0.18);
+    if (a.head) { a.head.visible = true; if (a.moodHeads) for (const m of MOODS) if (a.moodHeads[m]) a.moodHeads[m]!.visible = false; }
+    if (a.bubble) { this.scene.remove(a.bubble); a.bubble.material.dispose(); a.bubble = undefined; }
     const parts = [a.head, a.body, a.weapon, a.off, a.back].filter(Boolean) as THREE.Mesh[];
     a.root.updateMatrixWorld(true);
     for (const m of parts) {
@@ -1042,6 +1190,7 @@ export class World3D {
   private hitUnit(a: Actor) {
     if (!this.actors.has(a.id)) return;
     this.act(a, 'hurt');
+    this.react(a, 'fear', 0.7, !a.bubble && Math.random() < 0.15 ? '!' : undefined);
     this.burst(a.pos.clone().add(new THREE.Vector3(0, 7, 1)), ['#fff2dc', '#8b8599'], 4, { speed: 22, grav: 50, size: 1.5 });
   }
 
@@ -1110,6 +1259,7 @@ export class World3D {
     this.animateActors(dt, ui);
     this.updateProjectiles(dt);
     this.kingDie?.update(dt);
+    this.updateRays();
     this.debris.step(dt, this.scene);
     this.updateEnvironment(dt, s.phase === 'night');
     this.updateParticles(dt);
@@ -1153,7 +1303,12 @@ export class World3D {
           this.actors.set(id, a);
           this.act(a, 'pop');
         }
-        if (this.pendingPop.delete(u.uid)) this.act(a, 'pop');
+        if (this.pendingPop.delete(u.uid)) {
+          this.act(a, 'pop');
+          const m = this.pendingMood.get(u.uid);
+          this.pendingMood.delete(u.uid);
+          if (m === 'grow') this.later(0.25, () => this.growMoment(a)); else if (m) this.react(a, m, 1.2);
+        }
         a.seen = true;
         a.scale = a.rig.scale * PUPPET * (1 + 0.08 * (u.tier - 1));
         a.pos.copy(this.at(r.x + r.w / 2, r.y + r.h, ZONE_Z[z] + (i % 2 ? -2.5 : 2.5)));
@@ -1224,7 +1379,7 @@ export class World3D {
     for (const a of this.actors.values()) {
       if (a.stop > 0) a.stop -= dt; else a.clock += dt;
       const p = pose(a.state, a.clock, a.kind, a.heavy);
-      const sc = a.scale * p.grow;
+      const sc = a.scale * p.grow * growPulse(this.now - a.growAt);
       a.root.position.set(a.pos.x, a.pos.y, a.pos.z);
       a.pivot.position.set(p.x * a.facing * a.scale, p.y * a.scale, 0);
       a.pivot.rotation.z = -p.rot * a.facing;
@@ -1233,7 +1388,15 @@ export class World3D {
       if (a.kind === 'humanoid') {
         a.body.position.set(0, 0.6, 0);
         if (a.head) { a.head.position.set(r.neck[0] + p.headX, r.neck[1] + p.headY, 0.3); a.head.rotation.z = p.headRot; }
-        if (a.blink) { a.blink.position.copy(a.head!.position); a.blink.rotation.z = p.headRot; a.blink.visible = p.blink; a.head!.visible = !p.blink; }
+        const moodOn = a.mood && this.now < a.moodUntil && !a.state.down ? a.moodHeads?.[a.mood] : undefined;
+        if (a.head) a.head.scale.setScalar(HEAD_BIG);
+        if (a.blink) { a.blink.position.copy(a.head!.position); a.blink.rotation.z = p.headRot; a.blink.scale.setScalar(HEAD_BIG); a.blink.visible = p.blink && !moodOn; a.head!.visible = !p.blink && !moodOn; }
+        if (a.moodHeads) for (const m of MOODS) {
+          const h = a.moodHeads[m];
+          if (!h) continue;
+          h.visible = h === moodOn;
+          if (h.visible) { h.position.copy(a.head!.position); h.rotation.z = p.headRot; h.scale.setScalar(HEAD_BIG); }
+        }
         if (a.weapon) { a.weapon.position.set(r.hand[0] + p.weaponX, r.hand[1] + p.weaponY, 0.5); a.weapon.rotation.z = -p.weaponRot - (r.key === 'unit.bannerman' ? 0 : 0.25); }
         if (a.off) { a.off.position.set(3.4 + p.offX, 5.2, 0.7); a.off.rotation.z = p.offRot; }
         if (a.back) { a.back.position.set(-0.5, 8.6, -0.6); a.back.rotation.z = p.backRot; }
@@ -1258,6 +1421,20 @@ export class World3D {
         if (m?.uniforms?.tint) { m.uniforms.tint.value.copy(tint); m.uniforms.flash!.value = p.flash; m.uniforms.opacity!.value = p.alpha; }
       });
       if (a.glow) a.glow.visible = !p.blink && !a.state.down;
+      if (a.bubble) {
+        const t = this.now - a.bubbleAt, left = a.bubbleUntil - this.now;
+        if (left <= 0 || a.state.down) { this.scene.remove(a.bubble); a.bubble.material.dispose(); a.bubble = undefined; }
+        else {
+          const pop = t < 0.18 ? easeBack(t / 0.18) : 1, out = Math.min(1, left / 0.15);
+          const s = 16 * pop * out;
+          a.bubble.scale.set(s, s, 1);
+          const anchor = a.head ?? a.body;
+          anchor.getWorldPosition(this.tmpV);
+          const up = (a.head ? 17 : 14) * sc;
+          a.bubble.position.set(this.tmpV.x + 6 * sc, this.tmpV.y + up + Math.sin(t * 5) * 0.6, this.tmpV.z + 3);
+          a.bubble.material.opacity = p.alpha;
+        }
+      }
       // blob shadow shrinks as the puppet hops
       const hop = Math.max(0, p.y);
       const sw = (a.kind === 'humanoid' ? 10 : 20) * a.scale * (1 - Math.min(0.4, hop * 0.05));
