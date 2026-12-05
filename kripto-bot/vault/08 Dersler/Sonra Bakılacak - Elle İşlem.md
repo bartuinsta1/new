@@ -95,3 +95,13 @@ Not: botun kuralı (BTC 24s %-6 vetosu) bu alımları YASAKLIYOR — bu bilinçl
 | BTC | 43.248 | 40.500 (-%6,4 → -1,28 $) | 48.000 (+%11 → +2,20 $) |
 | ETH | 1.319,6 | 1.230 (-%6,8 → -1,36 $) | 1.500 (+%13,7 → +2,73 $) |
 | SOL | 56,54 | 51,50 (-%8,9 → -1,78 $) | 62,50 (+%10,5 → +2,11 $) |
+
+## Sanal LONG ek — ALGO, CKB (5 Ara ~22:44 TR, izole 10 $ × 2x) — kullanıcı tercihi
+Çöküşte yükselen "güçlü" coinler (momentum). Zirveye yakın giriş.
+
+| Coin | Giriş | Stop | Hedef |
+|---|---|---|---|
+| ALGO | 0,1278 (24s +%36) | 0,1190 (-%6,9 → -1,38 $) | 0,1500 (+%17,4 → +3,47 $) |
+| CKB | 0,001668 (24s +%81) | 0,00150 (-%10,1 → -2,01 $) | 0,00210 (+%25,9 → +5,18 $) |
+
+Açık toplam: 5 long (BTC, ETH, SOL, ALGO, CKB), 50 $ marj.
