@@ -185,6 +185,15 @@ export interface SpawnGroup {
   every: number; // seconds between spawns
 }
 
+/** A fort to storm: its gate, who holds it, and what it pays. */
+export interface AssaultDef {
+  fortHp: number;
+  /** defenders at their posts when the army arrives */
+  posts: { enemy: EnemyId; count: number; post: 'gate' | 'wall' }[];
+  /** gold in the fort's treasury */
+  treasury: number;
+}
+
 export interface NightDef {
   id: string;
   name: string;
@@ -194,6 +203,10 @@ export interface NightDef {
   hpMult?: number;
   /** Enemy attack multiplier (default: grows with hpMult, see Balance.atkPerHp). */
   atkMult?: number;
+  /** Hücum: this night the army marches on the region lord's fort instead of defending */
+  assault?: AssaultDef;
+  /** a line about the night shown at dusk */
+  lore?: string;
   groups: SpawnGroup[];
 }
 
@@ -244,7 +257,8 @@ export interface Balance {
   itemOffers: number; // items on the Pazar stall each day
   itemPriceAct: number; // item prices grow by this fraction every act
   itemReroll: number; // gold to restock the stall
-  atkPerHp: number; // a night's enemy attack grows by this share of its hp multiplier above 1
+  atkPerHp: number;
+  assaultKingDamage: number; // what a failed Hücum costs the king (never his last heart) // a night's enemy attack grows by this share of its hp multiplier above 1
   endlessGrowth: number; // extra enemy hp per endless night
   healRadius: number; // px around a healer enemy
   /** Anti-stall: after this many seconds enemies grow stronger every second, so no night lasts forever. */
@@ -333,6 +347,8 @@ export interface UnitInstance {
   item?: ItemId;
   /** already rose again tonight (Kutsal 6) */
   revived?: boolean;
+  /** Hücum: where it stands on the march */
+  x?: number;
   /** tick until which it cannot act (stunned by an ogre) */
   stunUntil?: number;
   /** poison: hp lost per tick, until tick */
@@ -358,6 +374,8 @@ export interface EnemyInstance {
   under?: boolean;
   /** attack multiplier from the night and difficulty */
   pow?: number;
+  /** Hücum: holds a post at the fort (gate guards may sally out a little) */
+  post?: 'gate' | 'wall';
   /** has used its one-off trick (blink, charge) */
   used?: boolean;
   /** gold it carries off (thieves) */
@@ -442,6 +460,8 @@ export interface RunState {
   tick: number; // ticks elapsed in the current night
   nextUid: number;
   stats: RunStats;
+  /** Hücum in progress: the fort's gate and the time left */
+  assault?: { fortHp: number; fortMax: number; ticksLeft: number } | null;
 }
 
 // ---------- commands (the only way to change state) ----------

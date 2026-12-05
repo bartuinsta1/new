@@ -208,11 +208,13 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'runner', count: 4, start: 5, every: 2 },
     { enemy: 'wolf', count: 6, start: 8, every: 1.2 },
   ] },
-  { id: 'n3', name: 'Barut Kokusu', act: 1, hpMult: 1.35, groups: [
-    { enemy: 'raider', count: 12, start: 1, every: 1.2 },
-    { enemy: 'brute', count: 3, start: 8, every: 4 },
-    { enemy: 'bomber', count: 3, start: 6, every: 5 },
-    { enemy: 'thief', count: 2, start: 10, every: 6 },
+  { id: 'n3', name: 'Hücum: Yağmacı Ağılı', act: 1, hpMult: 1.35, lore: 'Kral orduyla yola çıktı. Ölmeye gidiyor. Ölemeyecek.', assault: {
+    fortHp: 700, treasury: 18, posts: [
+      { enemy: 'raider', count: 5, post: 'gate' }, { enemy: 'brute', count: 1, post: 'gate' },
+      { enemy: 'bomber', count: 2, post: 'gate' }, { enemy: 'crossbow', count: 2, post: 'wall' },
+    ] }, groups: [
+    { enemy: 'raider', count: 4, start: 12, every: 7 },
+    { enemy: 'thief', count: 1, start: 20, every: 1 },
   ] },
   { id: 'n4', name: 'Davul ve Sancak', act: 1, hpMult: 1.5, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1.1 },
@@ -245,21 +247,22 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'ghost', count: 4, start: 9, every: 3 },
     { enemy: 'shaman', count: 1, start: 10, every: 1 },
   ] },
-  { id: 'n8', name: 'Bataklık Yolu', act: 2, hpMult: 3.3, groups: [
-    { enemy: 'raider', count: 14, start: 1, every: 1 },
-    { enemy: 'witch', count: 2, start: 5, every: 7 },
-    { enemy: 'sapper', count: 4, start: 7, every: 3 },
-    { enemy: 'crossbow', count: 5, start: 7, every: 2.5 },
-    { enemy: 'rat', count: 10, start: 4, every: 0.8 },
-    { enemy: 'ram', count: 1, start: 16, every: 1 },
+  { id: 'n8', name: 'Hücum: Veba Manastırı', act: 2, hpMult: 3.3, lore: 'Manastırın çanı lanet için çalıyor. Kral ipini çekmeye gidiyor.', assault: {
+    fortHp: 1600, treasury: 30, posts: [
+      { enemy: 'man_at_arms', count: 6, post: 'gate' }, { enemy: 'ghost', count: 3, post: 'gate' }, { enemy: 'troll', count: 1, post: 'gate' }, { enemy: 'berserker', count: 3, post: 'gate' },
+      { enemy: 'witch', count: 1, post: 'wall' }, { enemy: 'crossbow', count: 4, post: 'wall' }, { enemy: 'shaman', count: 2, post: 'wall' },
+    ] }, groups: [
+    { enemy: 'rat', count: 8, start: 8, every: 3 },
+    { enemy: 'skeleton', count: 4, start: 15, every: 6 },
   ] },
-  { id: 'n9', name: 'Köprü Altında', act: 2, hpMult: 3.8, groups: [
+  { id: 'n9', name: 'Köprü Altında', act: 2, hpMult: 3.5, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 0.9 },
     { enemy: 'troll', count: 2, start: 6, every: 9 },
     { enemy: 'man_at_arms', count: 6, start: 4, every: 2 },
     { enemy: 'harpy', count: 6, start: 8, every: 2 },
     { enemy: 'necro', count: 1, start: 10, every: 1 },
     { enemy: 'thief', count: 3, start: 12, every: 4 },
+    { enemy: 'sapper', count: 3, start: 9, every: 4 },
   ] },
   { id: 'n10', name: 'Kuşatma: Veba Anası', act: 2, hpMult: 4.2, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1 },
@@ -284,15 +287,15 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'drummer', count: 1, start: 5, every: 1 },
     { enemy: 'crossbow', count: 6, start: 6, every: 2 },
   ] },
-  { id: 'n13', name: 'Yanan Köprü', act: 3, hpMult: 3.2, groups: [
-    { enemy: 'raider', count: 16, start: 1, every: 0.8 },
-    { enemy: 'mangonel', count: 2, start: 6, every: 10 },
-    { enemy: 'golem', count: 2, start: 8, every: 9 },
-    { enemy: 'bomber', count: 4, start: 10, every: 4 },
-    { enemy: 'harpy', count: 6, start: 5, every: 2 },
-    { enemy: 'sapper', count: 4, start: 9, every: 3 },
+  { id: 'n13', name: 'Hücum: Kara Karakol', act: 3, hpMult: 3.2, lore: 'Kara Şövalyenin karakolu. Kral en öne geçti. Yine.', assault: {
+    fortHp: 1700, treasury: 45, posts: [
+      { enemy: 'shieldwall', count: 2, post: 'gate' }, { enemy: 'golem', count: 1, post: 'gate' }, { enemy: 'ogre', count: 1, post: 'gate' },
+      { enemy: 'crossbow', count: 5, post: 'wall' }, { enemy: 'mangonel', count: 1, post: 'wall' },
+    ] }, groups: [
+    { enemy: 'lancer', count: 3, start: 10, every: 8 },
+    { enemy: 'berserker', count: 2, start: 18, every: 8 },
   ] },
-  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 2.9, groups: [
+  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 2.8, groups: [
     { enemy: 'shieldwall', count: 6, start: 2, every: 3 },
     { enemy: 'crossbow', count: 6, start: 5, every: 1.8 },
     { enemy: 'berserker', count: 4, start: 4, every: 2.5 },
@@ -400,6 +403,7 @@ export const BALANCE: Balance = {
   itemPriceAct: 0.5,
   itemReroll: 2,
   atkPerHp: 0.3,
+  assaultKingDamage: 4,
   forgeRemoveBase: 3,
   forgeRemoveStep: 1,
   forgeGildBase: 6,

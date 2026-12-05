@@ -36,6 +36,11 @@ export type GameEvent =
   | { type: 'enemyKnocked'; eid: number; dx: number }
   | { type: 'unitStunned'; uid: number; seconds: number }
   | { type: 'unitRevived'; uid: number }
+  | { type: 'assaultStarted'; fortHp: number }
+  | { type: 'fortHit'; uid: number; damage: number; fortHp: number }
+  | { type: 'fortFallen'; treasury: number }
+  | { type: 'assaultFailed'; captured: number[]; kingDamage: number }
+  | { type: 'kingDefied' }
   | { type: 'enemyExploded'; eid: number; x: number; z: number; radius: number }
   | { type: 'enemyStole'; eid: number; gold: number }
   | { type: 'enemyBlinked'; eid: number }

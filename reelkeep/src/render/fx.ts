@@ -121,6 +121,11 @@ export class Fx {
       if (ed.effect.type === 'oil') this.shake = 0.3;
     });
     bus.on('commandRejected', (e) => this.say(e.error));
+    bus.on('assaultStarted', () => this.flashScreen('#c9a227', `${game.nightDef()?.name ?? 'Hücum'}!`));
+    bus.on('fortFallen', (e) => this.flashScreen('#f2d45c', `Karakol düştü! Hazine +${e.treasury} altın`));
+    bus.on('assaultFailed', (e) => this.flashScreen('#c94a3a', e.captured.length ? `Geri çekildik. ${e.captured.length} asker esir düştü.` : 'Geri çekildik.'));
+    bus.on('itemBought', (e) => this.say(`${game.reg.item(e.item).name} takıldı: ${game.reg.unit(game.unit(e.uid)?.def ?? 'archer').name}.`));
+    bus.on('phaseChanged', (e) => { const lore = game.nightDef()?.lore; if (e.phase === 'day' && lore) this.say(lore); });
   }
 
   private text(x: number, y: number, text: string, color: string, life: number, delay = 0) {

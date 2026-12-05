@@ -1,0 +1,213 @@
+// Hücum: the army marches out and storms the region lord's fort. The same 2D
+// field turned around: our units walk left from the castle, the fort stands at
+// the far end of the road, its guards hold the gate and its archers the wall.
+// Melee walk in front, shooters keep behind them, healers and banners follow.
+// The fort falls when its gate breaks; the march fails if every soldier falls
+// or time runs out. The king walks along to die gloriously and, as always, can't.
+//
+// Pure and deterministic like combat.ts: Game owns the start and the end.
+
+import { collectDead, LANE_W, TICKS_PER_SECOND, type CombatResult } from './combat';
+import type { EventBus } from './events';
+import type { Registry } from './registry';
+import type { Modifiers } from './relics';
+import { synergy } from './synergy';
+import type { EnemyInstance, NightDef, RunState, UnitInstance } from './types';
+import { effectiveStats, wornDef, zoneAura } from './units';
+
+const DT = 1 / TICKS_PER_SECOND;
+/** Where the fort's gate stands, and where its guards and archers wait. */
+export const FORT_X = 48;
+export const POST_X = { gate: 60, wall: 38 } as const;
+/** How far gate guards will step out to meet the army. */
+const SALLY = 60;
+/** Where the army sets off (just outside our own gate). */
+export const MARCH_FROM = 176;
+export const ASSAULT_SECONDS = 100;
+const MARCH_SPEED = 11;
+
+const dist2 = (x1: number, z1: number, x2: number, z2: number) => Math.hypot(x1 - x2, (z1 - z2) * LANE_W);
+
+/** A marching unit's depth: units of a zone spread over the lanes. */
+export function marchZ(s: RunState, u: UnitInstance): number {
+  const mates = s.units.filter((o) => o.slot === u.slot).sort((a, b) => a.uid - b.uid);
+  const i = mates.indexOf(u), n = mates.length;
+  return n <= 1 ? 0 : -0.8 + (1.6 * i) / (n - 1);
+}
+
+/** Set the field: guards at their posts, soldiers lined up for the march. */
+export function setupAssault(s: RunState, reg: Registry, night: NightDef, hpMult: number, atkMult: number): void {
+  const a = night.assault!;
+  s.enemies = [];
+  for (const p of a.posts) {
+    for (let i = 0; i < p.count; i++) {
+      const def = reg.enemy(p.enemy);
+      const eid = s.nextUid++;
+      const hp = Math.round(def.hp * hpMult);
+      const z = p.count <= 1 ? 0 : -0.9 + (1.8 * i) / (p.count - 1);
+      const e: EnemyInstance = { eid, def: def.id, x: POST_X[p.post] + ((i * 5) % 9), z, hp, maxHp: hp, cd: (i * 3) % 10, post: p.post };
+      if (atkMult !== 1) e.pow = atkMult;
+      s.enemies.push(e);
+    }
+  }
+  const fortMax = Math.round(a.fortHp * hpMult);
+  s.assault = { fortHp: fortMax, fortMax, ticksLeft: ASSAULT_SECONDS * TICKS_PER_SECOND };
+  // melee lead, shooters behind, healers and banners at the rear
+  const back = { gate: 0, courtyard: 6, wall: 22, tower: 30 } as const;
+  for (const u of s.units) if (u.slot !== 'bench') u.x = MARCH_FROM + back[u.slot];
+}
+
+export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifiers): CombatResult {
+  const b = reg.content.balance;
+  const a = s.assault!;
+  const syn = synergy(s.units, reg);
+  s.tick++;
+  a.ticksLeft--;
+
+  const hurtUnit = (u: UnitInstance, dmg: number) => {
+    if (!u.alive) return;
+    u.hp -= dmg;
+    if (u.hp <= 0 && syn.kutsal >= 3 && !u.revived && (reg.unit(u.def).tags ?? []).includes('kutsal')) {
+      u.revived = true;
+      u.hp = Math.round(effectiveStats(wornDef(reg, u, syn), u.tier, u.slot, b, m, u, s.curse).maxHp / 2);
+      bus.emit({ type: 'unitRevived', uid: u.uid });
+      return;
+    }
+    if (u.hp <= 0) { u.hp = 0; u.alive = false; bus.emit({ type: 'unitFell', uid: u.uid }); }
+  };
+
+  // reinforcements from the fort (the night's groups) take up the gate
+  while (s.pending.length && s.pending[0]!.atTick <= s.tick) {
+    const p = s.pending.shift()!;
+    const def = reg.enemy(p.enemy);
+    const eid = s.nextUid++;
+    const hp = Math.round(def.hp * p.hpMult);
+    const e: EnemyInstance = { eid, def: def.id, x: FORT_X + 4, z: ((eid * 7919) % 13) / 6 - 1, hp, maxHp: hp, cd: 0, post: 'gate' };
+    if (p.atkMult && p.atkMult !== 1) e.pow = p.atkMult;
+    s.enemies.push(e);
+    bus.emit({ type: 'enemySpawned', eid, def: def.id });
+  }
+
+  const army = () => s.units.filter((u) => u.alive && u.slot !== 'bench' && u.x !== undefined);
+  const living = () => s.enemies.filter((e) => e.hp > 0);
+  const melee = army().filter((u) => reg.unit(u.def).role === 'melee');
+  const front = melee.length ? Math.min(...melee.map((u) => u.x!)) : Math.min(...army().map((u) => u.x!), MARCH_FROM);
+
+  // 1. the army
+  for (const u of army()) {
+    if (u.poison) { if (s.tick < u.poison.until) hurtUnit(u, u.poison.perTick); else u.poison = undefined; if (!u.alive) continue; }
+    if (u.stunUntil !== undefined && s.tick < u.stunUntil) continue;
+    const def = wornDef(reg, u, syn);
+    const gear = u.item ? reg.item(u.item) : undefined;
+    const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
+    const atk0 = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
+    const atk = s.tick < s.buff.untilTick ? Math.round(atk0 * (1 + s.buff.atk)) : atk0;
+    const uz = marchZ(s, u);
+    const isMelee = def.role === 'melee';
+    const reach = isMelee ? b.meleeReach : st.range;
+    const canHit = (e: EnemyInstance) => isMelee
+      ? !reg.enemy(e.def).fly && e.x <= u.x! + 2 && u.x! - e.x <= reach
+      : dist2(u.x!, uz, e.x, e.z) <= reach + 2;
+    const targets = living().filter(canHit).sort((p, q) => q.x - p.x);
+    const fortInReach = a.fortHp > 0 && u.x! - FORT_X <= reach;
+    // walk on while nothing is in reach; shooters never pass the front line
+    if (!targets.length && !fortInReach && def.role !== 'support') {
+      const blocked = living().some((e) => e.x <= u.x! && u.x! - e.x < (isMelee ? reach - 1 : 4));
+      const limit = isMelee ? FORT_X + reach - 2 : front + 10;
+      if (!blocked && u.x! > limit) u.x = Math.max(limit, u.x! - MARCH_SPEED * DT * (def.id === 'rider' ? 1.5 : 1));
+    }
+    if (def.role === 'support') { u.x = Math.max(front + 8, Math.min(u.x!, front + 14)); continue; }
+    if (u.cd > 0) u.cd--;
+    if (u.cd > 0) continue;
+    let acted = false;
+    if (def.role === 'healer') {
+      if (u.x! > front + 18) u.x = Math.max(front + 18, u.x! - MARCH_SPEED * DT);
+      const t = army().map((o) => ({ o, max: effectiveStats(wornDef(reg, o, syn), o.tier, o.slot, b, m, o, s.curse).maxHp }))
+        .filter(({ o, max }) => o.hp < max || o.poison).sort((p, q) => p.o.hp / p.max - q.o.hp / q.max)[0];
+      if (t) {
+        const amount = Math.min(atk, t.max - t.o.hp);
+        t.o.hp += amount; t.o.poison = undefined;
+        bus.emit({ type: 'unitHealed', uid: u.uid, target: t.o.uid, amount });
+        acted = true;
+      }
+    } else if (targets.length) {
+      const target = targets[0]!;
+      const hits = def.role === 'splash' ? living().filter((e) => dist2(e.x, e.z, target.x, target.z) <= (def.splash ?? 0))
+        : def.pierce ? targets.slice(0, def.pierce) : [target];
+      for (const e of hits) {
+        const edef = reg.enemy(e.def);
+        let dmg = Math.max(1, atk - (edef.armor ?? 0));
+        if (edef.phantom && def.role === 'ranged' && !def.holy) dmg = 0;
+        const was = e.hp > 0;
+        e.hp -= dmg;
+        bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg, ...(dmg === 0 ? { blocked: true } : {}) });
+        if (def.slow) { e.slowUntil = s.tick + 3 * TICKS_PER_SECOND; e.slowBy = def.slow; }
+        if (def.killGrow && was && e.hp <= 0) u.kills = (u.kills ?? 0) + 1;
+        if (gear?.lifesteal && dmg > 0) u.hp = Math.min(st.maxHp, u.hp + Math.max(1, Math.round(dmg * gear.lifesteal)));
+        if (gear?.bounty && was && e.hp <= 0) { s.gold += gear.bounty; bus.emit({ type: 'goldChanged', gold: s.gold, delta: gear.bounty, reason: 'bounty' }); }
+      }
+      acted = true;
+    } else if (fortInReach) {
+      // stone and fire break gates best
+      const dmg = Math.round(atk * (def.role === 'splash' ? 1.6 : 1));
+      a.fortHp = Math.max(0, a.fortHp - dmg);
+      bus.emit({ type: 'fortHit', uid: u.uid, damage: dmg, fortHp: a.fortHp });
+      acted = true;
+    }
+    if (acted) u.cd = st.cooldown;
+  }
+  collectDead(s, reg, bus);
+
+  // 2. the fort's guards
+  for (const e of living()) {
+    const def = reg.enemy(e.def);
+    if (def.regen) e.hp = Math.min(e.maxHp, e.hp + def.regen * DT);
+    if (def.heal && s.tick % (def.cooldown * 2) === 0) {
+      for (const o of living()) if (o !== e && Math.abs(o.x - e.x) < 40) o.hp = Math.min(o.maxHp, o.hp + def.heal);
+    }
+    if (def.hex && s.tick % Math.round(def.hex * TICKS_PER_SECOND) === 0) {
+      s.curse++;
+      bus.emit({ type: 'curseHexed', eid: e.eid, curse: s.curse });
+    }
+    if (e.stunUntil !== undefined && s.tick < e.stunUntil) continue;
+    const soldiers = army();
+    if (!soldiers.length) break;
+    const range = def.bombard ? def.bombard.range + 20 : def.ranged ? def.ranged + (e.post === 'wall' ? 25 : 0) : b.meleeReach;
+    const near = soldiers.map((u) => ({ u, d: def.ranged || def.bombard ? dist2(e.x, e.z, u.x!, marchZ(s, u)) : u.x! - e.x }))
+      .filter(({ d }) => d >= -2).sort((p, q) => p.d - q.d)[0];
+    // gate guards step out to meet the army, but never far from their post
+    if (!def.ranged && !def.bombard && e.post === 'gate' && near && near.d > range) {
+      const slow = e.slowUntil !== undefined && s.tick < e.slowUntil ? 1 - (e.slowBy ?? 0) : 1;
+      if (e.x < POST_X.gate + SALLY) e.x = Math.min(POST_X.gate + SALLY, e.x + def.speed * DT * slow);
+      if (def.flank) e.z += Math.sign(marchZ(s, near.u) - e.z) * 0.05;
+    }
+    if (e.cd > 0) e.cd--;
+    if (e.cd > 0 || !near || near.d > range) continue;
+    e.cd = def.cooldown;
+    let dmg = Math.round(def.atk * (e.pow ?? 1));
+    if (def.charge && !e.used) { dmg *= def.charge; e.used = true; }
+    if (def.explode) {
+      for (const u of soldiers) if (dist2(e.x, e.z, u.x!, marchZ(s, u)) <= def.explode.radius) hurtUnit(u, Math.round(def.explode.damage * (e.pow ?? 1) * 0.6));
+      bus.emit({ type: 'enemyExploded', eid: e.eid, x: e.x, z: e.z, radius: def.explode.radius });
+      e.hp = 0;
+      continue;
+    }
+    if (def.bombard) {
+      for (const u of soldiers) if (dist2(near.u.x!, marchZ(s, near.u), u.x!, marchZ(s, u)) <= def.bombard.splash) hurtUnit(u, Math.round(dmg * 0.6));
+      bus.emit({ type: 'enemyBombarded', eid: e.eid, x: near.u.x!, z: marchZ(s, near.u) });
+      continue;
+    }
+    const u = near.u;
+    hurtUnit(u, dmg);
+    bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
+    const gear = u.item ? reg.item(u.item) : undefined;
+    if (gear?.thorns && !def.ranged) e.hp -= Math.max(1, Math.round(dmg * gear.thorns));
+    if (def.stun && u.alive && !gear?.ward) { u.stunUntil = s.tick + Math.round(def.stun * TICKS_PER_SECOND); bus.emit({ type: 'unitStunned', uid: u.uid, seconds: def.stun }); }
+    if (def.poison && u.alive && !gear?.ward) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };
+  }
+  collectDead(s, reg, bus);
+
+  if (a.fortHp <= 0) return { nightOver: true, kingDead: false };
+  if (!army().length || a.ticksLeft <= 0) return { nightOver: true, kingDead: false };
+  return { nightOver: false, kingDead: false };
+}

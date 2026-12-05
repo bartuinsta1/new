@@ -22,6 +22,8 @@ import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { GLOW_EYES, MOODS, rigFor, type Mood, type PartTex, type Rig } from '../render/art';
 import type { Fx } from '../render/fx';
+import { FORT_X, marchZ } from '../core/assault';
+import { quip } from '../render/quips';
 import { GROUND_Y, SCENE_H, sceneZoom, slotRects, toScreenX, W, ZOOM_C } from '../render/layout';
 import { spriteCanvas } from '../render/sprites';
 import { ACTION_DUR, attackStyle, CADENCE, GAIT, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
@@ -451,6 +453,10 @@ export class World3D {
   private gateDoor!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshToonMaterial>;
   private gateTex: THREE.Texture[] = [];
   private gateKick = 0;
+  /** Hücum: the region lord's fort at the far end of the road */
+  private fort?: THREE.Group;
+  private fortKick = 0;
+  private fortFall = -1;
   private kingGlow!: THREE.Mesh;
   private kingHurt = 0;
   private flags: THREE.Mesh[] = [];
@@ -610,6 +616,7 @@ export class World3D {
     s.add(road);
 
     this.buildCastle();
+    this.buildFort();
     this.buildProps();
     this.village = buildVillage(s, { toon: (c) => toon(c), inked, ground: (sx, z) => this.at(sx, GROUND_Y, z).setY(this.groundY) });
     this.growth.push(...this.village.items);
@@ -736,6 +743,97 @@ export class World3D {
       p.obj.scale.copy(p.base).multiplyScalar(Math.max(0.001, k));
       return t < 1;
     });
+  }
+
+  /** The fort the army storms on Hücum nights: a timber palisade facing the camera, two watchtowers and a gatehouse on the road. */
+  private buildFort() {
+    const g = new THREE.Group();
+    const cx = this.at(toScreenX(FORT_X), GROUND_Y, ENEMY_Z).x;
+    const wood = '#b07a44', dark = '#7a5230';
+    const log = (x: number, z: number, h: number) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, h, 6), toon(wood));
+      m.position.set(x, h / 2, z);
+      g.add(inked(m, 0.35));
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(1.8, 3.4, 6), toon(dark));
+      tip.position.set(x, h + 1.7, z);
+      g.add(inked(tip, 0.3));
+    };
+    // palisade along the road, behind it, like our own curtain wall
+    for (let x = cx - 70; x <= cx - 8; x += 3.4) log(x, -6, 26 + ((Math.round(x) * 7) % 5));
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(64, 2, 6), toon(dark));
+    walk.position.set(cx - 39, 22, -9);
+    g.add(inked(walk, 0.4));
+    // watchtowers
+    for (const tx of [cx - 66, cx - 6]) {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(12, 40, 12), toon(dark));
+      tower.position.set(tx, 20, -6);
+      g.add(inked(tower, 0.5));
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(10, 12, 4), toon('#9b2a2a'));
+      roof.position.set(tx, 46, -6); roof.rotation.y = Math.PI / 4;
+      g.add(inked(roof, 0.4));
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicMaterial({ color: '#c94a3a', side: THREE.DoubleSide }));
+      flag.position.set(tx + 5, 58, -6);
+      g.add(flag);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 14, 5), toon('#3b2a20'));
+      pole.position.set(tx, 56, -6);
+      g.add(pole);
+    }
+    // gatehouse across the road, its door facing our army
+    const gh = new THREE.Mesh(new THREE.BoxGeometry(10, 34, 24), toon(dark));
+    gh.position.set(cx - 6, 17, ENEMY_Z - 2);
+    g.add(inked(gh, 0.5));
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.5, 20, 13), toon('#5e3a1e'));
+    door.position.set(cx, 10, ENEMY_Z);
+    door.name = 'fortDoor';
+    g.add(inked(door, 0.5));
+    for (const y of [4, 10, 16]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.2, 13.4), toon('#3b3346'));
+      band.position.set(cx + 0.2, y, ENEMY_Z);
+      g.add(band);
+    }
+    // torches, so the fort reads at night
+    for (const [tx, ty, tz] of [[cx + 2, 24, ENEMY_Z + 8], [cx + 2, 24, ENEMY_Z - 8], [cx - 36, 30, -3], [cx - 60, 30, -3]] as const) {
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffb347' }));
+      flame.position.set(tx, ty, tz);
+      g.add(flame);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(4.5, 10, 8), new THREE.MeshBasicMaterial({ color: '#ff9a3a', transparent: true, opacity: 0.25, depthWrite: false }));
+      halo.position.copy(flame.position);
+      g.add(halo);
+    }
+    const light = new THREE.PointLight('#ffb070', 900, 140, 1.6);
+    light.position.set(cx - 10, 34, ENEMY_Z + 14);
+    g.add(light);
+    g.visible = false;
+    g.userData.cx = cx;
+    this.fort = g;
+    this.scene.add(g);
+  }
+
+  /** Show the fort before and during a Hücum; shake it when hit, bring it down when it falls. */
+  private updateFort(dt: number) {
+    const f = this.fort;
+    if (!f) return;
+    const s = this.game.state;
+    const coming = s.phase === 'day' && !!this.game.nightDef()?.assault;
+    const show = !!s.assault || coming || this.fortFall >= 0;
+    f.visible = show;
+    if (!show) return;
+    this.fortKick = Math.max(0, this.fortKick - dt * 4);
+    const shake = this.fortKick > 0 ? Math.sin(this.now * 60) * this.fortKick * 1.2 : 0;
+    if (this.fortFall >= 0) {
+      this.fortFall += dt;
+      const t = Math.min(1, this.fortFall / 1.2);
+      f.position.set(shake, -t * t * 30, 0);
+      f.rotation.z = -t * 0.15;
+      if (this.fortFall > 3 && s.phase === 'day') { this.fortFall = -1; f.position.set(0, 0, 0); f.rotation.z = 0; }
+    } else { f.position.set(shake, 0, 0); f.rotation.z = 0; }
+    const door = f.getObjectByName('fortDoor');
+    if (door && s.assault) door.scale.y = 0.4 + 0.6 * (s.assault.fortHp / s.assault.fortMax);
+    else if (door) door.scale.y = 1;
+  }
+
+  private fortGatePos(): THREE.Vector3 {
+    return new THREE.Vector3((this.fort?.userData.cx as number | undefined) ?? 0, 10, ENEMY_Z);
   }
 
   private buildCastle() {
@@ -1087,6 +1185,40 @@ export class World3D {
       const a = this.actors.get(`e${e.eid}`);
       if (a) { this.act(a, 'cast'); this.ring(a.pos, '#b06aff', 22); }
       this.react(this.actors.get('king'), 'fear', 1, 'sweat');
+    });
+    on('assaultStarted', () => {
+      this.later(0.4, () => this.react(this.actors.get('king'), 'joy', 2, '!'));
+      this.later(0.8, () => this.fx?.say(quip('assault')));
+    });
+    on('fortHit', (e) => {
+      const a = this.actors.get(`u${e.uid}`);
+      if (!a) return;
+      const u = game.unit(e.uid);
+      const role = u ? game.reg.unit(u.def).role : 'melee';
+      const at = this.act(a, attackStyle(a.rig.key, role === 'ranged' ? 'bow' : role === 'splash' ? 'throw' : 'slash'));
+      const gate = this.fortGatePos().add(new THREE.Vector3(2, (Math.random() - 0.3) * 8, (Math.random() - 0.5) * 8));
+      const land = () => {
+        this.fortKick = Math.min(1, this.fortKick + 0.35);
+        this.burst(gate, ['#8a5a34', '#6e4426', '#c9a477'], role === 'splash' ? 12 : 5, { speed: 24, grav: 70, size: 1.8 });
+        this.vfx.star(gate, role === 'splash' ? 12 : 7);
+      };
+      if (role === 'melee') this.later(at, land);
+      else this.later(at, () => this.shoot(role === 'splash' ? 'boulder' : 'arrow', this.handPos(a), gate, role === 'splash' ? 0.5 : 0.22, role === 'splash' ? 30 : 6, land));
+    });
+    on('fortFallen', () => {
+      this.fortFall = 0;
+      const p = this.fortGatePos();
+      this.burst(p.clone().setY(12), ['#8a5a34', '#6e4426', '#c9a477', '#f2c84b'], 60, { speed: 50, grav: 60, size: 3 });
+      this.vfx.shock(p.clone().setY(0.5), 30, 0.6);
+      this.kick = Math.max(this.kick, 0.9);
+      for (const a of this.actors.values()) if (a.id.startsWith('u')) this.react(a, 'joy', 2, Math.random() < 0.4 ? 'star' : undefined);
+      this.react(this.actors.get('king'), 'fear', 2, 'sweat');
+      this.later(0.6, () => this.fx?.say(quip('alive')));
+    });
+    on('kingDefied', () => {
+      const king = this.actors.get('king');
+      if (king) { this.vfx.star(king.pos.clone().add(new THREE.Vector3(0, 20, 2)), 20); this.react(king, 'fear', 2.5, 'sweat'); }
+      this.later(0.5, () => this.fx?.say(quip('defied')));
     });
     on('enemyLeaked', (e) => {
       const a = this.actors.get(`e${e.eid}`);
@@ -1452,6 +1584,7 @@ export class World3D {
     }
 
     this.syncActors(dt);
+    this.updateFort(dt);
     this.animateActors(dt, ui);
     this.updateProjectiles(dt);
     this.kingDie?.update(dt);
@@ -1509,12 +1642,27 @@ export class World3D {
         }
         a.seen = true;
         a.scale = a.rig.scale * PUPPET * (1 + 0.08 * (u.tier - 1));
-        a.pos.copy(this.at(r.x + r.w / 2, r.y + r.h, ZONE_Z[z] + (i % 2 ? -2.5 : 2.5)));
+        if (s.assault && u.x !== undefined) {
+          // Hücum: the army marches down the road toward the fort
+          const tx = toScreenX(u.x);
+          const prev = a.dispX;
+          if (!Number.isFinite(a.dispX)) a.dispX = this.at(r.x + r.w / 2, GROUND_Y, 0).x;
+          a.dispX += (this.at(tx, GROUND_Y, 0).x - a.dispX) * (1 - Math.exp(-dt * 10));
+          const moving = Number.isFinite(prev) && Math.abs(a.dispX - prev) > dt * 2;
+          a.pos.set(a.dispX, 0, laneZ(marchZ(s, u)));
+          a.state.walkAmt = (a.state.walkAmt ?? 0) + ((moving ? 1 : 0) - (a.state.walkAmt ?? 0)) * (1 - Math.exp(-dt * 9));
+          a.state.stride = (a.state.stride ?? 0) + dt * Math.PI * CADENCE[a.state.gait ?? 'hop'] * (moving ? 1 : 0.4);
+          a.state.walking = moving;
+          a.state.speed = 12;
+        } else {
+          a.dispX = NaN;
+          a.pos.copy(this.at(r.x + r.w / 2, r.y + r.h, ZONE_Z[z] + (i % 2 ? -2.5 : 2.5)));
+        }
         if (u.alive && a.state.down) { a.state.down = undefined; this.setXEyes(a, false); }
         if (!u.alive && !a.state.down) { a.state.down = { t0: a.clock - 1 }; this.setXEyes(a, true); }
         a.stunned = u.stunUntil !== undefined && s.tick < u.stunUntil;
         a.poisoned = !!u.poison && s.tick < u.poison.until;
-        a.state.walking = false;
+        if (!s.assault) a.state.walking = false;
       });
     }
     // raiders
@@ -1570,8 +1718,21 @@ export class World3D {
     }
     king.seen = true;
     king.scale = king.rig.scale * PUPPET * 1.45;
-    king.pos.copy(this.at(446, GROUND_Y, 4));
-    king.state.walking = false;
+    if (s.assault) {
+      // the king marches at the front: he came here to die, and he will be disappointed
+      const xs = s.units.filter((u) => u.alive && u.x !== undefined).map((u) => u.x!);
+      const front = xs.length ? Math.min(...xs) : 176;
+      const tx = this.at(toScreenX(front + 4), GROUND_Y, 0).x;
+      const prevK = king.pos.x;
+      king.pos.set(king.pos.x + (tx - king.pos.x) * (1 - Math.exp(-dt * 3)), 0, ENEMY_Z + 9);
+      const mv = Math.abs(king.pos.x - prevK) > dt * 2;
+      king.state.walking = mv;
+      king.state.walkAmt = (king.state.walkAmt ?? 0) + ((mv ? 1 : 0) - (king.state.walkAmt ?? 0)) * (1 - Math.exp(-dt * 9));
+      king.state.stride = (king.state.stride ?? 0) + dt * Math.PI * CADENCE[king.state.gait ?? 'trudge'] * (mv ? 1 : 0.4);
+    } else {
+      king.pos.copy(this.at(446, GROUND_Y, 4));
+      king.state.walking = false;
+    }
     // the heir: the next ruler, a child at the king's side; the die passes to them
     let heir = this.actors.get('heir');
     if (heir && heir.rig.key !== this.heirKey) { this.removeActor(heir); this.actors.delete('heir'); heir = undefined; }

@@ -136,7 +136,20 @@ saldırısı hiç büyümüyordu. Bu yüzden II. perdede kimse ölmüyordu. Düz
   gecelerinde zirve yapar (5. gece 11, 9–10. geceler 29, 15. gece 49 kayıp). Pazar kullanmayan bot
   %24 kazanır; Pazar fark yaratır ama tek başına oyunu kazandırmaz.
 
-## 0c. Fikir (en sona): Savunma ve saldırı bölümleri
+## 0c. Sefer ve Hücum (ilk hali yapıldı)
+
+**Seçilen yapı (melez):** koşu bir *sefer*: kral laneti bozmak için yola çıkar. Her perde savunma
+geceleriyle geçer; perdenin ortasında ordu bölge efendisinin kalesine **Hücum** eder (gece 3, 8, 13).
+
+- **Yapılan:** sahne ters döner, kale solda. Ordu sağdan yürür, kapıyı kırar. Kapıda muhafızlar
+  (çıkış yapıp saldırır), surda okçular ve mancınık. Süre 100 sn. Kral en önde yürür.
+- **Kazanırsan:** kale düşer, hazinesi (18 / 30 / 45 altın) senin.
+- **Kaybedersen:** düşen askerler esir düşer (kalıcı gider), kral 4 can kaybeder ama son canına
+  inmez: "Çark izin vermedi." Kral yine ölemedi.
+- **Ölçüm:** bot hücumların ~%95 / %85 / %77'sini kazanıyor; koşu kazanma oranı ~%30.
+- **Sonra:** hazineden rölik, dalga sırası kurma, köye ganimet.
+
+Eski fikir notu:
 
 Oyuncu fikri: bir bölüm savunuruz, bir bölüm biz saldırırız. Kral aslında **ölmeye gider ama
 ölemez**: Çark hep kazandırır, gücünü kimse elinden alamaz. Bu, hikâyenin kara mizahı olur.
@@ -330,6 +343,6 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
 5. **Hükümdarlar:** seçim ekranı, 6 hükümdar, kilitler.
 6. **Final:** zincirler, Çarkın Efendisi perdesi, epilog, sonsuz mod.
 7. **Cila:** ses, son efektler, Steam (masaüstü sürüm, başarımlar, kayıt).
-8. **Saldırı bölümleri** (0c): en sona.
+8. ✅ **Sefer / Hücum** (0c): ilk hali yapıldı; rölik ödülü ve dalga sırası sonra.
 
 ✅ Ara adım (0b): Savaş 2.0, 31 düşman, Pazar ve adil zorluk.

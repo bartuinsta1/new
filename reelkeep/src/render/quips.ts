@@ -33,6 +33,22 @@ const POOLS = {
     'Lanet coştu. Ben de.',
     'Bedava çevirme. Bedava! Kimse bedava bir şey vermez. Ben verdim.',
   ],
+  assault: [
+    'Kral en öne geçti. Ölmeye gidiyor. Ben izin vermeyeceğim.',
+    'Hücum! Kral şarkı söylüyor. Ölüm şarkısı. Gerek yok.',
+    'Bugün ölmek için güzel bir gün, diyor kral. Değil.',
+  ],
+  defied: [
+    'Kral ölmeyi denedi. Sözleşmeyi okumadın mı?',
+    'Ölüm kapıyı çaldı. Ben açmadım.',
+    'Yine mi? Çark kazandırır. Kaybetmek de bir tür kazanmak. Benim için.',
+    'Kral yaşıyor. Askerler o kadar şanslı değil.',
+  ],
+  alive: [
+    'Kale düştü. Kral hâlâ hayatta. Kral bundan pek memnun değil.',
+    'Zafer! Kral hayal kırıklığına uğradı.',
+    'Hazine senin. Ölüm ise hâlâ bekleme listesinde.',
+  ],
   big: [
     '×{m}! Kralın asası titriyor.',
     'Bu çarpanı annene göster.',

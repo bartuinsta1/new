@@ -101,6 +101,7 @@ export interface PreviewRow { enemy: EnemyId; count: number }
 export function nightPreview(night: NightDef | undefined): PreviewRow[] {
   if (!night) return [];
   const m = new Map<EnemyId, number>();
+  for (const p of night.assault?.posts ?? []) m.set(p.enemy, (m.get(p.enemy) ?? 0) + p.count);
   for (const gr of night.groups) m.set(gr.enemy, (m.get(gr.enemy) ?? 0) + gr.count);
   return [...m.entries()].map(([enemy, count]) => ({ enemy, count }));
 }
@@ -109,9 +110,12 @@ export function nightPreview(night: NightDef | undefined): PreviewRow[] {
 export function newcomers(g: Game, nightIndex: number): Set<EnemyId> {
   const seen = new Set<EnemyId>();
   const nights = g.reg.content.nights;
-  for (let i = 0; i < Math.min(nightIndex, nights.length); i++) for (const gr of nights[i]!.groups) seen.add(gr.enemy);
+  for (let i = 0; i < Math.min(nightIndex, nights.length); i++) {
+    for (const gr of nights[i]!.groups) seen.add(gr.enemy);
+    for (const p of nights[i]!.assault?.posts ?? []) seen.add(p.enemy);
+  }
   const out = new Set<EnemyId>();
-  for (const gr of nights[nightIndex]?.groups ?? []) if (!seen.has(gr.enemy) && gr.enemy !== 'raider') out.add(gr.enemy);
+  for (const e of [...(nights[nightIndex]?.groups ?? []).map((g) => g.enemy), ...(nights[nightIndex]?.assault?.posts ?? []).map((p) => p.enemy)]) if (!seen.has(e) && e !== 'raider') out.add(e);
   return out;
 }
 

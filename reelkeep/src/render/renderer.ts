@@ -237,7 +237,10 @@ export class Renderer {
     x.globalAlpha = 1;
     if (!this.world3d || u.slot === 'bench') for (let t = 0; t < u.tier; t++) diamond(x, px + 1 + t * 5, py - 2, 2, U.gold, U.ink, 0.5);
     if (u.item) { const ib = u.slot === 'bench' ? [px + 14, py + 18] : [px + 8, py - 9]; x.fillStyle = 'rgba(16,12,18,0.7)'; x.beginPath(); x.arc(ib[0]! + 4, ib[1]! + 4, 5, 0, 7); x.fill(); drawSprite(x, this.game.reg.item(u.item).sprite, ib[0]!, ib[1]!, 8, 8); }
-    if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.bar(px, py + 18, 12, u.hp / st.maxHp, C.M!);
+    if (this.game.state.assault && u.x !== undefined) {
+      // marching: the bar follows the soldier down the road
+      if (u.alive && u.hp < st.maxHp) this.bar(toScreenX(u.x) - 6, GROUND_Y - 30, 12, u.hp / st.maxHp, C.M!);
+    } else if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.bar(px, py + 18, 12, u.hp / st.maxHp, C.M!);
     if (ui.selected === u.uid) {
       x.strokeStyle = C.G!;
       x.strokeRect(px - 1.5, py - 3.5, 15, 21);
@@ -313,7 +316,8 @@ export class Renderer {
     else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
     this.dieButton(ui);
     this.gambleButton(ui);
-    if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length && !s.storm && !s.oddChoice, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
+    if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, 'HÜCUMA ÇIK', !s.relicChoices.length && !s.storm && !s.oddChoice, ui, C.r!, 9, { icon: 'moon', sub: 'kapıdakiler önde yürür · Enter' });
+    else if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length && !s.storm && !s.oddChoice, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
     else {
       const edict = this.game.reg.edict(s.edict);
       this.button(BTN_NIGHT, s.edictUsed ? 'FERMAN OKUNDU' : `FERMAN: ${edict.name}`, s.phase === 'night' && !s.edictUsed, ui, C.g!, 8, { icon: 'scroll', sub: s.edictUsed ? 'yarın gece yine' : 'gecede bir kez · F' });
@@ -625,7 +629,8 @@ export class Renderer {
     const fresh = this.fresh();
     if (rows.length && (s.phase === 'day' || s.phase === 'night')) {
       diamond(x, 8, 37, 2.2, U.red, U.ink, 0.6);
-      shadowText(x, s.phase === 'day' ? 'BU GECE' : 'KALAN', 13, 40, U.creamDim, font(6));
+      const raid = !!g.nightDef()?.assault;
+      shadowText(x, s.phase === 'day' ? (raid ? 'HÜCUM: KARAKOLDA' : 'BU GECE') : raid ? 'SAVUNANLAR' : 'KALAN', 13, 40, raid ? U.gold : U.creamDim, font(6));
       rows.forEach((r, i) => {
         const rect = previewRect(i, rows.length);
         const def = g.reg.enemy(r.enemy);
@@ -644,8 +649,8 @@ export class Renderer {
       });
     }
 
-    // synergies standing in the castle
-    if (s.phase === 'day' || s.phase === 'night') {
+    // synergies standing in the castle (by day, when the army is being built)
+    if (s.phase === 'day') {
       this.synergyRows().forEach((row, i) => {
         const r = synergyRect(i);
         const tag = TAGS[row.tag];
@@ -657,6 +662,16 @@ export class Renderer {
         const next = TAG_STEPS.find((n) => n > row.count) ?? 6;
         shadowText(x, `${row.count}/${row.lv >= 3 ? 6 : next}`, r.x + r.w - 2, r.y + 7, on ? tag.color : U.mute, font(5), 'right');
       });
+    }
+
+    // Hücum: the fort's gate
+    if (s.assault) {
+      const night = g.nightDef();
+      const name = (night?.name ?? 'Kale').replace(/^Hücum: /, '');
+      flourishTitle(x, `${name} kapısı`, W / 2, 40, 7, U.cream);
+      meter(x, { x: W / 2 - 80, y: 44, w: 160, h: 4 }, s.assault.fortHp / s.assault.fortMax, U.gold);
+      const secs = Math.ceil(s.assault.ticksLeft / 10);
+      shadowText(x, `${secs} sn`, W / 2 + 86, 48, secs <= 15 ? U.redHi : U.creamDim, font(6));
     }
 
     // boss bar (bottom centre of the scene)

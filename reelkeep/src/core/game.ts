@@ -10,6 +10,7 @@ import { DEFAULT_CONTENT } from './data/content';
 import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
 import { EventBus } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers } from './forge';
+import { setupAssault, stepAssault } from './assault';
 import { cascade, coinPay, countGrid, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
@@ -625,9 +626,11 @@ export class Game {
     const night = this.nightDef();
     if (!night) throw new Error(`No night ${s.night}`);
     const pending: PendingSpawn[] = [];
+    const hpMult = (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp;
+    const atkMult = (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk;
     for (const g of night.groups) {
       for (let i = 0; i < g.count; i++) {
-        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult: (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp, atkMult: (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk });
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult, atkMult });
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);
@@ -643,8 +646,12 @@ export class Game {
       u.cd = 0;
       u.hp = this.unitStats(u).maxHp;
     }
+    s.assault = null;
+    if (night.assault) setupAssault(s, this.reg, night, hpMult, atkMult);
     s.phase = 'night';
     this.bus.emit({ type: 'phaseChanged', phase: 'night', night: s.night });
+    const fort = s.assault as RunState['assault'];
+    if (fort) this.bus.emit({ type: 'assaultStarted', fortHp: fort.fortHp });
 
     // curse upkeep: cursed units drain the king at nightfall
     const upkeep = s.units
@@ -655,15 +662,42 @@ export class Game {
 
   private tick(): void {
     const s = this.state;
+    if (s.assault) {
+      if (stepAssault(s, this.reg, this.bus, this.mods()).nightOver) this.endAssault();
+      return;
+    }
     const r = stepNight(s, this.reg, this.bus, this.mods());
     if (r.kingDead || s.kingHp <= 0) return this.endRun('defeat');
     if (r.nightOver) this.endNight();
   }
 
-  private endNight(): void {
+  /** The march is over: the fort fell (treasury, full reward) or the army broke (the fallen are taken). */
+  private endAssault(): void {
+    const s = this.state;
+    const a = s.assault!;
+    const night = this.nightDef()!;
+    const won = a.fortHp <= 0;
+    if (won) {
+      this.bus.emit({ type: 'fortFallen', treasury: night.assault!.treasury });
+      this.addGold(night.assault!.treasury, 'treasury');
+    } else {
+      // the king charges in to die gloriously; the Reel will not allow it
+      const captured = s.units.filter((u) => u.slot !== 'bench' && !u.alive).map((u) => u.uid);
+      s.units = s.units.filter((u) => !captured.includes(u.uid));
+      const kingDamage = Math.min(this.balance.assaultKingDamage, s.kingHp - 1);
+      if (kingDamage > 0) this.damageKing(kingDamage);
+      this.bus.emit({ type: 'kingDefied' });
+      this.bus.emit({ type: 'assaultFailed', captured, kingDamage });
+    }
+    s.assault = null;
+    for (const u of s.units) u.x = undefined;
+    this.endNight(won);
+  }
+
+  private endNight(won = true): void {
     const s = this.state;
     const b = this.balance;
-    const reward = b.nightRewardBase + b.nightRewardPerNight * s.night;
+    const reward = won ? b.nightRewardBase + b.nightRewardPerNight * s.night : 0;
     // interest on gold kept through the night: saving is a real choice against spinning
     const interest = this.interest();
     if (interest) this.addGold(interest, 'interest');
