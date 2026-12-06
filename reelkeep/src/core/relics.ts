@@ -25,10 +25,11 @@ export interface Modifiers {
   piggy: { per: number; at: number; pay: number } | null;
   echoKor: boolean;
   sticky: boolean;
+  curseAtk: number;
 }
 
 export const NO_MODS: Modifiers = {
-  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0, nudges: 0, mirror: false, piggy: null, echoKor: false, sticky: false,
+  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0, nudges: 0, mirror: false, piggy: null, echoKor: false, sticky: false, curseAtk: 0,
 };
 
 export function modifiers(relics: readonly RelicId[], reg: Registry, extra: readonly RelicEffect[] = []): Modifiers {
@@ -53,6 +54,7 @@ export function modifiers(relics: readonly RelicId[], reg: Registry, extra: read
         case 'piggyBank': m.piggy = { per: e.per, at: e.at, pay: e.pay }; break;
         case 'echoKor': m.echoKor = true; break;
         case 'stickyNudge': m.sticky = true; break;
+        case 'curseAtk': m.curseAtk += e.amount; break;
       }
     }
   }

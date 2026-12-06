@@ -10,13 +10,13 @@ import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
-import { DIFFICULTIES, DIFFICULTY_ORDER, engraveDie, inheritOffers, loadDynasty, recordRun, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
+import { DIFFICULTIES, DIFFICULTY_ORDER, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
 import { Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, nudgeColAt, gearCardRect, BTN_KOR_REROLL,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -125,11 +125,13 @@ function saveRun() {
 }
 
 function creditRun() {
+  const before = title.dynasty;
   const r = recordRun(title.dynasty, game.state, game.totalNights(), credited, game.options.difficulty);
   title.dynasty = r.dynasty;
   credited += r.earned;
   saveDynasty();
-  ui.endNote = `+${r.earned} şan · hanedanın toplam şanı ${title.dynasty.glory}`;
+  const opened = newlyOpened(before, r.dynasty, DEFAULT_CONTENT).map((q) => q.name);
+  ui.endNote = `+${r.earned} şan · hanedanın toplam şanı ${title.dynasty.glory}${opened.length ? ` · yeni hükümdar: ${opened.join(', ')}` : ''}`;
 }
 
 function toTitle() { inkWipe(toTitleNow); }
@@ -204,7 +206,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   fx.reel.play = (c) => sfx.play(c);
   fx.reel.externalDie = !!world;
   if (world) {
-    world.rulerKey = rulerLook(title.dynasty.ruler);
+    world.rulerKey = DEFAULT_CONTENT.rulers?.find((q) => q.id === game.options.ruler)?.look ?? rulerLook(title.dynasty.ruler);
     world.heirKey = rulerLook(title.dynasty.ruler + 1);
     world.onDieLand = (p) => fx.reel.dieLand(p);
   }
@@ -288,6 +290,15 @@ canvas.addEventListener('contextmenu', (e) => {
 function titleClick(px: number, py: number) {
   const d = title.dynasty;
   const relics = DEFAULT_CONTENT.relics;
+  const rulers = DEFAULT_CONTENT.rulers ?? [];
+  const ri = rulers.findIndex((_, k) => inRect(rulerRect(k), px, py));
+  if (ri >= 0) {
+    const r = rulers[ri]!;
+    if (!rulerOpen(d, r)) return void (title.message = `Kilitli: ${r.unlockText ?? ''}`);
+    title.dynasty = { ...d, pick: r.id };
+    saveDynasty();
+    return void (title.message = `${r.name}, ${r.title} tahta çıkacak.`);
+  }
   const i = relics.findIndex((_, k) => inRect(vaultRect(k, relics.length), px, py));
   if (i >= 0) {
     const id: RelicId = relics[i]!.id;

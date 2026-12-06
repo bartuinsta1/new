@@ -338,7 +338,33 @@ export type RelicEffect =
   | { type: 'mirrorReel' } // the day's first winless roll: column 6 copies column 1
   | { type: 'piggyBank'; per: number; at: number; pay: number } // each spin drops `per` in; at `at` it breaks for `pay`
   | { type: 'echoKor' } // an empty spin with need-2 of a unit symbol also gives Kor
-  | { type: 'stickyNudge' }; // a nudged column holds through the next spin
+  | { type: 'stickyNudge' } // a nudged column holds through the next spin
+  | { type: 'curseAtk'; amount: number }; // every unit: attack +amount per curse stack
+
+/** A ruler the player picks on the title screen: a starting reel, a passive and a core. */
+export interface RulerDef {
+  id: string;
+  name: string;
+  title: string;
+  /** one line: how the ruler plays */
+  style: string;
+  /** the passive, as the player reads it */
+  passive: string;
+  /** dynasty progress that unlocks the ruler (none = open from the start) */
+  unlock?: { wins?: number; night?: number };
+  unlockText?: string;
+  /** added to the starting reel pool */
+  pool?: Partial<Record<SymbolId, number>>;
+  effects: RelicEffect[];
+  /** a relic the ruler starts with */
+  core?: RelicId;
+  startGold?: number;
+  /** katla this many times in a row (default 3) */
+  gambleMax?: number;
+  /** Kader Zarı throws a day (default 1) */
+  dieThrows?: number;
+  look: SpriteKey;
+}
 
 /** An army-wide gear piece from the Kor stall. Its effects stack once per level. */
 export interface ArmyGearDef {
@@ -443,6 +469,7 @@ export interface Content {
   traits?: TraitDef[];
   /** Kor tezgâhı: army-wide gear bought with Kor, levelled by buying again */
   armyGear?: ArmyGearDef[];
+  rulers?: RulerDef[];
   classes?: ClassDef[];
   balance: Balance;
 }
@@ -609,6 +636,8 @@ export interface RunState {
   die: SymbolId[];
   /** The die is thrown at most once per day. */
   dieThrown: boolean;
+  /** throws used today (rulers with more than one throw) */
+  dieUses?: number;
   /** Face the die landed on, waiting to be set into the reel's centre cell on the next spin. */
   fate: SymbolId | null;
   /** Consecutive spins that won at least one line (resets each dawn). */

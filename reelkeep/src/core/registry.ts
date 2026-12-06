@@ -132,5 +132,11 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
     if (spriteKeys && !spriteKeys.has(it.sprite)) errs.push(`item "${it.id}" → missing sprite "${it.sprite}"`);
   }
   if (c.items.length < c.balance.itemOffers) errs.push('fewer items than the Pazar stall shows');
+  dup('ruler', (c.rulers ?? []).map((r) => r.id));
+  const relicIds = new Set(c.relics.map((r) => r.id));
+  for (const r of c.rulers ?? []) {
+    if (r.core && !relicIds.has(r.core)) errs.push(`ruler "${r.id}" → missing relic "${r.core}"`);
+    for (const sym of Object.keys(r.pool ?? {})) if (!symbolIds.has(sym)) errs.push(`ruler "${r.id}" → missing symbol "${sym}"`);
+  }
   return errs;
 }

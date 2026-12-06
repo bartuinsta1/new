@@ -143,11 +143,15 @@ export const BTN_ENDLESS: Rect = { x: W / 2 - 80, y: 214, w: 160, h: 18 };
 // ---------- title screen (Hanedan) ----------
 // Left: logo + vertical menu. Right: the dynasty panel with the relic vault.
 export const TITLE_PANEL: Rect = { x: 226, y: 88, w: 246, h: 166 };
-export const VAULT_COLS = 10;
-export const VAULT_SLOT = 22;
+export const VAULT_COLS = 14;
+export const VAULT_SLOT = 16;
 export function vaultRect(i: number, _count: number): Rect {
   const x0 = TITLE_PANEL.x + Math.round((TITLE_PANEL.w - VAULT_COLS * VAULT_SLOT) / 2);
-  return { x: x0 + (i % VAULT_COLS) * VAULT_SLOT + 2, y: TITLE_PANEL.y + 66 + Math.floor(i / VAULT_COLS) * VAULT_SLOT, w: 20, h: 20 };
+  return { x: x0 + (i % VAULT_COLS) * VAULT_SLOT + 2, y: TITLE_PANEL.y + 66 + Math.floor(i / VAULT_COLS) * VAULT_SLOT, w: 15, h: 15 };
+}
+/** The six rulers standing at the foot of the title parchment. */
+export function rulerRect(i: number): Rect {
+  return { x: 12 + i * 32, y: 224, w: 28, h: 42 };
 }
 const TITLE_ITEM = (k: number): Rect => ({ x: 22, y: 112 + k * 22, w: 168, h: 18 });
 /** Menu entries top to bottom; "resume" only exists when there is a saved run. */

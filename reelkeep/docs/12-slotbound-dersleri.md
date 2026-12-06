@@ -135,7 +135,8 @@ parlar, gerisi kararır, oyuncu istenen hamleyi yapmadan geçilmez.
 5. ~~**E:** Eğitim seferi~~ (v25).
    - Denge: A–E sonrası bot ~%38 kazanıyor. Düşman canı geç perdelere doğru artan bir eğriyle
      ölçeklendi.
-6. 6 hükümdar. Her hükümdar bir başlangıç çekirdeğiyle gelebilir; A–D'den sonra yeniden bakılacak.
+6. ~~6 hükümdar~~ (v26): başlık ekranında seçilir, her biri başlangıç havuzu, pasif ve bir başlangıç
+   röliğiyle gelir. Ayrıntı: `docs/10-v2-tasarim.md` bölüm 5.
 7. Final: Çarkın Efendisi, zincirler, son, sonsuz mod.
 8. Küçük eksikler:
    - Hücum ödülü ve dalga sırası.

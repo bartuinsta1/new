@@ -1,6 +1,8 @@
 // A simple greedy player used by the simulation and replay tests.
 // Spins while it can afford to keep a reserve, places units where their
 // zone bonus is, then fights the night.
+import { DEFAULT_CONTENT } from '../src/core/data/content';
+import type { RunOptions } from '../src/core/dynasty';
 import { Game } from '../src/core/game';
 import type { Slot, UnitInstance, ZoneId } from '../src/core/types';
 import { slotCapacity, slotCount } from '../src/core/units';
@@ -169,8 +171,8 @@ function tryPlace(g: Game, u: UnitInstance, z: Slot): boolean {
   return false;
 }
 
-export function playRun(seed: number, maxNightTicks = 20000, useForge = true, onStart?: (g: Game) => void, useEdict = true): Game {
-  const g = new Game(seed);
+export function playRun(seed: number, maxNightTicks = 20000, useForge = true, onStart?: (g: Game) => void, useEdict = true, options: RunOptions = {}): Game {
+  const g = new Game(seed, DEFAULT_CONTENT, options);
   onStart?.(g);
   for (;;) {
     if (g.state.phase !== 'day') break;

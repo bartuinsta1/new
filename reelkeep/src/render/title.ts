@@ -6,11 +6,11 @@
 // ink ribbon), a crowd of silhouettes at its foot, and a dark dynasty panel
 // on the right with the relic vault. The live castle shows through above.
 
-import { DIFFICULTIES, DYNASTY_RULES, lockedRelics, rulerName, treasuryCost, vaultCost, type Dynasty } from '../core/dynasty';
+import { DIFFICULTIES, DYNASTY_RULES, lockedRelics, rulerName, rulerOpen, treasuryCost, vaultCost, type Dynasty } from '../core/dynasty';
 import type { Content, RelicId } from '../core/types';
 import { portrait } from './art';
 import { sprite, type Pointer } from './draw';
-import { H, inRect, TITLE_PANEL, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
+import { H, inRect, rulerRect, TITLE_PANEL, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
 import { diamond, divider, dots, hoverAmt, logo, panel, ribbon, shadowText, slot, U, uiFont } from './ui';
 
 export interface TitleView {
@@ -86,7 +86,9 @@ function parchment(x: CanvasRenderingContext2D, t: number) {
   x.strokeStyle = 'rgba(196,38,56,0.25)';
   x.beginPath(); x.arc(STRIP_W / 2, 40, 34 + Math.sin(t) * 0.6, 0, 7); x.stroke();
   x.globalAlpha = 1;
+  x.globalAlpha = 0.35;
   x.drawImage(crowd(), 0, H - 46, STRIP_W, 46);
+  x.globalAlpha = 1;
   x.restore();
   // ink edge
   x.save();
@@ -144,7 +146,8 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   x.fillText('Kader Kalesi', STRIP_W / 2, 76);
   dots(x, STRIP_W / 2 - 40, STRIP_W / 2 + 40, 82);
   x.font = uiFont(7); x.fillStyle = '#6a5547';
-  x.fillText(`${rulerName(d)} tahta çıkıyor`, STRIP_W / 2, 96);
+  const pick = content.rulers?.find((r) => r.id === d.pick);
+  x.fillText(`${rulerName(d, content)}${pick ? `, ${pick.title}` : ''} tahta çıkıyor`, STRIP_W / 2, 96);
 
   const tm = titleMenu(v.canResume);
   const locked = lockedRelics(d, content).length;
@@ -159,7 +162,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   // ---- right: dynasty panel + vault
   const P = TITLE_PANEL;
   panel(x, P, { title: 'HANEDAN', font: uiFont });
-  shadowText(x, rulerName(d), P.x + P.w / 2, P.y + 22, U.cream, uiFont(11, 800), 'center');
+  shadowText(x, rulerName(d, content), P.x + P.w / 2, P.y + 22, U.cream, uiFont(11, 800), 'center');
   const best = d.bestNight ? ` · en iyi ${d.bestNight}. gece` : '';
   shadowText(x, `Şan ${d.glory} · ${d.runs} hükümdar · ${d.wins} zafer${best}`, P.x + P.w / 2, P.y + 34, U.creamDim, uiFont(7), 'center');
   if (d.treasury) shadowText(x, `Başlangıç altını +${d.treasury * DYNASTY_RULES.treasuryGold}`, P.x + P.w / 2, P.y + 44, U.gold, uiFont(7), 'center');
@@ -175,13 +178,21 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     const hov = inRect(rect, p.hoverX, p.hoverY);
     if (hov && owned) hovered = r.id;
     slot(x, rect, sel ? 1 : hoverAmt(`vault:${i}`, hov && owned) * 0.8);
-    if (owned) sprite(x, r.sprite, rect.x + 2, rect.y + 2, 16, 16);
-    else shadowText(x, '?', rect.x + rect.w / 2, rect.y + 14, '#3a3348', uiFont(9), 'center');
+    if (owned) sprite(x, r.sprite, rect.x + 1.5, rect.y + 1.5, 12, 12);
+    else shadowText(x, '?', rect.x + rect.w / 2, rect.y + 11, '#3a3348', uiFont(8), 'center');
   });
   const show = hovered ?? v.heirloom;
   const rows = Math.ceil(all.length / VAULT_COLS);
   const ty = vaultRect(0, all.length).y + rows * VAULT_SLOT + 8;
-  if (show) {
+  // the rulers at the foot of the parchment; hovering one explains it here
+  const hr = drawRulers(x, content, d, p, v.time);
+  if (hr) {
+    const open = rulerOpen(d, hr);
+    shadowText(x, `${hr.name}, ${hr.title}${open ? '' : ' · kilitli'}`, P.x + P.w / 2, ty, open ? U.gold : U.creamDim, uiFont(8), 'center');
+    const core = hr.core ? content.relics.find((q) => q.id === hr.core)?.name : undefined;
+    const body = open ? `${hr.passive}${core ? ` Başlangıç: ${core}.` : ''}` : (hr.unlockText ?? '');
+    wrapShadow(x, body, P.x + P.w / 2, ty + 11, P.w - 30, 9, open ? U.cream : U.creamDim, 7);
+  } else if (show) {
     const r = content.relics.find((q) => q.id === show)!;
     shadowText(x, `${r.name}${show === v.heirloom ? ' · miras' : ''}`, P.x + P.w / 2, ty, U.gold, uiFont(8), 'center');
     wrapShadow(x, r.desc, P.x + P.w / 2, ty + 11, P.w - 30, 9, U.cream, 7);
@@ -198,7 +209,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     const sym = content.symbols.find((q) => q.id === f);
     if (sym) sprite(x, sym.sprite, fx + 1.5, dy + 1.5, 10, 10);
   });
-  shadowText(x, 'günde bir atış', P.x + 64 + 6 * 15 + 4, dy + 8, U.mute, uiFont(6));
+  shadowText(x, (pick?.dieThrows ?? 1) > 1 ? `günde ${pick!.dieThrows} atış` : 'günde bir atış', P.x + 64 + 6 * 15 + 4, dy + 8, U.mute, uiFont(6));
   if (v.message) {
     x.font = uiFont(7);
     const mw = Math.min(P.w - 12, x.measureText(v.message).width + 24);
@@ -207,6 +218,43 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   }
   shadowText(x, v.canResume ? 'Enter: devam · M: ses · Hanedan bu tarayıcıda saklanır' : 'Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır', P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
   x.restore();
+}
+
+function drawRulers(x: CanvasRenderingContext2D, content: Content, d: Dynasty, p: Pointer, t: number) {
+  let hovered: (NonNullable<Content['rulers']>)[number] | undefined;
+  (content.rulers ?? []).forEach((r, i) => {
+    const rect = rulerRect(i);
+    const open = rulerOpen(d, r);
+    const sel = d.pick === r.id;
+    const hov = inRect(rect, p.hoverX, p.hoverY);
+    if (hov) hovered = r;
+    const lift = sel ? Math.sin(t * 3) * 0.8 - 1 : hoverAmt(`ruler:${i}`, hov && open) * -2;
+    const img = portrait(r.look);
+    const h = 36, w = (img.width / img.height) * h;
+    const px = rect.x + rect.w / 2 - w / 2, py = rect.y + lift;
+    if (sel) {
+      x.fillStyle = 'rgba(242,200,75,0.25)';
+      x.beginPath(); x.ellipse(rect.x + rect.w / 2, rect.y + 36, 13, 3.5, 0, 0, 7); x.fill();
+    }
+    if (open) {
+      x.globalAlpha = sel || hov ? 1 : 0.72;
+      x.drawImage(img, px, py, w, h);
+      x.globalAlpha = 1;
+    } else {
+      // locked: an ink silhouette with a question mark
+      x.save();
+      x.filter = 'brightness(0)';
+      x.globalAlpha = 0.45;
+      x.drawImage(img, px, py, w, h);
+      x.restore();
+      shadowText(x, '?', rect.x + rect.w / 2, rect.y + 22, U.cream, uiFont(10, 800), 'center');
+    }
+    x.font = uiFont(6); x.textAlign = 'center';
+    x.fillStyle = sel ? '#8e2b2b' : open ? INK_TEXT : 'rgba(42,29,31,0.45)';
+    x.fillText(open ? r.name : '???', rect.x + rect.w / 2, rect.y + 42);
+    if (sel) diamond(x, rect.x + rect.w / 2, rect.y - 3, 2.5, '#c42638');
+  });
+  return hovered;
 }
 
 function wrapShadow(x: CanvasRenderingContext2D, text: string, cx: number, y: number, maxW: number, lineH: number, color: string, size: number) {

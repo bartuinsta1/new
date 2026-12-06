@@ -18,7 +18,7 @@ import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, typ
 import { Rng } from './rng';
 import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
-import type { Command, CommandResult, Content, NightDef, RelicEffect, PendingSpawn, RunState, ScenarioDef, Slot, UnitInstance } from './types';
+import type { Command, CommandResult, Content, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf } from './units';
 
@@ -44,7 +44,10 @@ export class Game {
     this.reg = createRegistry(content);
     this.rng = new Rng(seed);
     const b = content.balance;
+    const ruler = options.ruler ? content.rulers?.find((r) => r.id === options.ruler) : undefined;
+    if (options.ruler && !ruler) throw new Error(`Unknown ruler: ${options.ruler}`);
     const pool = { ...b.startingPool };
+    for (const [id, n] of Object.entries(ruler?.pool ?? {})) pool[id] = (pool[id] ?? 0) + (n ?? 0);
     const first = rollGrid(this.rng, pool);
     this.state = {
       seed,
@@ -120,7 +123,13 @@ export class Game {
       options.die.forEach((f) => this.reg.symbol(f)); // throws on unknown id
       this.state.die = [...options.die];
     }
-    if (options.heirloom) {
+    if (ruler) {
+      if (ruler.startGold) this.state.gold += ruler.startGold;
+      if (ruler.core) { this.reg.relic(ruler.core); this.state.relics.push(ruler.core); }
+      this.state.gateHp = this.gateMax();
+      this.state.kingHp = this.kingMax();
+    }
+    if (options.heirloom && !this.state.relics.includes(options.heirloom)) {
       this.reg.relic(options.heirloom); // throws on unknown id
       this.state.relics.push(options.heirloom);
       this.state.gateHp = this.gateMax();
@@ -148,7 +157,18 @@ export class Game {
 
   /** All relic effects folded together. */
   mods(): Modifiers {
-    return modifiers([...this.state.relics, ...this.state.buildings], this.reg, [...(this.scenario()?.effects ?? []), ...this.gearEffects()]);
+    return modifiers([...this.state.relics, ...this.state.buildings], this.reg, [...(this.ruler()?.effects ?? []), ...(this.scenario()?.effects ?? []), ...this.gearEffects()]);
+  }
+
+  /** The ruler on the throne, if the run was started with one. */
+  ruler(): RulerDef | undefined {
+    const id = this.options.ruler;
+    return id ? this.reg.content.rulers?.find((r) => r.id === id) : undefined;
+  }
+
+  /** Kader Zarı throws left today. */
+  dieLeft(): number {
+    return Math.max(0, (this.ruler()?.dieThrows ?? 1) - (this.state.dieUses ?? (this.state.dieThrown ? 1 : 0)));
   }
 
   /** Army gear from the Kor stall: each level adds the gear's effects once more. */
@@ -418,7 +438,8 @@ export class Game {
         if (s.fate) return fail('Zarın hükmü bekliyor: önce çevir.');
         if (s.dieThrown) return fail('Zar bugün atıldı.');
         const face = this.rng.int(s.die.length);
-        s.dieThrown = true;
+        s.dieUses = (s.dieUses ?? 0) + 1;
+        s.dieThrown = this.dieLeft() <= 0;
         s.fate = s.die[face]!;
         this.bus.emit({ type: 'dieThrown', face, symbol: s.fate });
         return OK;
@@ -431,7 +452,7 @@ export class Game {
         const won = this.rng.int(2) === 0;
         this.addGold(won ? stake : -stake, 'gamble');
         s.gambles = won ? s.gambles + 1 : 0;
-        s.wager = won && s.gambles < GAMBLE_MAX ? stake * 2 : 0;
+        s.wager = won && s.gambles < (this.ruler()?.gambleMax ?? GAMBLE_MAX) ? stake * 2 : 0;
         if (!won || s.wager === 0) s.gambles = 0;
         this.bus.emit({ type: 'gambled', won, stake, wager: s.wager });
         return OK;
@@ -1215,6 +1236,7 @@ export class Game {
     const s = this.state;
     s.phase = 'day';
     s.dieThrown = false;
+    s.dieUses = 0;
     s.streak = 0;
     s.nudges = this.balance.nudgesPerDay + this.mods().nudges;
     s.mirrorUsed = false;

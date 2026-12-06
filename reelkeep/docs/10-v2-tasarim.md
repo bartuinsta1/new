@@ -249,19 +249,28 @@ düzenler.
 
 ## 5. Kalıcı ilerleme: Hükümdarlar
 
-Her hükümdarın kendi başlangıç çarkı, zar yüzleri, pasifi ve oyun tarzı var. Hanedan sistemi
-korunur: seçtiğin hükümdar ölünce zar veliahda geçer (bir yüz kazınır).
+> **Yapıldı (v26).** Hükümdarlar başlık ekranında parşömenin dibinde durur; kilitliler mürekkep
+> gölgesi olarak görünür. Üstüne gelince sağ panelde pasif, başlangıç röliği ya da kilit koşulu yazar.
+> Hanedan sistemi aynen kalır: zar, hazine ve miras rölik her hükümdarla çalışır. Seçilen hükümdar
+> hata raporuna (`RunOptions.ruler`) yazılır, tekrar oynatma birebir aynı kalır.
 
-| Hükümdar | Tarz | Pasif | Başlangıç çarkı / zar | Kilidi |
-|---|---|---|---|---|
-| Berengar, Kalkan Kral | dengeli | kapı +%20 can | dengeli | baştan açık |
-| Isolde, Kumarbaz Kraliçe | kumar | katla 4 kez, seri bonusu ×2, günde 2 zar | fazla altın, çevirme +1 | 1 zafer |
-| Anselm, Rahip Kral | iyileştirme | Kutsal +1 sayılır, kafatası rahibe dönüşür | haç ağırlıklı | 50 iyileştirme |
-| Godric, Kuşatma Ustası | menzilli alan | kule +2 slot, kapı −%25 | mancınık + simyacı | 2 zafer |
-| Eira, Avcı Prenses | menzil | Avcı +1 sayılır, sur +2 slot | yay ağırlıklı | 3. perdeye ulaş |
-| Morgause, Nekromant | lanet | kafatası iskelet çağırır, ölen birim 1 kez kalkar | kafatası ağırlıklı | Lanetli Şövalye ile kazan |
+| Hükümdar | Tarz | Pasif | Başlangıç çarkı | Başlangıç röliği | Kilidi | Bot |
+|---|---|---|---|---|---|---|
+| Berengar, Kalkan Kral | dengeli | kapı +%20 can, yakın dövüşçüler +%10 can | standart | yok | baştan açık | %38 |
+| Anselm, Rahip Kral | iyileştirme | şifacılar +%25 can | +2 haç | Kutsal Su | 4. geceye ulaş | %47 |
+| Isolde, Kumarbaz Kraliçe | kumar | günde 2 zar, 4 kez katla, +4 altın | +1 altın | Kumbara | 6. geceye ulaş | %52 |
+| Eira, Avcı Prenses | menzil | sur +2 yuva, menzilliler +10 menzil | +3 yay, +1 kazık | Yapışkan Sütun | 11. geceye ulaş | %46 |
+| Godric, Kuşatma Ustası | alan hasarı | kule +2 yuva, alan +%25 saldırı, Taş ve Şişe 1,5 sayılır | +1 taş, +1 şişe | Ayna Makara | 1 zafer | %47 |
+| Morgause, Nekromant | lanet | her lanet birliklere +%5 saldırı, lanetin düşmana etkisi −%40, Kürek 1,5 sayılır | +2 kürek | Yankı Aynası | 2 zafer | %32 |
 
-Her hükümdarın ilk zaferi ve ilk final zaferi ayrı başarım ve epilog kartı açar.
+Bot sütunu: 120 seferde basit botun kazanma oranı. Havuza
+çok sayıda zor sembol (7 gerektirenler) eklemek çarkı seyreltip orduyu küçülttüğü için, temalı
+semboller az sayıda eklenip "1,5 sayılır" ağırlığıyla desteklendi.
+
+Hükümdara özel zar yüzleri bilinçli olarak eklenmedi: Kader Zarı hanedanın mirası olarak kalır
+(ölen hükümdar veliahda bir yüz kazır). İlk tasarımdaki "kafatası iskelet çağırır, ölen birim bir kez
+kalkar" gibi ağır kurallar yerine Morgause'a lanetle büyüyen saldırı verildi. Başarım ve epilog
+kartları finalle birlikte gelecek.
 
 ## 6. Ödül: Hazine Çarkı → Lanet Fırtınası
 

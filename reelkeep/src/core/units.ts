@@ -109,7 +109,7 @@ export function effectiveStats(def: UnitDef, tier: number, slot: Slot, b: Balanc
   const relicRole = slot === 'bench' ? undefined : m.role[def.role];
   const sum = (k: 'hp' | 'atk' | 'range') => (bonus?.[k] ?? 0) + (relicZone?.[k] ?? 0) + (relicRole?.[k] ?? 0);
   const maxHp = Math.round(def.hp * mult * (1 + sum('hp')));
-  const odd = (def.curseAtk ?? 0) * curse + (def.killGrow ?? 0) * Math.min(KILL_GROW_CAP, u?.kills ?? 0);
+  const odd = ((def.curseAtk ?? 0) + (slot === 'bench' ? 0 : m.curseAtk)) * curse + (def.killGrow ?? 0) * Math.min(KILL_GROW_CAP, u?.kills ?? 0);
   const atk = Math.round(def.atk * mult * (1 + sum('atk') + odd));
   const range = def.role === 'melee' ? b.meleeReach : def.range + sum('range');
   const active =

@@ -2,7 +2,7 @@
 // Every id reference (symbol → unit, night → enemy, def → sprite) is checked
 // by `validateContent` and by tests/registry.test.ts.
 
-import type { ArmyGearDef, Balance, ClassDef, Content, EdictDef, EnemyDef, ItemDef, NightDef, OddPairDef, RelicDef, ScenarioDef, SymbolDef, TraitDef, UnitDef } from '../types';
+import type { ArmyGearDef, Balance, ClassDef, Content, EdictDef, EnemyDef, ItemDef, NightDef, OddPairDef, RelicDef, RulerDef, ScenarioDef, SymbolDef, TraitDef, UnitDef } from '../types';
 
 export const SYMBOLS: SymbolDef[] = [
   { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', price: 3, gildable: true, sprite: 'sym.shield' },
@@ -515,6 +515,57 @@ export const ODD_PAIRS: OddPairDef[] = [
   { id: 'bow_crown', symbols: ['bow', 'crown'], line: 'Yay ve taç! Saraydan biri savaşmak istiyor. Ya da şiir okumak.', options: [{ unit: 'poet' }, { unit: 'princess' }] },
 ];
 
+// Rulers: picked on the title screen. Each changes the starting reel, adds a
+// passive and brings one starting relic (often a reel core).
+export const RULERS: RulerDef[] = [
+  {
+    id: 'berengar', name: 'Berengar', title: 'Kalkan Kral', style: 'Dengeli: surları tutar, sabreder.',
+    passive: 'Kapı +%20 can, yakın dövüşçüler +%10 can.',
+    effects: [{ type: 'gateHp', amount: 0.2 }, { type: 'roleStat', role: 'melee', stat: 'hp', amount: 0.1 }],
+    look: 'unit.king_berengar',
+  },
+  {
+    id: 'anselm', name: 'Anselm', title: 'Rahip Kral', style: 'İyileştirme: az ama uzun yaşayan ordu.',
+    passive: 'Şifacılar +%25 can. Haç ağırlıklı çark.',
+    unlock: { night: 4 }, unlockText: 'Bir hükümdarla 4. geceye ulaş.',
+    pool: { cross: 2 }, core: 'holy_water',
+    effects: [{ type: 'roleStat', role: 'healer', stat: 'hp', amount: 0.25 }],
+    look: 'unit.king_anselm',
+  },
+  {
+    id: 'isolde', name: 'Isolde', title: 'Kumarbaz Kraliçe', style: 'Kumar: altın akar, kader iki kez atılır.',
+    passive: 'Günde 2 zar, 4 kez katla, +4 altınla başlar. Altın ağırlıklı çark.',
+    unlock: { night: 6 }, unlockText: 'Bir hükümdarla 6. geceye ulaş (2. perde).',
+    pool: { coin: 1 }, core: 'piggy_bank', startGold: 4, gambleMax: 4, dieThrows: 2,
+    effects: [],
+    look: 'unit.king_isolde',
+  },
+  {
+    id: 'eira', name: 'Eira', title: 'Avcı Prenses', style: 'Menzil: surlar okçuyla dolar.',
+    passive: 'Sur +2 yuva, menzilliler +10 menzil. Yay ağırlıklı çark.',
+    unlock: { night: 11 }, unlockText: 'Bir hükümdarla 11. geceye ulaş (3. perde).',
+    pool: { bow: 3, stake: 1 }, core: 'sticky_column',
+    effects: [{ type: 'zoneCapacity', zone: 'wall', amount: 2 }, { type: 'roleStat', role: 'ranged', stat: 'range', amount: 10 }],
+    look: 'unit.king_eira',
+  },
+  {
+    id: 'godric', name: 'Godric', title: 'Kuşatma Ustası', style: 'Alan hasarı: kule dolu, kapı ince.',
+    passive: 'Kule +2 yuva, alan saldırıcıları +%25 saldırı, Taş ve Şişe 1,5 sayılır.',
+    unlock: { wins: 1 }, unlockText: 'Bir seferi kazan.',
+    pool: { boulder: 1, potion: 1 }, core: 'mirror_reel',
+    effects: [{ type: 'symbolWeight', symbol: 'boulder', weight: 1.5 }, { type: 'symbolWeight', symbol: 'potion', weight: 1.5 }, { type: 'zoneCapacity', zone: 'tower', amount: 2 }, { type: 'roleStat', role: 'splash', stat: 'atk', amount: 0.25 }],
+    look: 'unit.king_godric',
+  },
+  {
+    id: 'morgause', name: 'Morgause', title: 'Nekromant', style: 'Lanet: ne kadar lanet, o kadar güç.',
+    passive: 'Her lanet birliklere +%5 saldırı; lanetin düşmana etkisi −%40. Kürek 1,5 sayılır.',
+    unlock: { wins: 2 }, unlockText: 'İki sefer kazan.',
+    pool: { shovel: 2 }, core: 'echo_mirror',
+    effects: [{ type: 'symbolWeight', symbol: 'shovel', weight: 1.5 }, { type: 'curseAtk', amount: 0.05 }, { type: 'curseWard', amount: 0.4 }],
+    look: 'unit.king_morgause',
+  },
+];
+
 export const DEFAULT_CONTENT: Content = {
   symbols: SYMBOLS,
   units: UNITS,
@@ -526,6 +577,7 @@ export const DEFAULT_CONTENT: Content = {
   edicts: EDICTS,
   items: ITEMS,
   armyGear: ARMY_GEAR,
+  rulers: RULERS,
   traits: TRAITS,
   classes: CLASSES,
   balance: BALANCE,

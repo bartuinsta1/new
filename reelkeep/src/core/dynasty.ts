@@ -3,7 +3,7 @@
 // localStorage. A run only learns about the dynasty through RunOptions, which
 // are part of the bug report, so replays stay exact.
 
-import type { Content, RelicId, RunState, SymbolId } from './types';
+import type { Content, RelicId, RulerDef, RunState, SymbolId } from './types';
 
 export const DYNASTY_VERSION = 1;
 
@@ -20,6 +20,8 @@ export interface Dynasty {
   difficulty: Difficulty; // last chosen
   /** Kader Zarı: six faces, handed from ruler to heir. */
   die: SymbolId[];
+  /** the ruler picked for the next run (RulerDef id) */
+  pick: string;
 }
 
 /** The first ruler's die: mostly humble faces, one crown, one skull. */
@@ -41,6 +43,8 @@ export interface RunOptions {
   bonusGold?: number;
   /** The die this ruler inherited (default DEFAULT_DIE). */
   die?: SymbolId[];
+  /** the ruler on the throne (RulerDef id; default berengar) */
+  ruler?: string;
   /** the first run: rigged opening spins for the tutorial */
   tutorial?: boolean;
 }
@@ -60,7 +64,7 @@ export const DYNASTY_RULES = {
 };
 
 export function newDynasty(): Dynasty {
-  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE] };
+  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar' };
 }
 
 /** Accept anything (old save, garbage) and return a valid dynasty. */
@@ -79,6 +83,8 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.difficulty = r.difficulty && r.difficulty in DIFFICULTIES ? r.difficulty : 'normal';
   const syms = new Set(content.symbols.map((x) => x.id));
   if (Array.isArray(r.die) && r.die.length === DIE_FACES && r.die.every((f) => typeof f === 'string' && syms.has(f))) d.die = [...r.die];
+  if (typeof r.pick === 'string' && content.rulers?.some((x) => x.id === r.pick)) d.pick = r.pick;
+  if (!rulerOpen(d, content.rulers?.find((x) => x.id === d.pick))) d.pick = 'berengar';
   const known = new Set(content.relics.map((x) => x.id));
   d.vault = Array.isArray(r.vault) ? [...new Set(r.vault.filter((id): id is string => typeof id === 'string' && known.has(id)))] : [];
   return d;
@@ -157,14 +163,29 @@ export function runOptions(d: Dynasty, heirloom?: RelicId): RunOptions {
   if (d.treasury) o.bonusGold = d.treasury * DYNASTY_RULES.treasuryGold;
   if (d.difficulty !== 'normal') o.difficulty = d.difficulty;
   if (d.die.join() !== DEFAULT_DIE.join()) o.die = [...d.die];
+  o.ruler = d.pick;
   return o;
+}
+
+/** Has the dynasty earned this ruler? */
+export function rulerOpen(d: Dynasty, r: RulerDef | undefined): boolean {
+  if (!r) return false;
+  const u = r.unlock;
+  return !u || ((u.wins === undefined || d.wins >= u.wins) && (u.night === undefined || d.bestNight + 1 >= u.night));
+}
+
+/** Rulers that a finished run just opened (were locked before, open after). */
+export function newlyOpened(before: Dynasty, after: Dynasty, content: Content): RulerDef[] {
+  return (content.rulers ?? []).filter((r) => !rulerOpen(before, r) && rulerOpen(after, r));
 }
 
 const NAMES = ['Aldric', 'Berengar', 'Cedric', 'Edmund', 'Godfrey', 'Leofric', 'Osric', 'Roderic', 'Theobald', 'Wulfric'];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 /** Flavor: "II. Berengar" style ruler title from the ruler count. */
-export function rulerName(d: Dynasty): string {
+export function rulerName(d: Dynasty, content?: Content): string {
   const i = d.ruler - 1;
+  const picked = content?.rulers?.find((r) => r.id === d.pick)?.name;
+  if (picked) return `${ROMAN[i] ?? i + 1}. ${picked}`;
   const name = NAMES[i % NAMES.length]!;
   const nth = Math.floor(i / NAMES.length);
   return `${ROMAN[nth] ?? nth + 1}. ${name}`;
