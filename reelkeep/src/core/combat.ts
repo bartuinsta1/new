@@ -360,12 +360,20 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       bus.emit({ type: 'enemyStole', eid: e.eid, gold });
       if (gold) bus.emit({ type: 'goldChanged', gold: s.gold, delta: -gold, reason: 'stolen' });
     } else {
-      // reaching the king: one blow, then the enemy is gone (a leak, like lives in a tower defense)
-      s.kingHp = Math.max(0, s.kingHp - def.kingDamage);
+      // reaching the king: one blow, then the enemy is gone (a leak, like lives in a tower defense).
+      // On the way it torches the newest standing house (lost tax, a ruin to mend).
+      const hurt = def.kingDamage;
+      let h = s.houses.length - 1;
+      while (h >= 0 && s.houses[h]! <= 0) h--;
+      if (h >= 0) {
+        s.houses[h]!--;
+        bus.emit({ type: 'houseHit', index: h, hp: s.houses[h]!, eid: e.eid });
+      }
+      s.kingHp = Math.max(0, s.kingHp - hurt);
       leaked.push(e);
-      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'king', damage: def.kingDamage });
-      bus.emit({ type: 'enemyLeaked', eid: e.eid, def: e.def, damage: def.kingDamage });
-      bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: def.kingDamage });
+      bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'king', damage: hurt });
+      bus.emit({ type: 'enemyLeaked', eid: e.eid, def: e.def, damage: hurt });
+      bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: hurt });
       if (s.kingHp === 0) return { nightOver: true, kingDead: true };
     }
   }

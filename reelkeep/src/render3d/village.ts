@@ -17,6 +17,8 @@ export interface GrowItem { obj: THREE.Object3D; night: number; label?: string }
 
 export interface Village {
   items: GrowItem[];
+  /** the procedural houses, in HOUSES order (hidden once the Blender kit arrives) */
+  houses: THREE.Object3D[];
   /** window panes: lit at night */
   windows: THREE.MeshBasicMaterial[];
   /** chimney tops (with the house that owns them) for smoke */
@@ -27,7 +29,7 @@ const WALLS = ['#e8dcc0', '#d8c4a0', '#cdb48c', '#e0d0b4'];
 const ROOFS = ['#b23a3a', '#8e2f4a', '#6f4826', '#9a4a2a', '#5f6a8a'];
 
 // [layout x, depth z, scale, night it appears]
-const HOUSES: [number, number, number, number][] = [
+export const HOUSES: [number, number, number, number][] = [
   // there from the first night: roofs over the curtain wall, a cottage by the king
   [330, -230, 1.5, 1], [395, -250, 1.5, 1], [478, -120, 1.1, 1],
   // the clearing beside the keep fills up; the farther ones show as the camera pulls back
@@ -38,7 +40,7 @@ const HOUSES: [number, number, number, number][] = [
 ]
 
 export function buildVillage(scene: THREE.Scene, d: VillageDeps): Village {
-  const v: Village = { items: [], windows: [], chimneys: [] };
+  const v: Village = { items: [], houses: [], windows: [], chimneys: [] };
   let seed = 77;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -49,6 +51,7 @@ export function buildVillage(scene: THREE.Scene, d: VillageDeps): Village {
     h.rotation.y = (rnd() - 0.5) * 0.5;
     scene.add(h);
     v.items.push({ obj: h, night, label: night > 1 ? 'Köye yeni bir ev kuruldu.' : undefined });
+    v.houses.push(h);
   });
 
   // bell tower (a small chapel) once the second act begins

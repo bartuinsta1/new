@@ -55,7 +55,7 @@ export function modifiers(relics: readonly RelicId[], reg: Registry): Modifiers 
  * 0 = common or rare, 1 = rare, 2 = legendary; short pools fill up from any rarity.
  */
 export function rollRelicChoices(rng: Rng, reg: Registry, owned: readonly RelicId[], n: number, grade = 0): RelicId[] {
-  const all = reg.content.relics.filter((r) => !r.odd && !owned.includes(r.id));
+  const all = reg.content.relics.filter((r) => !r.odd && !r.building && !owned.includes(r.id));
   const want = (r: (typeof all)[number]) => {
     const rar = r.rarity ?? 'common';
     return grade === 2 ? rar === 'legendary' : grade === 1 ? rar === 'rare' : rar !== 'legendary';
@@ -65,6 +65,14 @@ export function rollRelicChoices(rng: Rng, reg: Registry, owned: readonly RelicI
   const out: RelicId[] = [];
   while (out.length < n && first.length) out.push(first.splice(rng.int(first.length), 1)[0]!);
   while (out.length < n && rest.length) out.push(rest.splice(rng.int(rest.length), 1)[0]!);
+  return out;
+}
+
+/** Up to n village buildings not yet built. */
+export function rollBuildingChoices(rng: Rng, reg: Registry, built: readonly RelicId[], n: number): RelicId[] {
+  const left = reg.content.relics.filter((r) => r.building && !built.includes(r.id)).map((r) => r.id);
+  const out: RelicId[] = [];
+  while (out.length < n && left.length) out.push(left.splice(rng.int(left.length), 1)[0]!);
   return out;
 }
 

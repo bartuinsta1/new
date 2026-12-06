@@ -67,6 +67,11 @@ export type GameEvent =
   | { type: 'relicGained'; relic: RelicId }
   | { type: 'treasureRolled'; reels: string[]; golden: boolean; gem: 'common' | 'rare' | 'legendary'; reroll: boolean }
   | { type: 'treasureTaken'; reward: string; copies: number }
+  | { type: 'houseHit'; index: number; hp: number; eid: number }
+  | { type: 'houseBuilt'; index: number }
+  | { type: 'houseRepaired'; index: number; hp: number }
+  | { type: 'buildingsOffered'; choices: string[] }
+  | { type: 'buildingBuilt'; building: string }
   | { type: 'edictUsed'; edict: EdictId }
   | { type: 'commandRejected'; command: string; error: string };
 

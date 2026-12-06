@@ -212,6 +212,13 @@ düzenler.
 
 ## 4. Amaç: Köyü koru, büyüt
 
+> **Yapıldı (ilk hali):** köy 3 evle başlar, her kazanılan gece +1 ev (en çok 14). Evin 2 canı var:
+> sağlam → hasarlı → yanık (Blender modellerinin üç hali). Kapıdan sızan düşman en yeni ayakta evi
+> ateşe verir ve krala yine tam vurur (ev kalkan değil, kaybedilen vergi). Her 3 ayakta ev şafakta
+> 1 altın. ONAR: 3 altına en kötü ev bir kademe onarılır. Her 4 evde bir 3 binadan biri seçilir;
+> 9 bina rölik gibi etki eder ve köyde Blender modeliyle görünür. Ölçüm: köyle bot %55'e çıktı,
+> vergi ve bina sıklığı kısılıp II-III. perde gecelerine %5-8 can eklendi; şimdi ~%34.
+
 - **Evler:** Köy 3 evle başlar ve her kazanılan gecenin sabahı 1 ev büyür (şu anki görsel sistem).
   Her evin canı var (30).
 - **Sızan düşman:** Kapıyı geçip kaleye ulaşan düşman önce **en yakın evi yakar**, sonra krala vurur.
@@ -345,7 +352,7 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
    çark gösterisi ve alt panel; öğretici güncellemesi. Tuhaf birleşimler ve Efendinin replikleri.
 1. ✅ **Güç matematiği:** etiketler, 6 yeni birim, 3★ birleşme, düşman eğrisi. Testler ve bot dengesi.
 2. ✅ **Hazine Çarkı:** gece sonu sandık ve 1×3 çark, rölik nadirliği, şans birikmesi (Blender sandığı).
-3. **Köy:** ev canı, sızan düşmanın ev yakması, vergi, binalar.
+3. ✅ **Köy:** ev canı, sızan düşmanın ev yakması, vergi, onarım, binalar (Blender köyü).
 4. **Kuşatma senaryoları:** perde başında senaryo seçimi, önce hedefler ve kurallar, sonra köprü ve
    ikinci kapı düzenleri.
 5. **Hükümdarlar:** seçim ekranı, 6 hükümdar, kilitler.

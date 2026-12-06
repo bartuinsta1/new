@@ -130,6 +130,9 @@ export class Fx {
       if (e.reward === 'gold' || e.reward === 'heal' || e.reward === 'symbol' || e.reward === 'unit') this.flashScreen(e.copies >= 3 ? '#f2c84b' : '#c9a227', `${name}${e.copies > 1 ? ` ×${e.copies}` : ''}: ${treasureText(e.reward as TreasureSym, e.copies)}`);
       else if (e.reward === 'curse') this.say('Efendi: "Lanetini al. Ertesi sandık daha cömert olur."');
     });
+    bus.on('houseHit', (e) => this.say(e.hp === 0 ? 'Bir ev yanıp kül oldu!' : 'Sızan düşman bir evi ateşe verdi!'));
+    bus.on('buildingBuilt', (e) => this.flashScreen('#c9a227', `Köye ${game.reg.relic(e.building).name} kuruldu.`));
+    bus.on('houseRepaired', (e) => this.say(e.hp === 2 ? 'Ev onarıldı.' : 'Yanık ev yeniden çatıldı.'));
     bus.on('itemBought', (e) => this.say(`${game.reg.item(e.item).name} takıldı: ${game.reg.unit(game.unit(e.uid)?.def ?? 'archer').name}.`));
     bus.on('phaseChanged', (e) => { const lore = game.nightDef()?.lore; if (e.phase === 'day' && lore) this.say(lore); });
   }

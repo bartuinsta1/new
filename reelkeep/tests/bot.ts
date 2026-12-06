@@ -81,9 +81,22 @@ export function openChest(g: Game): void {
   g.dispatch({ type: 'takeTreasure', index: best.i });
 }
 
+const BUILDING_RANK = ['bld_forge', 'bld_archery', 'bld_market', 'bld_stable', 'bld_tavern', 'bld_well', 'bld_church', 'bld_watchtower', 'bld_graveyard'];
+
+/** Pick the highest-ranked village building; mend houses when there is gold to spare. */
+export function tendVillage(g: Game): void {
+  const c = g.state.buildingChoices;
+  if (c.length) {
+    const ranked = c.map((id, i) => ({ i, r: BUILDING_RANK.indexOf(id) })).sort((a, b) => a.r - b.r);
+    g.dispatch({ type: 'chooseBuilding', index: ranked[0]!.i });
+  }
+  while (g.state.gold >= 20 && g.state.houses.some((hp) => hp < 2) && g.dispatch({ type: 'repairHouse' }).ok);
+}
+
 export function playDay(g: Game, reserve = 0, useForge = true): void {
   openChest(g);
   chooseRelic(g);
+  tendVillage(g);
   if (useForge) { forge(g); shop(g); }
   const pickOdd = () => { if (g.state.oddChoice) g.dispatch({ type: 'pickOdd', index: g.state.oddsFound.length % 2 }); };
   for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {

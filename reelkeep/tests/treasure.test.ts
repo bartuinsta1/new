@@ -17,6 +17,7 @@ function afterFirstNight(boss = false) {
   g.state.units.push({ uid: 900, def: 'archer', tier: 3, slot: 'wall', hp: 9999, cd: 0, alive: true });
   g.dispatch({ type: 'startNight' });
   for (let i = 0; i < 2000 && g.state.phase === 'night'; i++) g.dispatch({ type: 'advance', ticks: 10 });
+  g.state.buildingChoices = []; // the village's building pick is tested in village.test.ts
   return g;
 }
 

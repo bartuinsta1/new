@@ -13,7 +13,7 @@ import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers
 import { setupAssault, stepAssault } from './assault';
 import { cascade, coinPay, countGrid, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
 import { createRegistry, type Registry } from './registry';
-import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
+import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
 import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, Slot, UnitInstance } from './types';
@@ -70,6 +70,9 @@ export class Game {
       relicChoices: [],
       oddChoice: null,
       treasure: null,
+      houses: Array.from({ length: b.houseStart }, () => 2),
+      buildings: [],
+      buildingChoices: [],
       crownPity: 0,
       treasureBoost: false,
       oddsFound: [],
@@ -129,7 +132,7 @@ export class Game {
 
   /** All relic effects folded together. */
   mods(): Modifiers {
-    return modifiers(this.state.relics, this.reg);
+    return modifiers([...this.state.relics, ...this.state.buildings], this.reg);
   }
 
   sealMax(): number {
@@ -245,6 +248,7 @@ export class Game {
     if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce bir rölik seç.');
     if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail('Önce tuhaf birleşimden birini seç.');
     if (s.treasure && blockedByChoice.includes(cmd.type)) return fail('Önce sandıktan bir ödül al.');
+    if (s.buildingChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce köy için bir bina seç.');
     switch (cmd.type) {
       case 'chooseRelic': {
         if (s.phase !== 'day') return fail('Rölik sadece gündüz seçilir.');
@@ -270,6 +274,33 @@ export class Game {
         s.treasureBoost = false;
         this.giveTreasure(sym, n);
         this.bus.emit({ type: 'treasureTaken', reward: sym, copies: n });
+        return OK;
+      }
+      case 'chooseBuilding': {
+        if (s.phase !== 'day') return fail('Bina sadece gündüz seçilir.');
+        if (s.treasure || s.relicChoices.length) return fail('Önce sandığı bitir.');
+        const id = s.buildingChoices[cmd.index];
+        if (!id) return fail('Böyle bir bina seçeneği yok.');
+        const before = { gate: this.gateMax(), king: this.kingMax() };
+        s.buildings.push(id);
+        s.buildingChoices = [];
+        s.gateHp += this.gateMax() - before.gate;
+        s.kingHp += this.kingMax() - before.king;
+        for (const u of s.units) u.hp = this.unitStats(u).maxHp;
+        this.bus.emit({ type: 'buildingBuilt', building: id });
+        return OK;
+      }
+      case 'repairHouse': {
+        if (s.phase !== 'day') return fail('Evler gündüz onarılır.');
+        // the worst house first: a burnt one is rebuilt to damaged, then mended
+        let i = -1;
+        s.houses.forEach((hp, k) => { if (hp < 2 && (i < 0 || hp < s.houses[i]!)) i = k; });
+        if (i < 0) return fail('Onarılacak ev yok.');
+        const price = this.balance.houseRepair;
+        if (s.gold < price) return fail(`Onarım ${price} altın.`);
+        this.addGold(-price, 'repair');
+        s.houses[i]!++;
+        this.bus.emit({ type: 'houseRepaired', index: i, hp: s.houses[i]! });
         return OK;
       }
       case 'rerollTreasure': {
@@ -734,6 +765,16 @@ export class Game {
     const dawnGold = this.mods().dawnGold;
     if (dawnGold) this.addGold(dawnGold, 'relic');
     if (this.synergy().halk >= 2) this.addGold(2, 'tax');
+    // the village pays its tax and, after a won night, grows by a house
+    const standing = s.houses.filter((hp) => hp > 0).length;
+    const tax = Math.floor(standing / b.taxHouses);
+    if (won && tax) this.addGold(tax, 'village');
+    let grew = false;
+    if (won && s.houses.length < b.houseMax) {
+      s.houses.push(2);
+      this.bus.emit({ type: 'houseBuilt', index: s.houses.length - 1 });
+      grew = s.houses.length % b.buildingEvery === 0;
+    }
     // odd units that charge interest
     const owed = s.units.filter((u) => u.slot !== 'bench').reduce((n, u) => n + (this.reg.unit(u.def).upkeepGold ?? 0), 0);
     if (owed) this.addGold(-Math.min(s.gold, owed), 'usury');
@@ -753,7 +794,7 @@ export class Game {
     s.night++;
     s.spinsToday = 0;
     if (s.night > this.totalNights() && !s.endless) return this.endRun('victory');
-    this.beginDay(won ? (golden ? 'golden' : 'plain') : false);
+    this.beginDay(won ? (golden ? 'golden' : 'plain') : false, grew);
   }
 
   /** Hazine Sandığı: fill the chest's reels (pity grows until a crown shows). */
@@ -810,7 +851,7 @@ export class Game {
     if (s.relicChoices.length) this.bus.emit({ type: 'relicsOffered', choices: [...s.relicChoices] });
   }
 
-  private beginDay(chest: false | 'plain' | 'golden' = false): void {
+  private beginDay(chest: false | 'plain' | 'golden' = false, grew = false): void {
     const s = this.state;
     s.phase = 'day';
     s.dieThrown = false;
@@ -824,6 +865,10 @@ export class Game {
     if (chest) {
       s.treasure = { reels: [], golden: chest === 'golden', rerolls: 0 };
       this.rollTreasureReels(s.treasure, false);
+    }
+    if (grew) {
+      s.buildingChoices = rollBuildingChoices(this.rng, this.reg, s.buildings, 3);
+      if (s.buildingChoices.length) this.bus.emit({ type: 'buildingsOffered', choices: [...s.buildingChoices] });
     }
   }
 

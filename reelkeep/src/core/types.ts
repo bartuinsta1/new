@@ -259,7 +259,12 @@ export interface Balance {
   itemPriceAct: number; // item prices grow by this fraction every act
   itemReroll: number; // gold to restock the stall
   atkPerHp: number;
-  assaultKingDamage: number; // what a failed Hücum costs the king (never his last heart) // a night's enemy attack grows by this share of its hp multiplier above 1
+  assaultKingDamage: number;
+  houseStart: number; // houses the village starts with
+  houseMax: number; // the village never grows past this
+  houseRepair: number; // gold per hp point to mend a house
+  taxHouses: number; // every this many standing houses pay 1 gold at dawn
+  buildingEvery: number; // a building choice each time the village reaches a multiple of this // what a failed Hücum costs the king (never his last heart) // a night's enemy attack grows by this share of its hp multiplier above 1
   endlessGrowth: number; // extra enemy hp per endless night
   healRadius: number; // px around a healer enemy
   /** Anti-stall: after this many seconds enemies grow stronger every second, so no night lasts forever. */
@@ -293,6 +298,8 @@ export interface RelicDef {
   sprite: SpriteKey;
   /** only granted by an odd pairing, never offered at dawn */
   odd?: boolean;
+  /** a village building (chosen as the village grows), never offered as a relic */
+  building?: boolean;
   /** Hazine Sandığı rarity; missing = common */
   rarity?: 'common' | 'rare' | 'legendary';
 }
@@ -436,6 +443,12 @@ export interface RunState {
   relicChoices: RelicId[];
   /** An odd pairing waiting for the player's pick (blocks like relicChoices). */
   oddChoice: string | null;
+  /** The village: one entry per house, its hp (2 intact, 1 damaged, 0 burnt). */
+  houses: number[];
+  /** village buildings standing (relic-like effects) */
+  buildings: RelicId[];
+  /** Non-empty = the village grew: pick a building (blocks like relicChoices). */
+  buildingChoices: RelicId[];
   /** Hazine Sandığı waiting at dawn: take one of its three rewards (blocks like relicChoices). */
   treasure: Treasure | null;
   /** chests opened since the last crown (each makes the next crown likelier) */
@@ -492,6 +505,8 @@ export type Command =
   | { type: 'gamble' }
   | { type: 'pickOdd'; index: number }
   | { type: 'takeTreasure'; index: number }
+  | { type: 'chooseBuilding'; index: number }
+  | { type: 'repairHouse' }
   | { type: 'rerollTreasure' }
   | { type: 'continueEndless' };
 

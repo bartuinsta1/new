@@ -11,6 +11,7 @@ import kitUrl from '../assets/models/ruins_kit.glb?inline';
 import dieUrl from '../assets/models/die_altar.glb?inline';
 import fortsUrl from '../assets/models/forts_kit.glb?inline';
 import chestUrl from '../assets/models/treasure_chest.glb?inline';
+import villageUrl from '../assets/models/village_kit.glb?inline';
 
 export const KIT_SCALE = 20;
 
@@ -49,12 +50,12 @@ async function parse(url: string): Promise<THREE.Group> {
 }
 
 export async function loadRuins(ramp: THREE.Texture): Promise<RuinsKit> {
-  const [kit, die, forts, chest] = await Promise.all([parse(kitUrl), parse(dieUrl), parse(fortsUrl), parse(chestUrl)]);
+  const [kit, die, forts, chest, village] = await Promise.all([parse(kitUrl), parse(dieUrl), parse(fortsUrl), parse(chestUrl), parse(villageUrl)]);
   const body = new THREE.MeshToonMaterial({ color: '#ffffff', vertexColors: true, gradientMap: ramp });
   const ink = outlineMat(0.03);
   const glows: THREE.MeshBasicMaterial[] = [];
   const pieces = new Map<string, THREE.Object3D>();
-  for (const root of [kit, die, forts, chest]) {
+  for (const root of [kit, die, forts, chest, village]) {
     const meshes: THREE.Mesh[] = [];
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
     meshes.forEach((m) => {

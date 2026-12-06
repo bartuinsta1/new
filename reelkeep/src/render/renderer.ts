@@ -13,7 +13,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -22,6 +22,18 @@ import { blotches, uiClock, diamond, divider, dots, flourishTitle, heart, hoverA
 import { FONT, font } from './draw';
 import { dealCard, easeBack, easeOut, shownFor, slideIn } from './motion';
 import { copies, gem, rerollPrice, TREASURE, TREASURE_ORDER, treasureText } from '../core/treasure';
+
+/** A tiny house: roof and walls, for the village chip. */
+function houseGlyph(x: CanvasRenderingContext2D, cx: number, by: number, color: string) {
+  x.save();
+  x.fillStyle = U.ink;
+  x.beginPath(); x.moveTo(cx - 5, by - 4); x.lineTo(cx, by - 9); x.lineTo(cx + 5, by - 4); x.closePath(); x.fill();
+  x.fillRect(cx - 4, by - 5, 8, 6);
+  x.fillStyle = color;
+  x.beginPath(); x.moveTo(cx - 4, by - 4.5); x.lineTo(cx, by - 8); x.lineTo(cx + 4, by - 4.5); x.closePath(); x.fill();
+  x.fillRect(cx - 3, by - 4, 6, 4);
+  x.restore();
+}
 
 const RARITY_COLOR = { common: '#b9b3c9', rare: '#b07cf0', legendary: '#f2c84b' } as const;
 const RARITY_NAME = { common: 'SIRADAN', rare: 'NADİR', legendary: 'EFSANE' } as const;
@@ -76,14 +88,16 @@ export class Renderer {
     x.restore();
     this.panel(ui);
     this.fx.reel.drawFlyers(x, ui.time);
-    this.hud();
+    this.hud(ui);
     const forgeOn = ui.forgeOpen && this.game.state.phase === 'day';
     const relicOn = this.game.state.relicChoices.length > 0 && this.game.state.phase === 'day';
     if (forgeOn) this.forge(ui); else shownFor('forge', false);
     if (relicOn) this.relicChoice(ui); else shownFor('relics', false);
     const chestOn = !!this.game.state.treasure && this.game.state.phase === 'day' && !relicOn;
     if (chestOn) this.treasure(ui); else shownFor('chest', false);
-    const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !chestOn && !this.fx.reel.busy();
+    const bldOn = this.game.state.buildingChoices.length > 0 && this.game.state.phase === 'day' && !relicOn && !chestOn;
+    if (bldOn) this.relicChoice(ui, this.game.state.buildingChoices, 'Köy Büyüdü · Bir Bina Seç', 'buildings'); else shownFor('buildings', false);
+    const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn && !this.fx.reel.busy();
     if (oddOn) this.oddChoice(ui); else shownFor('odd', false);
     this.relicTooltip(ui);
     this.overlays(ui);
@@ -401,16 +415,40 @@ export class Renderer {
     drawButton(this.ctx, r, text, enabled, ui, color, size, opts);
   }
 
+  // ---------- Village ----------
+
+  /** Top right, under the relics: houses standing, the dawn tax, and a mend button by day. */
+  private villageChip(ui: UiState) {
+    const x = this.ctx;
+    const s = this.game.state;
+    const b = this.game.balance;
+    const r = villageRect(s.relics.length);
+    const up = s.houses.filter((hp) => hp > 0).length;
+    const hurt = s.houses.some((hp) => hp < 2);
+    x.save();
+    x.fillStyle = 'rgba(11,8,12,0.55)';
+    x.beginPath(); x.roundRect(r.x, r.y, r.w, r.h, 3); x.fill();
+    x.restore();
+    houseGlyph(x, r.x + 7, r.y + 9, up < s.houses.length ? U.red : U.cream);
+    shadowText(x, `KÖY ${up}/${s.houses.length}`, r.x + 14, r.y + 9, up < s.houses.length ? '#e8a08a' : U.cream, font(6.5));
+    shadowText(x, `vergi +${Math.floor(up / b.taxHouses)}`, r.x + r.w - 4, r.y + 9, U.gold, font(6), 'right');
+    s.buildings.forEach((id, i) => drawSprite(x, this.game.reg.relic(id).sprite, r.x + 2 + i * 11, r.y + r.h + 1, 9, 9));
+    if (s.phase === 'day' && hurt) {
+      const rr = repairRect(s.relics.length, s.buildings.length);
+      this.button(rr, `ONAR · ${b.houseRepair} altın`, s.gold >= b.houseRepair && !s.treasure && !s.buildingChoices.length, ui, C.p!, 6, { sub: '' });
+    }
+  }
+
   // ---------- Relics ----------
 
-  private relicChoice(ui: UiState) {
+  private relicChoice(ui: UiState, ids = this.game.state.relicChoices, title = 'Sandıktan Rölik · Birini Seç', key = 'relics') {
     const x = this.ctx;
-    const t = shownFor('relics', true);
+    const t = shownFor(key, true);
     x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
     x.save(); slideIn(x, t, 'top', 30);
-    flourishTitle(x, 'Şafak Söktü · Bir Rölik Seç', W / 2, 32, 11);
+    flourishTitle(x, title, W / 2, 32, 11);
     x.restore();
-    this.game.state.relicChoices.forEach((id, j) => {
+    ids.forEach((id, j) => {
       const def = this.game.reg.relic(id);
       const base = relicCardRect(j);
       x.save();
@@ -429,7 +467,9 @@ export class Renderer {
       x.restore();
       socket(x, r.x + r.w / 2, r.y + 26, 15, a);
       drawSprite(x, def.sprite, r.x + r.w / 2 - 10, r.y + 16, 20, 20);
-      shadowText(x, def.name, r.x + r.w / 2, r.y + 57, U.cream, font(9), 'center');
+      shadowText(x, def.name, r.x + r.w / 2, r.y + 57, def.rarity ? RARITY_COLOR[def.rarity] : U.cream, font(9), 'center');
+      if (def.rarity && def.rarity !== 'common') shadowText(x, RARITY_NAME[def.rarity], r.x + r.w / 2, r.y + 46, RARITY_COLOR[def.rarity], font(6), 'center');
+      if (def.building) shadowText(x, 'KÖY BİNASI', r.x + r.w / 2, r.y + 46, U.gold, font(6), 'center');
       dots(x, r.x + 30, r.x + r.w - 30, r.y + 62);
       this.wrap(def.desc, r.x + r.w / 2, r.y + 74, r.w - 22, 9, U.creamDim, 7);
       prompt(x, { x: r.x + 34, y: r.y + r.h - 19, w: r.w - 68, h: 13 }, 'Seç', hov, `relic${j}`);
@@ -564,6 +604,20 @@ export class Renderer {
 
   private relicTooltip(ui: UiState) {
     const s = this.game.state;
+    const vr = villageRect(s.relics.length);
+    if (inRect({ ...vr, h: vr.h + (s.buildings.length ? 12 : 0) }, ui.hoverX, ui.hoverY)) {
+      const b = this.game.balance;
+      const burnt = s.houses.filter((hp) => hp === 0).length, dmg = s.houses.filter((hp) => hp === 1).length;
+      const lines = [
+        `Her kazanılan gece köye bir ev eklenir; her ${b.taxHouses} ayakta ev şafakta 1 altın vergi verir.`,
+        'Kapıdan sızan düşman önce bir evi yakar, sonra krala vurur.',
+        `Her ${b.buildingEvery} evde bir köy binası seçilir.`,
+      ];
+      if (dmg || burnt) lines.push(`Hasarlı ${dmg}, yanık ${burnt}: ONAR ile ${b.houseRepair} altına bir kademe onarılır.`);
+      for (const id of s.buildings) { const d = this.game.reg.relic(id); lines.push(`${d.name}: ${d.desc}`); }
+      this.plate({ title: 'Köy', lines, color: 'gold' }, ui.hoverX, ui.hoverY);
+      return;
+    }
     const i = s.relics.findIndex((_, k) => inRect(relicIconRect(k), ui.hoverX, ui.hoverY));
     if (i < 0) return;
     const def = this.game.reg.relic(s.relics[i]!);
@@ -652,7 +706,7 @@ export class Renderer {
 
   // ---------- HUD + overlays ----------
 
-  private hud() {
+  private hud(ui: UiState) {
     const x = this.ctx;
     const s = this.game.state;
     const g = this.game;
@@ -696,6 +750,8 @@ export class Renderer {
       slot(x, r, 0);
       drawSprite(x, g.reg.relic(id).sprite, r.x + 1, r.y + 1, 10, 10);
     });
+
+    this.villageChip(ui);
 
     // objectives: who comes tonight (day) / how many are left (night)
     const rows = this.preview();
@@ -930,7 +986,7 @@ export class Renderer {
       }
     }
     // first-run hint: parchment prompt ribbon under the night title
-    if (ui.hint && !equipId && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && !s.treasure && (s.phase === 'day' || s.phase === 'night')) {
+    if (ui.hint && !equipId && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && !s.treasure && !s.buildingChoices.length && (s.phase === 'day' || s.phase === 'night')) {
       x.font = font(7);
       const w = Math.ceil(x.measureText(ui.hint).width) + 30;
       const hx = Math.round(W / 2 - w / 2);

@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { KingDie } from './kingdie';
 import { KIT_SCALE, loadRuins, type RuinsKit } from './ruins';
-import { buildVillage, type GrowItem, type Village } from './village';
+import { buildVillage, HOUSES, type GrowItem, type Village } from './village';
 import {
   BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, EffectComposer, EffectPass, HueSaturationEffect,
   NoiseEffect, RenderPass, VignetteEffect, BlendFunction,
@@ -462,6 +462,10 @@ export class World3D {
   private fortThemes: Record<string, THREE.Group> = {};
   private fortLook = 'raider';
   private chest?: THREE.Group;
+  /** Blender village: per house slot its three looks (index = hp: burnt, damaged, intact) */
+  private kitHouses: THREE.Object3D[][] = [];
+  private houseShown: number[] = [];
+  private kitBuildings = new Map<string, THREE.Object3D>();
   /** seconds since the chest landed (-1 = gone), since it was taken (-1 = still open) */
   private chestT = -1;
   private chestGone = -1;
@@ -720,6 +724,72 @@ export class World3D {
     this.growDirty = true;
     this.applyForts(kit);
     this.buildChest(kit);
+    this.applyVillage(kit);
+  }
+
+  /** The Blender houses replace the plain ones; which look shows follows each house's hp. */
+  private applyVillage(kit: RuinsKit) {
+    const v = this.village;
+    if (!v) return;
+    const old = new Set(v.houses);
+    this.growth = this.growth.filter((it) => !old.has(it.obj));
+    v.houses.forEach((h) => (h.visible = false));
+    const ground = (sx: number, z: number) => this.at(sx, GROUND_Y, z).setY(this.groundY);
+    HOUSES.forEach(([sx, z, sc], i) => {
+      const kind = ['a', 'b', 'c'][i % 3]!;
+      const looks = ['burnt', 'damaged', 'intact'].map((st) => {
+        const p = kit.piece(`house_${kind}_${st}`);
+        p.scale.setScalar(KIT_SCALE * 0.62 * sc);
+        p.position.copy(ground(sx, z));
+        p.rotation.y = ((i * 37) % 10) / 20 - 0.25;
+        p.visible = false;
+        this.scene.add(p);
+        return p;
+      });
+      this.kitHouses.push(looks);
+    });
+    const SPOTS: [number, number][] = [[420, -200], [215, -250], [520, -215], [578, -100], [360, -268], [486, -232], [150, -252], [588, -180], [440, -262]];
+    for (const def of this.game.reg.content.relics.filter((r) => r.building)) {
+      const p = kit.piece(def.id);
+      p.scale.setScalar(KIT_SCALE * 0.7);
+      p.visible = false;
+      this.scene.add(p);
+      this.kitBuildings.set(def.id, p);
+    }
+    this.villageSpots = SPOTS.map(([sx, z]) => ground(sx, z));
+    this.houseShown = [];
+  }
+
+  private villageSpots: THREE.Vector3[] = [];
+
+  /** Houses follow their hp (a new one pops in); buildings stand where they were built, in build order. */
+  private updateVillage() {
+    if (!this.kitHouses.length) return;
+    const s = this.game.state;
+    this.kitHouses.forEach((looks, i) => {
+      const hp = s.houses[i];
+      const prev = this.houseShown[i];
+      looks.forEach((o, k) => (o.visible = hp === k));
+      if (hp !== undefined && prev === undefined && this.houseShown.length && s.night > 1) {
+        const o = looks[hp]!;
+        o.userData.base ??= o.scale.clone();
+        this.pops.push({ obj: o, t0: this.now, base: o.userData.base });
+        o.scale.setScalar(0.001);
+        this.later(0.25, () => this.burst(o.position.clone().add(new THREE.Vector3(0, 4, 0)), ['#c9b8a0', '#e8dcc0', '#8a7a6a'], 14, { speed: 26, grav: 40, size: 2.4 }));
+      }
+      this.houseShown[i] = hp as number;
+    });
+    if (!this.houseShown.length) this.houseShown = [...s.houses];
+    for (const [id, o] of this.kitBuildings) {
+      const k = s.buildings.indexOf(id);
+      o.visible = k >= 0;
+      if (k >= 0) o.position.copy(this.villageSpots[k % this.villageSpots.length]!);
+    }
+  }
+
+  private housePos(i: number): THREE.Vector3 | null {
+    const looks = this.kitHouses[i];
+    return looks ? looks[2]!.position.clone() : null;
   }
 
   /** The three Blender forts replace the plain palisade; the act picks which one stands. */
@@ -1387,6 +1457,22 @@ export class World3D {
       if (role === 'melee') this.later(at, land);
       else this.later(at, () => this.shoot(role === 'splash' ? 'boulder' : 'arrow', this.handPos(a), gate, role === 'splash' ? 0.5 : 0.22, role === 'splash' ? 30 : 6, land));
     });
+    on('houseHit', (e) => {
+      const p = this.housePos(e.index);
+      if (!p) return;
+      this.burst(p.clone().setY(p.y + 20), ['#ff7a2a', '#ffb347', '#e0483a', '#3a2a2a'], 40, { speed: 35, grav: -20, size: 3.2, life: 1.6 });
+      this.kick = Math.max(this.kick, 0.25);
+    });
+    on('buildingBuilt', (e) => {
+      const o = this.kitBuildings.get(e.building);
+      if (!o) return;
+      this.later(0.05, () => {
+        o.userData.base ??= o.scale.clone();
+        this.pops.push({ obj: o, t0: this.now, base: o.userData.base });
+        o.scale.setScalar(0.001);
+        this.burst(o.position.clone().add(new THREE.Vector3(0, 6, 0)), ['#f2c84b', '#c9b8a0', '#e8dcc0'], 24, { speed: 30, grav: 40, size: 2.6 });
+      });
+    });
     on('treasureRolled', (e) => this.chestOpen(e.gem, e.golden, e.reroll));
     on('treasureTaken', (e) => {
       if (!this.chest) return;
@@ -1775,6 +1861,7 @@ export class World3D {
     this.syncActors(dt);
     this.updateFort(dt);
     this.updateChest(dt);
+    this.updateVillage();
     this.animateActors(dt, ui);
     this.updateProjectiles(dt);
     this.kingDie?.update(dt);

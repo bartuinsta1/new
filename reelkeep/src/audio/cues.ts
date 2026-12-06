@@ -75,6 +75,11 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'relicGained': return 'relicPick';
     case 'treasureRolled': return 'relic';
     case 'treasureTaken': return 'relicPick';
+    case 'houseHit': return 'gateBroken';
+    case 'houseBuilt': return 'relicPick';
+    case 'houseRepaired': return 'relicPick';
+    case 'buildingsOffered': return 'relic';
+    case 'buildingBuilt': return 'relicPick';
     case 'edictUsed': return 'edict';
     case 'commandRejected': return 'error';
   }

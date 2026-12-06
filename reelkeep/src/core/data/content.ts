@@ -255,7 +255,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'rat', count: 8, start: 8, every: 3 },
     { enemy: 'skeleton', count: 4, start: 15, every: 6 },
   ] },
-  { id: 'n9', name: 'Köprü Altında', act: 2, hpMult: 3.25, groups: [
+  { id: 'n9', name: 'Köprü Altında', act: 2, hpMult: 3.45, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 0.9 },
     { enemy: 'troll', count: 2, start: 6, every: 9 },
     { enemy: 'man_at_arms', count: 6, start: 4, every: 2 },
@@ -264,7 +264,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'thief', count: 3, start: 12, every: 4 },
     { enemy: 'sapper', count: 3, start: 9, every: 4 },
   ] },
-  { id: 'n10', name: 'Kuşatma: Veba Anası', act: 2, hpMult: 4.0, groups: [
+  { id: 'n10', name: 'Kuşatma: Veba Anası', act: 2, hpMult: 4.2, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1 },
     { enemy: 'rat', count: 10, start: 3, every: 1 },
     { enemy: 'ghost', count: 3, start: 6, every: 4 },
@@ -273,14 +273,14 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'plague_mother', count: 1, start: 14, every: 1 },
   ] },
   // ---- Perde III · Kara Şövalye
-  { id: 'n11', name: 'Sancaklar Kararıyor', act: 3, hpMult: 3.1, groups: [
+  { id: 'n11', name: 'Sancaklar Kararıyor', act: 3, hpMult: 3.3, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 0.9 },
     { enemy: 'shieldwall', count: 4, start: 3, every: 4 },
     { enemy: 'crossbow', count: 8, start: 5, every: 1.8 },
     { enemy: 'lancer', count: 5, start: 8, every: 3 },
     { enemy: 'standard', count: 2, start: 6, every: 8 },
   ] },
-  { id: 'n12', name: 'Gölgeler ve Devler', act: 3, hpMult: 3.2, groups: [
+  { id: 'n12', name: 'Gölgeler ve Devler', act: 3, hpMult: 3.4, groups: [
     { enemy: 'man_at_arms', count: 8, start: 2, every: 2 },
     { enemy: 'assassin', count: 5, start: 6, every: 3 },
     { enemy: 'ogre', count: 2, start: 8, every: 10 },
@@ -295,7 +295,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'lancer', count: 3, start: 10, every: 8 },
     { enemy: 'berserker', count: 2, start: 18, every: 8 },
   ] },
-  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 2.8, groups: [
+  { id: 'n14', name: 'Son Nöbet', act: 3, hpMult: 3.0, groups: [
     { enemy: 'shieldwall', count: 6, start: 2, every: 3 },
     { enemy: 'crossbow', count: 6, start: 5, every: 1.8 },
     { enemy: 'berserker', count: 4, start: 4, every: 2.5 },
@@ -304,7 +304,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'assassin', count: 3, start: 12, every: 3 },
     { enemy: 'witch', count: 1, start: 14, every: 1 },
   ] },
-  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 3.0, groups: [
+  { id: 'n15', name: 'Kuşatma: Kara Şövalye', act: 3, hpMult: 3.25, groups: [
     { enemy: 'man_at_arms', count: 8, start: 2, every: 2 },
     { enemy: 'shieldwall', count: 3, start: 3, every: 5 },
     { enemy: 'crossbow', count: 6, start: 5, every: 2 },
@@ -358,6 +358,19 @@ export const RELICS: RelicDef[] = [
   { id: 'saints_choir', name: 'Azizler Korosu', desc: 'İyileştirme +%100, kral +8 can.', effects: [{ type: 'roleStat', role: 'healer', stat: 'atk', amount: 1 }, { type: 'kingHp', amount: 8 }], sprite: 'relic.beads', rarity: 'legendary' },
   { id: 'black_steel', name: 'Kara Çelik', desc: 'Tüm yakın dövüşçüler +%40 saldırı, kapıdakiler +%40 can.', effects: [{ type: 'roleStat', role: 'melee', stat: 'atk', amount: 0.4 }, { type: 'zoneStat', zone: 'gate', stat: 'hp', amount: 0.4 }], sprite: 'sym.sword', rarity: 'legendary' },
   { id: 'iron_discipline', name: 'Demir Disiplin', desc: 'Yakın dövüşçüler +%25 saldırı ve can.', effects: [{ type: 'roleStat', role: 'melee', stat: 'atk', amount: 0.25 }, { type: 'roleStat', role: 'melee', stat: 'hp', amount: 0.25 }], sprite: 'sym.sword', rarity: 'rare' },
+];
+
+/** Village buildings: chosen when the village grows; folded into the modifiers like relics. */
+export const BUILDINGS: RelicDef[] = [
+  { id: 'bld_forge', name: 'Demirhane', desc: 'Yakın dövüşçüler +%20 saldırı.', effects: [{ type: 'roleStat', role: 'melee', stat: 'atk', amount: 0.2 }], sprite: 'sym.sword', building: true },
+  { id: 'bld_church', name: 'Kilise', desc: 'İyileştirme +%40, kral +3 can.', effects: [{ type: 'roleStat', role: 'healer', stat: 'atk', amount: 0.4 }, { type: 'kingHp', amount: 3 }], sprite: 'sym.cross', building: true },
+  { id: 'bld_stable', name: 'Ahır', desc: 'Kapıdakiler +%25 can.', effects: [{ type: 'zoneStat', zone: 'gate', stat: 'hp', amount: 0.25 }], sprite: 'sym.shield', building: true },
+  { id: 'bld_archery', name: 'Ok Atölyesi', desc: 'Surdakiler +%20 saldırı, kuledekiler +15 menzil.', effects: [{ type: 'zoneStat', zone: 'wall', stat: 'atk', amount: 0.2 }, { type: 'zoneStat', zone: 'tower', stat: 'range', amount: 15 }], sprite: 'sym.bow', building: true },
+  { id: 'bld_tavern', name: 'Meyhane', desc: 'Çevirme 1 altın ucuz.', effects: [{ type: 'spinDiscount', amount: 1 }], sprite: 'relic.horn', building: true },
+  { id: 'bld_market', name: 'Pazar Yeri', desc: 'Her şafak +3 altın.', effects: [{ type: 'dawnGold', amount: 3 }], sprite: 'sym.coin', building: true },
+  { id: 'bld_graveyard', name: 'Mezarlık', desc: 'Lanetin düşmana etkisi %30 azalır.', effects: [{ type: 'curseWard', amount: 0.3 }], sprite: 'sym.skull', building: true },
+  { id: 'bld_well', name: 'Kuyu', desc: 'Kapı canı +%25.', effects: [{ type: 'gateHp', amount: 0.25 }], sprite: 'relic.cauldron', building: true },
+  { id: 'bld_watchtower', name: 'Gözcü Kulesi', desc: 'Kulede +1 yuva.', effects: [{ type: 'zoneCapacity', zone: 'tower', amount: 1 }], sprite: 'relic.flag', building: true },
 ];
 
 export const EDICTS: EdictDef[] = [
@@ -415,6 +428,11 @@ export const BALANCE: Balance = {
   gildWeight: 1.5,
   minPoolSize: 6,
   relicChoices: 3,
+  houseStart: 3,
+  houseMax: 14,
+  houseRepair: 3,
+  taxHouses: 3,
+  buildingEvery: 4,
   endlessGrowth: 0.15,
   healRadius: 30,
   enrageAfter: 120,
@@ -435,7 +453,7 @@ export const DEFAULT_CONTENT: Content = {
   units: UNITS,
   enemies: ENEMIES,
   nights: NIGHTS,
-  relics: RELICS,
+  relics: [...RELICS, ...BUILDINGS],
   oddPairs: ODD_PAIRS,
   edicts: EDICTS,
   items: ITEMS,

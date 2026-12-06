@@ -39,6 +39,9 @@ export const treasureCardRect = (j: number): Rect => ({ x: 70 + j * 116, y: 96, 
 export const BTN_TREASURE_REROLL: Rect = { x: W / 2 + 48, y: 70, w: 112, h: 15 };
 export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 40, w: 140, h: 112 });
 /** Owned relics: a row under the edict ribbon, top right (fills right to left, 8 per row). */
+/** Village chip (top right, under the relic rows) and its mend button (under the building icons). */
+export const villageRect = (relics: number): Rect => ({ x: W - 98, y: 21 + Math.max(1, Math.ceil(relics / 8)) * 13, w: 96, h: 12 });
+export const repairRect = (relics: number, buildings: number): Rect => ({ x: W - 98, y: villageRect(relics).y + (buildings ? 26 : 14), w: 70, h: 12 });
 export const relicIconRect = (i: number): Rect => ({ x: W - 20 - (i % 8) * 13, y: 20 + Math.floor(i / 8) * 13, w: 12, h: 12 });
 
 // ---- Blacksmith overlay (covers the scene during the day)
