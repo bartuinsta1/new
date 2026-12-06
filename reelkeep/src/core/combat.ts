@@ -11,7 +11,7 @@ import type { EventBus } from './events';
 import type { Registry } from './registry';
 import type { EnemyDef, EnemyInstance, RunState, UnitInstance, ZoneId } from './types';
 import type { Modifiers } from './relics';
-import { effectiveStats, wornDef, zoneAura } from './units';
+import { effectiveStats, gearOf, wornDef, zoneAura } from './units';
 import { scenarioOf, scenarioSpeed } from './scenario';
 import { synergy } from './synergy';
 
@@ -88,7 +88,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     }
     if (u.stunUntil !== undefined && s.tick < u.stunUntil) continue;
     const def = wornDef(reg, u, syn);
-    const gear = u.item ? reg.item(u.item) : undefined;
+    const gear = gearOf(reg, u);
     if (def.role === 'support') continue; // banners only lift the others
     const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
     const lifted = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
@@ -343,7 +343,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       const u = target!.unit;
       hurtUnit(u, dmg);
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
-      const gear = u.item ? reg.item(u.item) : undefined;
+      const gear = gearOf(reg, u);
       if (gear?.thorns && !def.ranged) e.hp -= Math.max(1, Math.round(dmg * gear.thorns));
       if (def.stun && u.alive && !gear?.ward) { u.stunUntil = s.tick + Math.round(def.stun * TICKS_PER_SECOND); bus.emit({ type: 'unitStunned', uid: u.uid, seconds: def.stun }); }
       if (def.poison && u.alive && !gear?.ward) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };

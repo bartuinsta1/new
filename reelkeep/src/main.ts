@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -213,7 +213,8 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   ui.forgeOpen = false;
   (window as unknown as { __game: Game }).__game = game;
   sceneZoom.s = zoomForNight(game.state.night);
-  (window as unknown as { __world?: unknown }).__world = world;
+  (window as unknown as { __world?: unknown; __fx?: Fx }).__world = world;
+  (window as unknown as { __fx?: Fx }).__fx = fx;
   fx.say(debug ? 'Bug kaydı yeniden oynatıldı.' : mode === 'resume' ? 'Kaldığın yerden devam.' : 'Çarkı çevir, birimleri kaleye yerleştir.');
 }
 
@@ -364,6 +365,22 @@ canvas.addEventListener('click', (e) => {
     if (j !== undefined) game.dispatch({ type: 'pickOdd', index: j });
     return;
   }
+  if (s.phase === 'day' && s.promotion && p.y < SCENE_H) {
+    const j = s.promotion.options.findIndex((_, k) => inRect(scenarioCardRect(k), p.x, p.y));
+    if (j >= 0) game.dispatch({ type: 'promote', index: j });
+    return;
+  }
+  if (s.phase === 'day' && ui.absorb) {
+    const a = ui.absorb;
+    const k = [0, 1, 2].find((i) => inRect(absorbBtnRect(i), p.x, p.y));
+    if (k === 0 || k === 1) {
+      if (game.dispatch({ type: 'absorb', from: a.from, into: a.into, mode: k === 0 ? 'trait' : 'level' }).ok) { ui.absorb = null; ui.selected = a.into; }
+      return;
+    }
+    ui.absorb = null;
+    if (k === 2) ui.selected = a.into;
+    return;
+  }
   if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
     const j = s.relicChoices.findIndex((_, k) => inRect(relicCardRect(k), p.x, p.y));
     if (j >= 0) game.dispatch({ type: 'chooseRelic', index: j });
@@ -421,6 +438,9 @@ canvas.addEventListener('click', (e) => {
     return;
   }
   if (target?.uid === ui.selected) return void (ui.selected = null);
+  // unit onto unit by day: offer Emdirme (with "just select" as the third choice)
+  const modal = s.relicChoices.length || s.treasure || s.buildingChoices.length || s.scenarioChoices.length || s.oddChoice || s.promotion;
+  if (target && s.phase === 'day' && !modal) return void (ui.absorb = { from: ui.selected, into: target.uid });
   if (target) return void (ui.selected = target.uid);
   if (game.dispatch({ type: 'place', uid: ui.selected, slot: hit.slot }).ok) ui.selected = null;
 });
@@ -475,6 +495,8 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: 'edict' });
   else if (e.key === 'z' || e.key === 'Z') game.dispatch({ type: 'throwDie' });
   else if ((e.key === 'k' || e.key === 'K') && !fx.reel.busy() && fx.gamble.age > 0.9) game.dispatch({ type: 'gamble' });
+  else if (['1', '2'].includes(e.key) && game.state.promotion && !game.state.relicChoices.length && !game.state.treasure) game.dispatch({ type: 'promote', index: Number(e.key) - 1 });
+  else if (e.key === 'Escape' && ui.absorb) ui.absorb = null;
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
   else if (['1', '2'].includes(e.key) && game.state.scenarioChoices.length && !game.state.treasure && !game.state.relicChoices.length && !game.state.buildingChoices.length) game.dispatch({ type: 'chooseScenario', index: Number(e.key) - 1 });
   else if (['1', '2', '3'].includes(e.key) && game.state.buildingChoices.length && !game.state.treasure) game.dispatch({ type: 'chooseBuilding', index: Number(e.key) - 1 });

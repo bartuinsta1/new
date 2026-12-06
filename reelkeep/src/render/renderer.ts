@@ -13,7 +13,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -59,6 +59,8 @@ export interface UiState {
   volume: number;
   /** End screen: Kader Zarı inheritance (offers, and the symbol carved once chosen) */
   inherit?: { offers: string[]; done: string | null; die: string[] };
+  /** Emdirme prompt: give `from` up into `into` */
+  absorb?: { from: number; into: number } | null;
 }
 
 export class Renderer {
@@ -101,6 +103,10 @@ export class Renderer {
     if (scenOn) this.scenarioChoice(ui); else shownFor('scenario', false);
     const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn && !scenOn && !this.fx.reel.busy();
     if (oddOn) this.oddChoice(ui); else shownFor('odd', false);
+    const promoOn = !!this.game.state.promotion && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn && !scenOn && !oddOn;
+    if (promoOn) this.promotionChoice(ui); else shownFor('promo', false);
+    const absorbOn = !!ui.absorb && this.game.state.phase === 'day' && !promoOn;
+    if (absorbOn) this.absorbPrompt(ui); else shownFor('absorb', false);
     this.relicTooltip(ui);
     this.overlays(ui);
   }
@@ -305,7 +311,7 @@ export class Renderer {
     for (let i = 0; i < 9; i++) diamond(x, 24 + i * 54, SCENE_H + 1.5, i === 4 ? 3 : 2, i === 4 ? U.red : U.cream, U.ink, 0.8);
 
     // reel (the reel show reveals the spin column by column)
-    panel(x, { x: 4, y: 162, w: 100, h: 104 });
+    this.fx.reel.drawCabinet(x, { x: 4, y: 163, w: 100, h: 102 }, ui.time);
     this.fx.reel.drawReel(x, ui.time);
 
     // info column
@@ -457,6 +463,94 @@ export class Renderer {
       line('KURAL', def.rule, '#e8a08a');
       line('ÖDÜL', def.reward, '#9fd88a');
       prompt(x, { x: r.x + 38, y: r.y + r.h - 15, w: r.w - 76, h: 11 }, `Seç · ${j + 1}`, hov, `scen${j}`);
+      x.restore();
+    });
+  }
+
+  // ---------- Emdirme and Sınıf ----------
+
+  /** Unit → unit: give the first one up. İz (+1 level) or power (+2 levels), or just select. */
+  private absorbPrompt(ui: UiState) {
+    const x = this.ctx;
+    const g = this.game;
+    const a = ui.absorb!;
+    const from = g.unit(a.from), into = g.unit(a.into);
+    if (!from || !into) return;
+    const t = shownFor('absorb', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.2) * 0.6; this.veil(); x.restore();
+    x.save(); slideIn(x, t, 'top', 16);
+    const r = ABSORB_PANEL;
+    panel(x, r);
+    const fn = g.reg.unit(from.def).name, inn = g.reg.unit(into.def).name;
+    flourishTitle(x, 'Emdir', W / 2, r.y + 14, 10);
+    x.textAlign = 'center';
+    shadowText(x, `${fn} gider, ${inn} güçlenir (Sv.${into.lvl ?? 1}).`, W / 2, r.y + 30, U.cream, font(7));
+    const tr = [...(from.traits ?? [])].sort((p, q) => q.lv - p.lv)[0];
+    const td = tr ? g.reg.content.traits?.find((d) => d.id === tr.id) : undefined;
+    shadowText(x, td ? `Kurbanın izi: ${td.name}${tr!.lv > 1 ? ' II' : ''} · ${td.desc}` : 'Kurbanın izi yok.', W / 2, r.y + 42, U.creamDim, font(6.5));
+    const opts: { label: string; sub: string; mode?: 'trait' | 'level' }[] = [
+      { label: 'İZİNİ AL', sub: '', mode: 'trait' },
+      { label: 'GÜCÜNÜ AL', sub: '', mode: 'level' },
+      { label: 'SADECE SEÇ', sub: 'emdirmeden' },
+    ];
+    opts.forEach((o, k) => {
+      const b = absorbBtnRect(k);
+      let ok = true;
+      if (o.mode) {
+        const p = g.absorbPlan(a.from, a.into, o.mode);
+        if ('error' in p) { ok = false; o.sub = p.error; }
+        else o.sub = `Sv.${into.lvl ?? 1} → Sv.${p.lvl}${p.trait ? ` · ${g.reg.content.traits?.find((d) => d.id === p.trait!.id)?.name ?? ''}${p.trait.lv > 1 ? ' II' : ''}` : ''}`;
+      }
+      this.button(b, o.label, ok, ui, o.mode === 'trait' ? C.p! : o.mode ? C.r! : C.n!, 7);
+      shadowText(x, o.sub, b.x + b.w / 2, b.y - 3, ok ? U.creamDim : U.redHi, font(5.5));
+    });
+    x.textAlign = 'left';
+    x.restore();
+  }
+
+  /** Level 5: two class cards for the unit's role. */
+  private promotionChoice(ui: UiState) {
+    const x = this.ctx;
+    const g = this.game;
+    const p = g.state.promotion!;
+    const u = g.unit(p.uid);
+    if (!u) return;
+    const t = shownFor('promo', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
+    x.save(); slideIn(x, t, 'top', 30);
+    flourishTitle(x, `${g.reg.unit(u.def).name} Sv.5 · Sınıfını Seç`, W / 2, 26, 11);
+    x.restore();
+    const before = g.unitStats(u);
+    p.options.forEach((id, j) => {
+      const c = g.reg.content.classes!.find((d) => d.id === id)!;
+      const base = scenarioCardRect(j);
+      x.save();
+      if (!dealCard(x, t, 0.12 + j * 0.12, base.x + base.w / 2, base.y + base.h / 2)) return void x.restore();
+      const hov = inRect(base, ui.hoverX, ui.hoverY);
+      const k = hoverAmt(`promo:${j}`, hov);
+      const r = { ...base, y: base.y - Math.round(k * 3) };
+      x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(r.x + 3, r.y + 4, r.w, r.h);
+      x.fillStyle = U.ink; x.fillRect(r.x, r.y, r.w, r.h);
+      x.fillStyle = U.night; x.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+      x.strokeStyle = k > 0.05 ? U.gold : U.line; x.lineWidth = 1 + k * 2;
+      x.strokeRect(r.x + 3.5, r.y + 3.5, r.w - 7, r.h - 7);
+      x.lineWidth = 1;
+      this.unit(u, r.x + 10, r.y + 8, ui);
+      shadowText(x, c.name, r.x + 34, r.y + 18, U.cream, font(10));
+      shadowText(x, c.tag.toUpperCase(), r.x + 34, r.y + 28, U.gold, font(6));
+      let y = this.wrapLeft(c.desc, r.x + 9, r.y + 44, r.w - 18, 8, U.creamDim, 6.5) + 4;
+      // stat arrows: what changes against today
+      const after = g.unitStats({ ...u, cls: id });
+      const row = (label: string, a: number, b: number) => {
+        const d = b - a;
+        shadowText(x, `${label} ${b}`, r.x + 9, y, U.cream, font(7));
+        if (d) shadowText(x, d > 0 ? `▲ +${d}` : `▼ ${d}`, r.x + 70, y, d > 0 ? U.green : U.redHi, font(7));
+        y += 9;
+      };
+      row('Can', before.maxHp, after.maxHp);
+      row('Saldırı', before.atk, after.atk);
+      row('Menzil', before.range, after.range);
+      prompt(x, { x: r.x + 38, y: r.y + r.h - 15, w: r.w - 76, h: 11 }, `Seç · ${j + 1}`, hov, `promo${j}`);
       x.restore();
     });
   }
@@ -969,7 +1063,7 @@ export class Renderer {
 
   private tooltip(ui: UiState) {
     const s = this.game.state;
-    if (ui.forgeOpen || s.relicChoices.length || (s.phase !== 'day' && s.phase !== 'night')) return;
+    if (ui.forgeOpen || s.relicChoices.length || ui.absorb || s.promotion || (s.phase !== 'day' && s.phase !== 'night')) return;
     if (this.fx.reel.busy() && ui.hoverY > SCENE_H && ui.hoverX < 104) return;
     const info = this.hoverInfo(ui);
     if (info) this.plate(info, ui.hoverX, ui.hoverY);
@@ -1005,7 +1099,7 @@ export class Renderer {
       x.globalAlpha = 1;
     }
     // selected unit: item-info plate, bottom left of the scene
-    if (ui.selected !== null && s.phase === 'day' && !ui.forgeOpen && !s.relicChoices.length) {
+    if (ui.selected !== null && s.phase === 'day' && !ui.forgeOpen && !s.relicChoices.length && !ui.absorb && !s.promotion) {
       const u = this.game.unit(ui.selected);
       if (u) {
         const def = this.game.reg.unit(u.def);

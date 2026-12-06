@@ -21,6 +21,9 @@ export type GameEvent =
   | { type: 'unitSummoned'; uid: number; def: UnitId; tier: number; source: 'grid' | 'odd' }
   | { type: 'unitAutoSold'; def: UnitId; tier: number; gold: number }
   | { type: 'unitMerged'; uid: number; def: UnitId; tier: number; consumed: number[] }
+  | { type: 'unitAbsorbed'; uid: number; from: number; mode: 'trait' | 'level'; lvl: number; trait?: string; traitLv?: number }
+  | { type: 'promotionOffered'; uid: number; options: string[] }
+  | { type: 'unitPromoted'; uid: number; cls: string }
   | { type: 'unitPlaced'; uid: number; from: Slot; to: Slot }
   | { type: 'unitSold'; uid: number; gold: number }
   | { type: 'goldChanged'; gold: number; delta: number; reason: string }

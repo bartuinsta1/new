@@ -2,6 +2,7 @@
 // Pure: the renderer shows these as tooltips, tests check them. Turkish copy.
 
 import { TAGS } from './synergy';
+import { XP_AT, xpOf } from './units';
 import type { Game } from './game';
 import type { EnemyId, NightDef, SymbolId, UnitInstance, UnitRole, ZoneId } from './types';
 import { ZONES } from './types';
@@ -27,6 +28,10 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   const def = g.reg.unit(u.def);
   const st = g.unitStats(u);
   const lines: string[] = [];
+  const cls = u.cls ? g.reg.content.classes?.find((c) => c.id === u.cls) : undefined;
+  const lvl = u.lvl ?? 1;
+  const next = XP_AT[lvl];
+  lines.push(`Sv.${lvl}${next !== undefined ? ` (${xpOf(u)}/${next} XP)` : ' · en yüksek'}${cls ? ` · ${cls.name} (${cls.tag})` : ''}`);
   lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? ' · kahraman' : ''}${def.tags ? ' · ' + [...new Set(def.tags)].map((t) => TAGS[t].name).join(', ') : ''}`);
   const perSec = (10 / st.cooldown).toFixed(1);
   const verb = def.role === 'healer' ? 'iyileştirme' : 'hasar';
@@ -42,7 +47,13 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   if (def.auraAll) lines.push('Etkisi her bölgeye ulaşır.');
   if (def.killGrow && u.kills) lines.push(`Öldürdüğü: ${Math.min(10, u.kills)} (+%${Math.round(def.killGrow * Math.min(10, u.kills) * 100)} saldırı)`);
   if (def.quirk) lines.push(def.quirk);
-  if (u.item) { const it = g.reg.item(u.item); lines.push(`Eşya: ${it.name} — ${it.desc}`); }
+  for (const t of u.traits ?? []) {
+    const d = g.reg.content.traits?.find((x) => x.id === t.id);
+    if (d) lines.push(`İz: ${d.name}${t.lv > 1 ? ' II' : ''}: ${d.desc}${t.lv > 1 ? ' (iki kat)' : ''}`);
+  }
+  if (cls) lines.push(`Sınıf: ${cls.desc}`);
+  if (u.item) { const it = g.reg.item(u.item); lines.push(`Eşya: ${it.name}: ${it.desc}`); }
+
   if (u.slot !== 'bench' && !st.active) lines.push('Burada savaşamaz!');
   if (u.slot === 'bench') lines.push('Yedekte: savaşmaz.');
   lines.push(`Satış: ${(g.balance.sellValue[u.tier] ?? 0) + (u.item ? Math.floor(g.reg.item(u.item).price / 2) : 0)} altın`);

@@ -47,6 +47,9 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'unitSummoned': return 'summon';
     case 'unitAutoSold': return 'sell';
     case 'unitMerged': return 'merge';
+    case 'unitAbsorbed': return 'merge';
+    case 'promotionOffered': return 'relic';
+    case 'unitPromoted': return 'relicPick';
     case 'unitPlaced': return 'place';
     case 'unitSold': return 'sell';
     case 'goldChanged': return e.delta > 0 && e.reason !== 'bounty' && e.reason !== 'sell' ? 'coin' : null;

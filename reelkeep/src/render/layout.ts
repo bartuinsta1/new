@@ -179,3 +179,7 @@ export function fromSceneSpace(px: number, py: number): { x: number; y: number }
   const s = sceneZoom.s;
   return { x: ZOOM_C.x + (px - ZOOM_C.x) * s, y: ZOOM_C.y + (py - ZOOM_C.y) * s };
 }
+
+// Emdirme prompt: unit → unit, two ways to give one up plus "just select"
+export const ABSORB_PANEL: Rect = { x: W / 2 - 124, y: 36, w: 248, h: 96 };
+export const absorbBtnRect = (k: number): Rect => ({ x: W / 2 - 118 + k * 80, y: 108, w: 76, h: 18 });

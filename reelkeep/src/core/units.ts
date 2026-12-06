@@ -3,7 +3,68 @@
 import type { Registry } from './registry';
 import { withSynergy, type Synergy } from './synergy';
 import { NO_MODS, type Modifiers } from './relics';
-import type { Balance, RunState, Slot, UnitDef, UnitInstance } from './types';
+import type { Balance, ClassDef, GearPatch, RunState, Slot, TraitDef, UnitDef, UnitInstance } from './types';
+
+/** Emdirme: the highest level; reaching it offers a class. */
+export const MAX_LVL = 5;
+/** hp and attack gained per level above 1 */
+export const LVL_BONUS = 0.08;
+/** Emdirme XP needed for each level (index = level - 1): each level asks a little more */
+export const XP_AT = [0, 1, 3, 6, 10];
+
+export function levelFor(xp: number): number {
+  let l = 1;
+  while (l < MAX_LVL && xp >= XP_AT[l]!) l++;
+  return l;
+}
+
+/** a unit's XP (old saves and hand-made units carry only a level) */
+export function xpOf(u: Pick<UnitInstance, 'xp' | 'lvl'>): number {
+  return u.xp ?? XP_AT[Math.min(MAX_LVL, u.lvl ?? 1) - 1]!;
+}
+
+/** İz slots open with level: 1, then 2 at level 3, 3 at level 5. */
+export function traitSlots(lvl: number): number {
+  return lvl >= 5 ? 3 : lvl >= 3 ? 2 : 1;
+}
+
+export function traitDef(reg: Registry, id: string): TraitDef | undefined {
+  return reg.content.traits?.find((t) => t.id === id);
+}
+
+export function classDef(reg: Registry, id: string | undefined): ClassDef | undefined {
+  return id ? reg.content.classes?.find((c) => c.id === id) : undefined;
+}
+
+/** Item, İz and class folded into one patch: what combat reads for lifesteal, thorns, ward, bounty… */
+export function gearOf(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'traits' | 'cls'>): GearPatch | undefined {
+  const role = reg.unit(u.def).role;
+  const parts: { p: GearPatch; k: number }[] = [];
+  if (u.item) {
+    const it = reg.item(u.item);
+    if (!it.roles || it.roles.includes(role)) parts.push({ p: it, k: 1 });
+  }
+  for (const t of u.traits ?? []) {
+    const d = traitDef(reg, t.id);
+    if (d) parts.push({ p: d, k: t.lv });
+  }
+  const c = classDef(reg, u.cls);
+  if (c) parts.push({ p: c, k: 1 });
+  if (!parts.length) return undefined;
+  const g: GearPatch = {};
+  const add = (key: 'hp' | 'atk' | 'range' | 'haste' | 'slow' | 'knockback' | 'pierce' | 'lifesteal' | 'thorns' | 'bounty', v: number | undefined, k: number) => {
+    if (v) g[key] = (g[key] ?? 0) + v * k;
+  };
+  for (const { p, k } of parts) {
+    add('hp', p.hp, k); add('atk', p.atk, k); add('range', p.range, k); add('haste', p.haste, k);
+    add('slow', p.slow, k); add('knockback', p.knockback, k); add('pierce', p.pierce, k);
+    add('lifesteal', p.lifesteal, k); add('thorns', p.thorns, k); add('bounty', p.bounty, k);
+    if (p.holy) g.holy = true;
+    if (p.ward) g.ward = true;
+  }
+  if (g.slow) g.slow = Math.min(0.6, g.slow);
+  return g;
+}
 
 export interface EffectiveStats {
   maxHp: number;
@@ -18,21 +79,26 @@ export interface EffectiveStats {
 export const KILL_GROW_CAP = 10;
 
 /** A unit's def as worn: its Pazar item folded in (base hp/atk scaled, range and quirks added). */
-export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item'>, syn?: Synergy): UnitDef {
+export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'lvl' | 'traits' | 'cls'>, syn?: Synergy): UnitDef {
   const def = syn ? withSynergy(reg.unit(u.def), syn) : reg.unit(u.def);
-  if (!u.item) return def;
-  const it = reg.item(u.item);
-  if (it.roles && !it.roles.includes(def.role)) return def;
+  const lv = 1 + LVL_BONUS * (Math.min(MAX_LVL, u.lvl ?? 1) - 1);
+  const it = gearOf(reg, u);
+  const c = classDef(reg, u.cls);
+  if (!it && lv === 1) return def;
+  if (!it) return { ...def, hp: def.hp * lv, atk: def.atk * lv };
   return {
     ...def,
-    hp: def.hp * (1 + (it.hp ?? 0)),
-    atk: def.atk * (1 + (it.atk ?? 0)),
+    hp: def.hp * lv * (1 + (it.hp ?? 0)),
+    atk: def.atk * lv * (1 + (it.atk ?? 0)),
     range: def.range + (it.range ?? 0),
     cooldown: Math.max(4, Math.round(def.cooldown * (1 - (it.haste ?? 0)))),
     slow: Math.max(def.slow ?? 0, it.slow ?? 0) || undefined,
     knockback: Math.max(def.knockback ?? 0, it.knockback ?? 0) || undefined,
     holy: def.holy || it.holy,
     pierce: it.pierce ? (def.pierce ?? 1) + it.pierce : def.pierce,
+    killGrow: (def.killGrow ?? 0) + (c?.killGrow ?? 0) || undefined,
+    aura: def.aura && c?.auraMult ? def.aura * c.auraMult : def.aura,
+    auraAll: def.auraAll || c?.auraAll,
   };
 }
 
@@ -65,9 +131,11 @@ export function zoneAura(units: readonly UnitInstance[], slot: Slot, reg: Regist
   let a = 0;
   for (const u of units) {
     if (u.slot === 'bench' || !u.alive) continue;
-    const d = reg.unit(u.def);
-    if (u.slot !== slot && !d.auraAll) continue;
-    if (d.role === 'support' && d.aura) a += d.aura * u.tier;
+    const base = reg.unit(u.def);
+    if (base.role !== 'support' || !base.aura) continue;
+    const c = classDef(reg, u.cls);
+    if (u.slot !== slot && !base.auraAll && !c?.auraAll) continue;
+    a += base.aura * (c?.auraMult ?? 1) * u.tier;
   }
   return a * (1 + m.auraBoost);
 }

@@ -93,7 +93,25 @@ export function tendVillage(g: Game): void {
   while (g.state.gold >= 20 && g.state.houses.some((hp) => hp < 2) && g.dispatch({ type: 'repairHouse' }).ok);
 }
 
+/** Sınıf: always the first option (the hard-hitting one). */
+export function promote(g: Game): void {
+  for (let i = 0; i < 10 && g.state.promotion; i++) g.dispatch({ type: 'promote', index: 0 });
+}
+
+/** Emdirme: bench leftovers feed the strongest placed unit below level 5 (İz first, else levels). */
+export function feed(g: Game): void {
+  for (const u of g.state.units.filter((x) => x.slot === 'bench')) {
+    const target = g.state.units
+      .filter((x) => x.slot !== 'bench' && (x.lvl ?? 1) < 5)
+      .sort((a, b) => b.tier - a.tier || (b.lvl ?? 1) - (a.lvl ?? 1))[0];
+    if (!target) return;
+    if (!g.dispatch({ type: 'absorb', from: u.uid, into: target.uid, mode: 'trait' }).ok) g.dispatch({ type: 'absorb', from: u.uid, into: target.uid, mode: 'level' });
+    promote(g);
+  }
+}
+
 export function playDay(g: Game, reserve = 0, useForge = true): void {
+  promote(g);
   chooseRelic(g);
   openChest(g);
   chooseRelic(g);
@@ -102,13 +120,20 @@ export function playDay(g: Game, reserve = 0, useForge = true): void {
   const pickOdd = () => { if (g.state.oddChoice) g.dispatch({ type: 'pickOdd', index: g.state.oddsFound.length % 2 }); };
   for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {
     pickOdd();
+    promote(g);
     if (!g.dispatch({ type: 'spin' }).ok) break;
   }
   // a Curse Storm's free spins must be played out before night
-  for (let i = 0; i < 100 && g.state.storm; i++) { pickOdd(); g.dispatch({ type: 'spin' }); }
+  for (let i = 0; i < 100 && g.state.storm; i++) { pickOdd(); promote(g); g.dispatch({ type: 'spin' }); }
   pickOdd();
+  promote(g);
   placeAll(g);
+  if (FEED) feed(g);
 }
+
+/** sims can switch Emdirme off to compare */
+export let FEED = true;
+export function setFeed(on: boolean): void { FEED = on; }
 
 function placeAll(g: Game): void {
   const bench = () => g.state.units.filter((u) => u.slot === 'bench').sort((a, b) => b.tier - a.tier);

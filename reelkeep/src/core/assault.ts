@@ -13,7 +13,7 @@ import type { Registry } from './registry';
 import type { Modifiers } from './relics';
 import { synergy } from './synergy';
 import type { EnemyInstance, NightDef, RunState, UnitInstance } from './types';
-import { effectiveStats, wornDef, zoneAura } from './units';
+import { effectiveStats, gearOf, wornDef, zoneAura } from './units';
 
 const DT = 1 / TICKS_PER_SECOND;
 /** Where the fort's gate stands, and where its guards and archers wait. */
@@ -98,7 +98,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     if (u.poison) { if (s.tick < u.poison.until) hurtUnit(u, u.poison.perTick); else u.poison = undefined; if (!u.alive) continue; }
     if (u.stunUntil !== undefined && s.tick < u.stunUntil) continue;
     const def = wornDef(reg, u, syn);
-    const gear = u.item ? reg.item(u.item) : undefined;
+    const gear = gearOf(reg, u);
     const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
     const atk0 = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
     const atk = s.tick < s.buff.untilTick ? Math.round(atk0 * (1 + s.buff.atk)) : atk0;
@@ -200,7 +200,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     const u = near.u;
     hurtUnit(u, dmg);
     bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'unit', uid: u.uid, damage: dmg });
-    const gear = u.item ? reg.item(u.item) : undefined;
+    const gear = gearOf(reg, u);
     if (gear?.thorns && !def.ranged) e.hp -= Math.max(1, Math.round(dmg * gear.thorns));
     if (def.stun && u.alive && !gear?.ward) { u.stunUntil = s.tick + Math.round(def.stun * TICKS_PER_SECOND); bus.emit({ type: 'unitStunned', uid: u.uid, seconds: def.stun }); }
     if (def.poison && u.alive && !gear?.ward) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };

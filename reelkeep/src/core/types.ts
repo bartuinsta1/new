@@ -84,6 +84,47 @@ export interface UnitDef {
 }
 
 /** Gear sold at the Pazar: worn by one unit, it bends how that unit fights. */
+/** The stat patch an item, an İz (trait) or a class lays on a unit. */
+export interface GearPatch {
+  hp?: number;
+  atk?: number;
+  range?: number;
+  haste?: number;
+  slow?: number;
+  knockback?: number;
+  holy?: boolean;
+  pierce?: number;
+  lifesteal?: number;
+  thorns?: number;
+  ward?: boolean;
+  bounty?: number;
+}
+
+/** İz: a small ability a unit is born with; inherited through Emdirme, it stacks to II. */
+export interface TraitDef extends GearPatch {
+  id: string;
+  name: string;
+  desc: string;
+  /** only units of these roles roll or can take it (all if omitted) */
+  roles?: UnitRole[];
+}
+
+/** Sınıf: what a unit becomes at level 5 (two choices per role). */
+export interface ClassDef extends GearPatch {
+  id: string;
+  name: string;
+  /** one-word style tag shown under the name */
+  tag: string;
+  role: UnitRole;
+  desc: string;
+  /** support: aura multiplied by this */
+  auraMult?: number;
+  /** support: the aura lifts every zone */
+  auraAll?: boolean;
+  /** attack +this fraction per kill (capped like killGrow) */
+  killGrow?: number;
+}
+
 export interface ItemDef {
   id: ItemId;
   name: string;
@@ -379,6 +420,8 @@ export interface Content {
   oddPairs: OddPairDef[];
   edicts: EdictDef[];
   items: ItemDef[];
+  traits?: TraitDef[];
+  classes?: ClassDef[];
   balance: Balance;
 }
 
@@ -398,6 +441,14 @@ export interface UnitInstance {
   kills?: number;
   /** the Pazar item it wears */
   item?: ItemId;
+  /** level 1..5 (Emdirme raises it); missing = 1 */
+  lvl?: number;
+  /** Emdirme XP (sets the level) */
+  xp?: number;
+  /** İz: inherited abilities, each at level I or II */
+  traits?: { id: string; lv: number }[];
+  /** chosen class at level 5 */
+  cls?: string;
   /** already rose again tonight (Kutsal 6) */
   revived?: boolean;
   /** Hücum: where it stands on the march */
@@ -488,6 +539,8 @@ export interface RunState {
   relicChoices: RelicId[];
   /** An odd pairing waiting for the player's pick (blocks like relicChoices). */
   oddChoice: string | null;
+  /** a unit reached level 5: pick its class (blocks like relicChoices) */
+  promotion?: { uid: number; options: string[] } | null;
   /** The village: one entry per house, its hp (2 intact, 1 damaged, 0 burnt). */
   houses: number[];
   /** village buildings standing (relic-like effects) */
@@ -562,6 +615,8 @@ export type Command =
   | { type: 'chooseScenario'; index: number }
   | { type: 'repairHouse' }
   | { type: 'rerollTreasure' }
-  | { type: 'continueEndless' };
+  | { type: 'continueEndless' }
+  | { type: 'absorb'; from: number; into: number; mode: 'trait' | 'level' }
+  | { type: 'promote'; index: number };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

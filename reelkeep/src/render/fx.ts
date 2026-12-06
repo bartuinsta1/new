@@ -68,6 +68,21 @@ export class Fx {
       const p = this.unitPos(e.uid);
       if (p) this.text(p.x + 7, p.y - 4, `★${e.tier}`, '#f2d45c', 1.2);
     });
+    bus.on('unitAbsorbed', (e) => {
+      this.pop.set(e.uid, 0);
+      const p = this.unitPos(e.uid);
+      if (p) {
+        this.burst(p.x + 6, p.y + 6, ['#b07cf0', '#c89cf0', '#f2d45c'], 16);
+        this.text(p.x + 7, p.y - 4, `Sv.${e.lvl}`, '#c89cf0', 1.3);
+      }
+      const t = e.trait ? game.reg.content.traits?.find((d) => d.id === e.trait) : undefined;
+      this.say(t ? `Emdirildi: ${t.name}${(e.traitLv ?? 1) > 1 ? ' II' : ''} izi geçti, Sv.${e.lvl}.` : `Emdirildi: Sv.${e.lvl}.`);
+    });
+    bus.on('unitPromoted', (e) => {
+      const c = game.reg.content.classes?.find((d) => d.id === e.cls);
+      const u = game.unit(e.uid);
+      if (c && u) this.flashScreen('#f2c84b', `${game.reg.unit(u.def).name} artık ${c.name}!`);
+    });
     bus.on('unitAutoSold', () => this.say('Yedek dolu: birim kaçtı.'));
     bus.on('goldChanged', (e) => {
       if (e.reason === 'bounty' || e.delta === 0 || e.reason === 'coins' || e.reason === 'coinLine') return; // coins fly to the purse instead

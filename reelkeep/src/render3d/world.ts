@@ -1544,6 +1544,14 @@ export class World3D {
       } else { this.pendingPop.add(e.uid); this.pendingMood.set(e.uid, 'grow'); }
     });
     on('unitPlaced', (e) => this.pendingPop.add(e.uid));
+    // Emdirme: a violet swirl and a grow; Sınıf: a golden pillar
+    for (const kind of ['unitAbsorbed', 'unitPromoted'] as const) on(kind, (e) => {
+      const a = this.actors.get(`u${e.uid}`);
+      if (!a) return;
+      const promo = kind === 'unitPromoted';
+      this.burst(a.pos.clone().add(new THREE.Vector3(0, 8, 0)), promo ? ['#f2d45c', '#fff2b0', '#ffffff'] : ['#b07cf0', '#c89cf0', '#e8dcc0'], promo ? 40 : 22, { speed: promo ? 30 : 20, grav: promo ? -20 : 10, glow: true, size: 2.4 });
+      this.growMoment(a);
+    });
     on('gateBroken', () => {
       const p = this.gateDoor.position.clone();
       const h = this.gateDoor.geometry.parameters.height, w = this.gateDoor.geometry.parameters.width;

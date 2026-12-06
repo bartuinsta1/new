@@ -25,9 +25,11 @@ const PITCH = REEL.cell + REEL.gap;
 const GRID_W = COLS * PITCH - REEL.gap;
 const GRID_H = ROWS * PITCH - REEL.gap;
 const SYM = 13; // symbol sprite size inside a cell
-const OUT = 0.14; // old grid drops away
-const COL_LAG = 0.06; // each column lands a little after the one before
-const FALL = 0.26; // a column's fall
+const OUT = 0.05; // the reel lurches before it runs
+const COL_LAG = 0.1; // each column stops a little after the one before
+const FALL = 0.42; // how long the first column spins
+const SETTLE = 0.34; // a stopped column rocks back and forth (git gel) for this long
+const STRIP = 1100; // px/s the symbols race past while spinning
 const TEASE = 0.7; // extra time the last column brakes when a storm is one crown away
 const STRIKE_GAP = 0.22;
 const GLOW = 0.34; // winners glow
@@ -38,7 +40,7 @@ const DIE_FLY = 0.55;
 interface Flight { uid: number; from: Rect; at: number; dur: number; to: { x: number; y: number } | null; key: string; landed: boolean }
 interface Coin { from: { x: number; y: number }; at: number; dur: number; value: number; landed: boolean }
 interface Won { symbol: string; points: number; mult: number; runes: number[] }
-interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; color: string }
+interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; color: string; g?: number; size?: number; star?: boolean }
 
 export class ReelShow {
   /** seconds since the last spin */
@@ -76,6 +78,9 @@ export class ReelShow {
   heat = 0;
   /** x shake of the whole reel (near miss, storm) */
   shake = 0;
+  /** a win's glow over the grid, 1 → 0 */
+  private winGlow = 0;
+  private winPower = 0;
   jackpot = 0;
   play: (cue: CueId) => void = () => {};
   flash: (color: string, text: string) => void = () => {};
@@ -169,8 +174,11 @@ export class ReelShow {
     // anticipation: a storm is one crown away once the first five columns have landed
     const crownsEarly = first.filter((s, i) => s === 'crown' && i % COLS < COLS - 1).length;
     this.tease = !this.storm && crownsEarly === b.stormCrowns - 1;
-    this.landed = OUT + (COLS - 1) * COL_LAG + FALL + (this.tease ? TEASE : 0);
-    for (let c = 0; c < COLS; c++) this.cue(this.colLand(c), 'reelStop');
+    this.landed = OUT + (COLS - 1) * COL_LAG + FALL + (this.tease ? TEASE : 0) + SETTLE * 0.6;
+    for (let c = 0; c < COLS; c++) {
+      this.cue(this.colLand(c), 'reelStop');
+      this.at(this.colLand(c), () => this.thud(c));
+    }
     if (this.tease) this.cue(OUT + (COLS - 2) * COL_LAG + FALL, 'tease');
 
     // the king's runes strike, one after another
@@ -191,6 +199,10 @@ export class ReelShow {
     });
     this.tallyAt = t + 0.08;
     const T = this.tallyAt;
+    // a good spin: the cabinet spits sparks, more for bigger wins
+    const units = this.flights.length, mult = Math.max(0, ...this.won.map((w) => w.mult));
+    const power = units + (this.pendingGold > 0 ? 1 : 0) + (mult >= 5 ? 3 : mult > 1 ? 1 : 0) + Math.max(0, this.tumbleAt.length - 1) + (this.stormBegins ? 4 : 0);
+    if (power > 0) this.at(T, () => this.celebrate(power));
 
     // runes that won fly into their omen's tally; the others crack
     const wonRunes = this.won.flatMap((w) => w.runes);
@@ -273,11 +285,50 @@ export class ReelShow {
   private at(at: number, f: () => void) { this.events.push({ at, f }); }
   private colLand(c: number) { return OUT + c * COL_LAG + FALL + (this.tease && c === COLS - 1 ? TEASE : 0); }
 
+  /** A column slams to a stop: a puff of cursed dust under it. */
+  private thud(c: number) {
+    const cx = REEL.x + c * PITCH + REEL.cell / 2, by = REEL.y + GRID_H;
+    for (let k = 0; k < 5; k++) this.ember(cx + (Math.random() - 0.5) * REEL.cell, by - 1, k % 2 ? '#8b6aa8' : '#c9b8e0', -10 - Math.random() * 20, 0.35, 1.4);
+  }
+
+  /** Curse embers: small, slow, floating up (negative gravity) */
+  private ember(x: number, y: number, color: string, vy = -18, life = 0.9, size = 1.2) {
+    this.sparks.push({ x, y, vx: (Math.random() - 0.5) * 10, vy, age: 0, life: life * (0.7 + Math.random() * 0.6), color, g: -12, size });
+  }
+
+  /** A win: sparks burst from the cabinet, a ring for the big ones. */
+  private celebrate(power: number) {
+    const cx = REEL.x + GRID_W / 2, cy = REEL.y + GRID_H / 2;
+    const n = Math.min(90, 16 + power * 10);
+    this.winGlow = 1; this.winPower = Math.min(10, power);
+    const gold = ['#e9b949', '#fff2b0', '#f3e9d2'];
+    const curse = ['#b07cf0', '#e0394a', '#c89cf0'];
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, sp = 20 + Math.random() * (30 + power * 5);
+      const col = (k % 3 === 0 ? curse : gold)[k % 3]!;
+      this.sparks.push({ x: cx + Math.cos(a) * 14, y: cy + Math.sin(a) * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, age: 0, life: 0.8 + Math.random() * 0.7, color: col, size: 2 + Math.random() * 1.8, g: 70, star: k % 4 === 0 });
+    }
+    if (power >= 4) {
+      // a ring of fire around the frame
+      for (let k = 0; k < 40; k++) {
+        const u = k / 40;
+        const per = 2 * (GRID_W + GRID_H);
+        let d = u * per, px: number, py: number;
+        if (d < GRID_W) { px = REEL.x + d; py = REEL.y - 2; }
+        else if ((d -= GRID_W) < GRID_H) { px = REEL.x + GRID_W + 1; py = REEL.y + d; }
+        else if ((d -= GRID_H) < GRID_W) { px = REEL.x + GRID_W - d; py = REEL.y + GRID_H + 1; }
+        else { d -= GRID_W; px = REEL.x - 2; py = REEL.y + GRID_H - d; }
+        this.ember(px, py, k % 2 ? '#b07cf0' : '#ffd36b', -25 - Math.random() * 25, 0.8, 1.8);
+      }
+      this.shake = Math.max(this.shake, 0.25);
+    }
+  }
+
   private burstCell(i: number, symbol: string) {
     const r = reelCellRect(i);
     const kind = this.game.reg.symbol(symbol).kind;
-    const colors = kind === 'gold' ? ['#e9b949', '#fff2b0'] : ['#f3e9d2', '#e9b949', '#c9a477'];
-    for (let k = 0; k < 4; k++) this.spark(r.x + r.w / 2, r.y + r.h / 2, colors[k % colors.length]!);
+    const colors = kind === 'gold' ? ['#e9b949', '#fff2b0'] : kind === 'curse' ? ['#e0394a', '#7a1f2a'] : ['#f3e9d2', '#e9b949', '#b07cf0'];
+    for (let k = 0; k < 9; k++) this.spark(r.x + r.w / 2, r.y + r.h / 2, colors[k % colors.length]!);
   }
 
   private spark(x: number, y: number, color: string) {
@@ -302,7 +353,19 @@ export class ReelShow {
     for (const c of this.coins) {
       if (!c.landed && this.t >= c.at + c.dur) { c.landed = true; this.landedGold += c.value; this.play('coin'); }
     }
-    for (const s of this.sparks) { s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 140 * dt; }
+    // spinning columns throw curse embers from their edges; at rest the cabinet smoulders
+    if (this.t < this.landed) {
+      for (let c = 0; c < COLS; c++) {
+        if (this.t > this.colLand(c) || this.t < OUT) continue;
+        if (Math.random() < dt * 22) {
+          const ex = REEL.x + c * PITCH + Math.random() * REEL.cell;
+          this.ember(ex, Math.random() < 0.5 ? REEL.y : REEL.y + GRID_H, Math.random() < 0.5 ? '#b07cf0' : '#7be0a0', -20 - Math.random() * 25, 0.6, 1.3);
+        }
+      }
+    } else if (Math.random() < dt * (this.game.state.storm ? 9 : 2.2)) {
+      this.ember(REEL.x + Math.random() * GRID_W, REEL.y + GRID_H, this.game.state.storm ? '#c89cf0' : '#6a4a8a', -8 - Math.random() * 8, 1.6, 1);
+    }
+    for (const s of this.sparks) { s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += (s.g ?? 140) * dt; }
     this.sparks = this.sparks.filter((s) => s.age < s.life);
     if (this.t > this.end()) {
       for (const f of this.flights) f.landed = true;
@@ -311,6 +374,7 @@ export class ReelShow {
       this.stormMult = st?.mult ?? 0; this.stormLeft = st?.left ?? 0;
     }
     this.shake = Math.max(0, this.shake - dt);
+    this.winGlow = Math.max(0, this.winGlow - dt * 1.6);
     this.jackpot = Math.max(0, this.jackpot - dt * 0.7);
     const target = Math.min(5, this.streak) + (this.game.state.storm ? 3 : 0);
     this.heat += (target - this.heat) * Math.min(1, dt * 2);
@@ -331,6 +395,77 @@ export class ReelShow {
       if (dt < GLOW + BURST + DROP) return { k, phase: 'drop', u: (dt - GLOW - BURST) / DROP };
     }
     return { k: Math.max(0, this.tumbles.length - 1), phase: 'still', u: 0 };
+  }
+
+  /**
+   * The cursed slot machine's cabinet (instead of a plain panel): an iron-banded box with
+   * rivets, skulls at the corners, chains swaying down its sides, a violet curse glow that
+   * breathes (and flares while the reels run), and the Lord of the Reel's eye on top, which
+   * follows the spinning column.
+   */
+  drawCabinet(x: CanvasRenderingContext2D, r: Rect, time: number) {
+    const spinning = this.t < this.landed;
+    const storm = !!this.game.state.storm;
+    x.save();
+    // body
+    const g = x.createLinearGradient(0, r.y, 0, r.y + r.h);
+    g.addColorStop(0, storm ? '#2a1438' : '#1f1226'); g.addColorStop(1, '#0a070c');
+    x.fillStyle = U.ink; x.fillRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2);
+    x.fillStyle = g; x.fillRect(r.x, r.y, r.w, r.h);
+    // iron band with rivets
+    x.strokeStyle = '#3b3346'; x.lineWidth = 2;
+    x.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    x.fillStyle = '#8b8599';
+    for (let px = r.x + 6; px < r.x + r.w - 3; px += 12) { x.fillRect(px, r.y + 0.5, 1, 1); x.fillRect(px, r.y + r.h - 1.5, 1, 1); }
+    for (let py = r.y + 8; py < r.y + r.h - 3; py += 12) { x.fillRect(r.x + 0.5, py, 1, 1); x.fillRect(r.x + r.w - 1.5, py, 1, 1); }
+    // the curse breathes in the gaps; it flares while the reels run
+    const breath = 0.35 + 0.25 * Math.sin(time * 2.2) + (spinning ? 0.35 : 0) + (storm ? 0.25 : 0);
+    x.shadowColor = storm ? '#c89cf0' : '#9a5cd0'; x.shadowBlur = 6 + breath * 6;
+    x.strokeStyle = `rgba(154,92,208,${Math.min(1, breath)})`; x.lineWidth = 1;
+    x.strokeRect(r.x + 2.5, r.y + 2.5, r.w - 5, r.h - 5);
+    x.shadowBlur = 0;
+    // chains down both sides, swaying
+    for (const side of [0, 1]) {
+      const cx = side ? r.x + r.w + 1.5 : r.x - 1.5;
+      for (let k = 0; k < 9; k++) {
+        const yy = r.y + 6 + k * 10;
+        const sway = Math.sin(time * 2 + k * 0.6 + side) * (0.6 + k * 0.1) * (spinning ? 2 : 1);
+        x.strokeStyle = k % 2 ? '#6f6a7d' : '#8b8599'; x.lineWidth = 1;
+        x.beginPath();
+        if (k % 2) x.ellipse(cx + sway, yy, 1.2, 3, 0, 0, Math.PI * 2);
+        else x.ellipse(cx + sway, yy, 0.6, 3, 0, 0, Math.PI * 2);
+        x.stroke();
+      }
+    }
+    // little skulls at the corners
+    const skull = (sx: number, sy: number) => {
+      x.fillStyle = '#e8dcc0';
+      x.beginPath(); x.arc(sx, sy, 3, 0, Math.PI * 2); x.fill();
+      x.fillRect(sx - 2, sy + 1.5, 4, 2.2);
+      x.fillStyle = U.ink;
+      x.fillRect(sx - 2, sy - 0.8, 1.4, 1.4); x.fillRect(sx + 0.6, sy - 0.8, 1.4, 1.4);
+      x.fillRect(sx - 1, sy + 2.5, 0.6, 1.2); x.fillRect(sx + 0.4, sy + 2.5, 0.6, 1.2);
+      // their eyes glow when the curse flares
+      if (spinning || storm) { x.fillStyle = storm ? '#c89cf0' : '#e0394a'; x.fillRect(sx - 1.7, sy - 0.5, 0.8, 0.8); x.fillRect(sx + 0.9, sy - 0.5, 0.8, 0.8); }
+    };
+    skull(r.x + 3, r.y + 3); skull(r.x + r.w - 3, r.y + 3); skull(r.x + 3, r.y + r.h - 4); skull(r.x + r.w - 3, r.y + r.h - 4);
+    // the Lord of the Reel's eye on top: blinks, and watches the running column
+    const ex = r.x + r.w / 2, ey = r.y - 1;
+    const blink = (time % 5.3) < 0.12;
+    x.fillStyle = U.ink; x.beginPath(); x.ellipse(ex, ey, 9, 4.2, 0, 0, Math.PI * 2); x.fill();
+    if (!blink) {
+      x.fillStyle = '#efe3c8'; x.beginPath(); x.ellipse(ex, ey, 7.5, 3, 0, 0, Math.PI * 2); x.fill();
+      let look = Math.sin(time * 0.7) * 2.5;
+      if (spinning) { const c = Math.min(COLS - 1, Math.max(0, Math.floor((this.t - OUT) / COL_LAG))); look = (c / (COLS - 1) - 0.5) * 9; }
+      x.fillStyle = storm ? '#9a5cd0' : '#c42638';
+      x.beginPath(); x.arc(ex + look, ey, 2.4, 0, Math.PI * 2); x.fill();
+      x.fillStyle = U.ink; x.fillRect(ex + look - 0.5, ey - 1.8, 1, 3.6);
+    } else { x.strokeStyle = '#efe3c8'; x.beginPath(); x.moveTo(ex - 7, ey); x.lineTo(ex + 7, ey); x.stroke(); }
+    // tiny horns
+    x.fillStyle = '#3b3346';
+    x.beginPath(); x.moveTo(ex - 9, ey - 1); x.lineTo(ex - 13, ey - 6); x.lineTo(ex - 7, ey - 3); x.fill();
+    x.beginPath(); x.moveTo(ex + 9, ey - 1); x.lineTo(ex + 13, ey - 6); x.lineTo(ex + 7, ey - 3); x.fill();
+    x.restore();
   }
 
   /** The grid. Called inside the bottom panel. */
@@ -462,35 +597,62 @@ export class ReelShow {
     if (gilded) { x.strokeStyle = U.gold; x.lineWidth = 1; x.strokeRect(cx + 0.5, cy + 0.5, REEL.cell - 1, REEL.cell - 1); }
   }
 
-  /** The old grid drops away, then each column of the new one falls in with a bounce. */
+  /**
+   * The reels run: each column races past as a blurred strip, then slams to a stop and
+   * rocks back and forth (git gel) before it settles. The last column brakes when a storm
+   * is one crown away.
+   */
   private drawFall(x: CanvasRenderingContext2D, sx: number, time: number) {
     const first = this.tumbles[0];
     if (!first) return;
+    const pool = Object.keys(this.game.state.pool).filter((k) => (this.game.state.pool[k] ?? 0) > 0);
     for (let c = 0; c < COLS; c++) {
-      const start = OUT + c * COL_LAG + (this.tease && c === COLS - 1 ? TEASE : 0);
       const land = this.colLand(c);
       const teasing = this.tease && c === COLS - 1 && this.t < land;
-      const cx = REEL.x + c * PITCH + sx + (teasing && this.t > start - TEASE * 0.8 ? Math.sin(time * 90) * 1 : 0);
-      if (this.t < start) {
-        // previous symbols fall out of the bottom
-        const u = Math.min(1, this.t / OUT);
-        for (let r = 0; r < ROWS; r++) {
-          const s = this.prevGrid[r * COLS + c];
-          if (s) this.drawSym(x, s, false, cx, REEL.y + r * PITCH + u * u * GRID_H, 1, 1 - u);
+      const cx = REEL.x + c * PITCH + sx + (teasing ? Math.sin(time * 90) * 1 : 0);
+      if (this.t < land) {
+        // the strip: speeds up from the lurch, slows a little before it stops
+        const run = Math.max(0, this.t - OUT);
+        const left = land - this.t;
+        const speed = STRIP * Math.min(1, run / 0.12) * (teasing ? 0.45 + 0.4 * Math.min(1, left / TEASE) : Math.min(1, 0.35 + left * 3));
+        const off = (run * speed + c * 37) % PITCH;
+        const base = Math.floor((run * speed) / PITCH);
+        if (this.t < OUT) {
+          // the lurch: the old grid jumps up a hair before it runs
+          for (let r = 0; r < ROWS; r++) { const sId = this.prevGrid[r * COLS + c]; if (sId) this.drawSym(x, sId, false, cx, REEL.y + r * PITCH - (this.t / OUT) * 3); }
+          continue;
         }
-        if (teasing) {
-          x.fillStyle = `rgba(170,90,230,${0.3 + 0.25 * Math.sin(time * 20)})`;
-          x.fillRect(cx, REEL.y, REEL.cell, GRID_H);
+        x.save();
+        x.globalAlpha = 0.85;
+        for (let r = -1; r <= ROWS; r++) {
+          const idx = Math.abs((base - r) * 7 + c * 13) % Math.max(1, pool.length);
+          const id = pool[idx] ?? first.grid[c]!;
+          const yy = REEL.y + r * PITCH + off;
+          // motion blur: the symbol, plus two faded copies trailing above it
+          this.drawSym(x, id, false, cx, yy - 6, 1, 0.18);
+          this.drawSym(x, id, false, cx, yy - 3, 1, 0.3);
+          this.drawSym(x, id, false, cx, yy, 1, 0.9);
         }
+        x.restore();
+        // the running column glows with the curse
+        const glow = teasing ? 0.3 + 0.25 * Math.sin(time * 20) : 0.12 + 0.06 * Math.sin(time * 30 + c);
+        x.fillStyle = `rgba(170,90,230,${glow})`;
+        x.fillRect(cx, REEL.y, REEL.cell, GRID_H);
+        // speed lines
+        x.fillStyle = 'rgba(243,233,210,0.18)';
+        x.fillRect(cx + 2, REEL.y, 1, GRID_H);
+        x.fillRect(cx + REEL.cell - 3, REEL.y, 1, GRID_H);
         continue;
       }
-      const u = Math.min(1, (this.t - start) / FALL);
-      const drop = (1 - u * u) * -GRID_H; // gravity: accelerates into place
-      const bounce = u >= 1 ? Math.max(0, 1 - (this.t - land) / 0.15) * Math.sin(((this.t - land) / 0.15) * Math.PI) * -2 : 0;
+      // stopped: overshoot past its place, swing back, smaller each time (git gel)
+      const st = this.t - land;
+      const swing = st < SETTLE ? 7 * Math.exp(-st * 9) * Math.cos(st * 30) : 0;
       for (let r = 0; r < ROWS; r++) {
         const i = r * COLS + c;
-        this.drawSym(x, first.grid[i]!, !!first.gilded[i], cx, REEL.y + r * PITCH + drop - (ROWS - r) * 2 * (1 - u) + bounce);
+        this.drawSym(x, first.grid[i]!, !!first.gilded[i], cx, REEL.y + r * PITCH + swing);
       }
+      // the stop flashes the column white for a blink
+      if (st < 0.1) { x.fillStyle = `rgba(255,240,220,${0.35 * (1 - st / 0.1)})`; x.fillRect(cx, REEL.y, REEL.cell, GRID_H); }
     }
   }
 
@@ -571,10 +733,36 @@ export class ReelShow {
   /** Flying coins, units and sparks, above everything else on the panel. */
   drawFlyers(x: CanvasRenderingContext2D, time: number) {
     const purse = { x: INFO.x + 5, y: 181 };
+    if (this.winGlow > 0) {
+      // the cabinet blazes for a moment: gold light over the grid, a pulse around the frame
+      const g = this.winGlow, cx = REEL.x + GRID_W / 2, cy = REEL.y + GRID_H / 2;
+      x.save();
+      x.globalCompositeOperation = 'lighter';
+      const rg = x.createRadialGradient(cx, cy, 4, cx, cy, GRID_W * (0.5 + (1 - g) * 0.4));
+      rg.addColorStop(0, `rgba(255,214,110,${0.45 * g})`);
+      rg.addColorStop(0.6, `rgba(176,124,240,${0.22 * g})`);
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = rg;
+      x.fillRect(REEL.x - 20, REEL.y - 20, GRID_W + 40, GRID_H + 40);
+      x.globalAlpha = g;
+      x.strokeStyle = '#ffd36b';
+      const o = 2 + (1 - g) * (3 + this.winPower * 0.6);
+      x.strokeRect(REEL.x - o, REEL.y - o, GRID_W + o * 2, GRID_H + o * 2);
+      x.restore();
+    }
     for (const s of this.sparks) {
-      x.globalAlpha = 1 - s.age / s.life;
+      const a = 1 - s.age / s.life;
+      const z = (s.size ?? 1.6) * (s.g !== undefined && s.g < 0 ? 0.6 + a * 0.6 : 1);
+      x.globalAlpha = a;
       x.fillStyle = s.color;
-      x.fillRect(s.x - 0.8, s.y - 0.8, 1.6, 1.6);
+      x.fillRect(s.x - z / 2, s.y - z / 2, z, z);
+      if (s.star) {
+        // a four-point twinkle
+        const L = z * (1.5 + Math.sin(s.age * 30) * 0.8);
+        x.fillRect(s.x - L, s.y - 0.5, L * 2, 1);
+        x.fillRect(s.x - 0.5, s.y - L, 1, L * 2);
+      }
+      if (z > 1.5) { x.globalAlpha = a * 0.3; x.fillRect(s.x - z, s.y - z, z * 2, z * 2); }
     }
     x.globalAlpha = 1;
     if (this.dieFly < DIE_FLY && this.dieSym) {

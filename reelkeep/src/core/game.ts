@@ -19,7 +19,7 @@ import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
 import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
-import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura } from './units';
+import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf } from './units';
 
 export const SAVE_VERSION = 1;
 
@@ -261,6 +261,7 @@ export class Game {
     if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail('Önce tuhaf birleşimden birini seç.');
     if (s.treasure && blockedByChoice.includes(cmd.type)) return fail('Önce sandıktan bir ödül al.');
     if (s.buildingChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce köy için bir bina seç.');
+    if (s.promotion && blockedByChoice.includes(cmd.type)) return fail('Önce birimin sınıfını seç.');
     switch (cmd.type) {
       case 'chooseRelic': {
         if (s.phase !== 'day') return fail('Rölik sadece gündüz seçilir.');
@@ -330,6 +331,21 @@ export class Game {
         if (price) this.addGold(-price, 'treasure');
         t.rerolls++;
         this.rollTreasureReels(t, true);
+        return OK;
+      }
+      case 'absorb':
+        return this.absorb(cmd.from, cmd.into, cmd.mode);
+      case 'promote': {
+        const p = s.promotion;
+        if (!p) return fail('Seçilecek sınıf yok.');
+        const cls = p.options[cmd.index];
+        const u = this.unit(p.uid);
+        if (!cls || !u) return fail('Geçersiz seçim.');
+        u.cls = cls;
+        u.hp = this.unitStats(u).maxHp;
+        s.promotion = null;
+        this.bus.emit({ type: 'unitPromoted', uid: u.uid, cls });
+        this.offerPromotion();
         return OK;
       }
       case 'pickOdd': {
@@ -644,7 +660,10 @@ export class Game {
       hp: 0,
       cd: 0,
       alive: true,
+      lvl: 1,
     };
+    const trait = this.rollTrait(def.role, u.uid);
+    if (trait) u.traits = [{ id: trait, lv: 1 }];
     u.hp = this.unitStats(u).maxHp;
     s.units.push(u);
     s.stats.summons++;
@@ -673,6 +692,10 @@ export class Game {
       // the kept unit keeps its gear; with none, it takes the first one the others wore
       if (!m.keep.item) { const worn = m.consume.find((u) => u.item); if (worn) m.keep.item = worn.item; }
       m.keep.tier++;
+      // the kept unit takes the best level and every İz that fits
+      m.keep.xp = Math.max(xpOf(m.keep), ...m.consume.map((u) => xpOf(u)));
+      m.keep.lvl = levelFor(m.keep.xp);
+      for (const c of m.consume) for (const t of c.traits ?? []) this.learnTrait(m.keep, t.id, t.lv, false);
       m.keep.hp = this.unitStats(m.keep).maxHp;
       s.stats.merges++;
       this.bus.emit({
@@ -682,6 +705,96 @@ export class Game {
         tier: m.keep.tier,
         consumed: m.consume.map((u) => u.uid),
       });
+    }
+    this.offerPromotion();
+  }
+
+  /** A new unit's İz: drawn from its role's pool on its own little rng (the run's rolls stay unchanged). */
+  private rollTrait(role: string, uid: number): string | null {
+    const pool = (this.reg.content.traits ?? []).filter((t) => !t.roles || t.roles.includes(role as never));
+    if (!pool.length) return null;
+    const r = new Rng(((this.state.seed * 7919) ^ (uid * 104729)) >>> 0);
+    return r.pick(pool).id;
+  }
+
+  /**
+   * Teach a unit an İz: the same İz again rises to II; a new one takes a free slot, or slot
+   * `replace` when given. Returns false when there is no room (and `force` is off).
+   */
+  private learnTrait(u: UnitInstance, id: string, lv: number, force: boolean, replace?: number): boolean {
+    const list = (u.traits ??= []);
+    const have = list.find((t) => t.id === id);
+    if (have) { have.lv = Math.min(2, have.lv + lv); return true; }
+    if (list.length < traitSlots(u.lvl ?? 1)) { list.push({ id, lv: Math.min(2, lv) }); return true; }
+    if (replace !== undefined && list[replace]) { list[replace] = { id, lv: Math.min(2, lv) }; return true; }
+    return force;
+  }
+
+  /**
+   * Emdirme: `from` is given up into `into`. 'trait' passes on its first İz and one level,
+   * 'level' passes on two levels. A starred victim counts that many times.
+   */
+  /**
+   * What an Emdirme would do, without doing it: the level reached and the İz passed on,
+   * or why it cannot happen. The UI shows this on its two buttons.
+   */
+  absorbPlan(fromId: number, intoId: number, mode: 'trait' | 'level'): { error: string } | { lvl: number; xp: number; trait?: { id: string; lv: number } } {
+    const s = this.state;
+    if (s.phase !== 'day') return { error: 'Emdirme sadece gündüz yapılır.' };
+    if (fromId === intoId) return { error: 'Birim kendini ememez.' };
+    const from = this.unit(fromId), into = this.unit(intoId);
+    if (!from || !into) return { error: 'Birim bulunamadı.' };
+    const cur = into.lvl ?? 1;
+    const xp = xpOf(into) + (mode === 'level' ? 2 : 1) * from.tier;
+    const lvl = levelFor(xp);
+    if (mode === 'level') return cur >= MAX_LVL ? { error: 'Zaten en yüksek seviyede.' } : { lvl, xp };
+    const t = [...(from.traits ?? [])].sort((a, b) => b.lv - a.lv)[0];
+    if (!t) return { error: 'Bu birimin izi yok.' };
+    const def = this.reg.content.traits?.find((x) => x.id === t.id);
+    if (def?.roles && !def.roles.includes(this.reg.unit(into.def).role)) return { error: `${def.name} bu birime işlemez.` };
+    const have = into.traits?.find((x) => x.id === t.id);
+    if (have) return { lvl, xp, trait: { id: t.id, lv: Math.min(2, have.lv + t.lv) } };
+    if ((into.traits?.length ?? 0) >= traitSlots(lvl)) return { error: 'İz yuvaları dolu.' };
+    return { lvl, xp, trait: { id: t.id, lv: Math.min(2, t.lv) } };
+  }
+
+  /**
+   * Emdirme: `from` is given up into `into`. 'trait' passes on its best İz and one level,
+   * 'level' passes on two levels. A starred victim counts that many times.
+   */
+  private absorb(fromId: number, intoId: number, mode: 'trait' | 'level'): CommandResult {
+    const s = this.state;
+    const plan = this.absorbPlan(fromId, intoId, mode);
+    if ('error' in plan) return fail(plan.error);
+    const from = this.unit(fromId)!, into = this.unit(intoId)!;
+    into.lvl = plan.lvl;
+    into.xp = plan.xp;
+    if (plan.trait) {
+      const list = (into.traits ??= []);
+      const have = list.find((x) => x.id === plan.trait!.id);
+      if (have) have.lv = plan.trait.lv;
+      else list.push({ ...plan.trait });
+    }
+    s.units = s.units.filter((u) => u !== from);
+    if (!into.item && from.item) into.item = from.item;
+    into.hp = this.unitStats(into).maxHp;
+    this.bus.emit({ type: 'unitAbsorbed', uid: into.uid, from: fromId, mode, lvl: plan.lvl, ...(plan.trait ? { trait: plan.trait.id, traitLv: plan.trait.lv } : {}) });
+    this.offerPromotion();
+    return OK;
+  }
+
+  /** The first level-5 unit without a class gets its two choices (one at a time). */
+  private offerPromotion(): void {
+    const s = this.state;
+    if (s.promotion) return;
+    for (const u of s.units) {
+      if ((u.lvl ?? 1) < MAX_LVL || u.cls) continue;
+      const role = this.reg.unit(u.def).role;
+      const options = (this.reg.content.classes ?? []).filter((c) => c.role === role).map((c) => c.id);
+      if (!options.length) continue;
+      s.promotion = { uid: u.uid, options };
+      this.bus.emit({ type: 'promotionOffered', uid: u.uid, options });
+      return;
     }
   }
 
