@@ -116,3 +116,16 @@ Açık toplam: 5 long (BTC, ETH, SOL, ALGO, CKB), 50 $ marj.
 | ALGO | **STOP** 0,1190 (06:45) — sonra 0,1312'ye döndü | **-1,38 $** |
 | **Toplam** | | **+9,66 $** (50 $ marjın %19'u) |
 Ders: Hedefe önceden konmuş emir CKB'de kârı kurtardı (kapatmasaydık şu an -1,10 $). ALGO'da dar stop dipte patladı.
+
+## 5 yeni sanal işlem — 6 Ara ~18:45 (izole 10 $ × 2x)
+Haber: "OpenAI ve Anthropic: kriptografinin zayıflıkları var ama acil tehdit yok" → rahatlama rallisi. Korku/Açgözlülük hâlâ **8**, "Bitcoin VIX FTX dönemini aştı" (zirve korku). Genel toparlanma: SOL +%15, DOGE +%17, PEPE +%29.
+Ders uygulandı: stoplar biraz daha geniş (ALGO'daki gibi dipte patlamasın).
+
+| Coin | Yön | Giriş | Stop | Hedef |
+|---|---|---|---|---|
+| NEAR | long | 2,999 | 2,78 (-%7,3 → -1,46 $) | 3,40 (+%13,4 → +2,67 $) |
+| DOGE | long | 0,04957 | 0,0458 (-%7,6 → -1,52 $) | 0,0560 (+%13 → +2,60 $) |
+| PEPE | long | 0,00000362 | 0,00000330 (-%8,8 → -1,77 $) | 0,00000420 (+%16 → +3,20 $) |
+| STRK | long | 0,06522 | 0,0590 (-%9,5 → -1,91 $) | 0,0780 (+%19,6 → +3,92 $) |
+| CKB | **short** | 0,001574 | 0,00178 (+%13 → -2,62 $) | 0,00130 (-%17,4 → +3,48 $) |
+Hâlâ açık: BTC (43.248), ETH (1.319,6).
