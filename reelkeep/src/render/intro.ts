@@ -6,7 +6,7 @@ import { glyph } from './glyphs';
 import { H, W } from './layout';
 import { blotches, dots, shadowText, U, uiFont } from './ui';
 
-interface Card { text: string[]; motif: 'die' | 'skull' | 'crown' | 'heir' }
+export interface Card { text: string[]; motif: 'die' | 'skull' | 'crown' | 'heir' | 'chain' | 'wheel' | 'house' }
 
 const CARDS: Card[] = [
   { motif: 'die', text: ['Kader Kalesi\'nde taç', 'kılıçla değil, zarla devredilir.'] },
@@ -17,22 +17,45 @@ const CARDS: Card[] = [
 const CARD = 2.9; // seconds per card
 const FADE = 0.5;
 
+/** The pact's story: one card for each chain a won run breaks (1..5). */
+export const CHAIN_CARDS: Card[] = [
+  { motif: 'chain', text: ['Birinci zincir kırıldı.', 'Çark bir an sustu, sonra yine döndü.'] },
+  { motif: 'chain', text: ['İkinci zincir.', 'Kurucu kralın mührünün altında bir imza daha var.'] },
+  { motif: 'chain', text: ['Üçüncü zincir.', 'Yağmacılar, veba, kara şövalye: hepsi aynı elin sınavı.'] },
+  { motif: 'chain', text: ['Dördüncü zincir.', 'Çarkın içinden bir ses: "Borcunu ödemeye mi geliyorsun?"'] },
+  { motif: 'wheel', text: ['Beşinci zincir de kırıldı.', 'Çarkın Efendisine giden yol açık.'] },
+];
+
 export class Intro {
   t = 0;
   done = false;
+  private cards: Card[];
+  /** story mode: a click turns the page instead of closing the book */
+  private story: boolean;
 
-  get length() { return CARDS.length * CARD + 0.6; }
+  constructor(cards?: Card[]) {
+    this.cards = cards ?? CARDS;
+    this.story = !!cards;
+  }
+
+  get length() { return this.cards.length * CARD + 0.6; }
 
   update(dt: number) {
     this.t += dt;
     if (this.t >= this.length) this.done = true;
   }
 
-  skip() { this.done = true; }
+  skip() {
+    if (!this.story) return void (this.done = true);
+    const i = Math.floor(this.t / CARD);
+    if (i >= this.cards.length - 1) this.done = true;
+    else this.t = (i + 1) * CARD;
+  }
 
   draw(x: CanvasRenderingContext2D) {
     x.fillStyle = '#0b080c'; x.fillRect(0, 0, W, H);
     blotches(x, W, H, 5, 'rgba(120,16,30,0.18)');
+    const CARDS = this.cards;
     const i = Math.min(CARDS.length - 1, Math.floor(this.t / CARD));
     const u = this.t - i * CARD;
     const a = Math.max(0, Math.min(1, u / FADE, (CARD - u) / FADE + (i === CARDS.length - 1 ? 1 : 0)));
@@ -47,6 +70,23 @@ export class Intro {
     if (c.motif === 'die') { x.rotate(Math.sin(this.t * 2) * 0.25 + u * 0.6); glyph(x, 'die', 0, 0, 34, U.cream); }
     else if (c.motif === 'skull') { const k = 1 + Math.sin(u * 3) * 0.04; x.scale(k, k); sprite(x, 'sym.skull', -17, -17, 34, 34); }
     else if (c.motif === 'crown') { x.rotate(Math.min(1, u / 1.6) * 0.9); x.translate(0, Math.min(1, u / 1.6) ** 2 * 10); sprite(x, 'sym.crown', -17, -17, 34, 34); }
+    else if (c.motif === 'chain' || c.motif === 'wheel') {
+      // a chain link that cracks open (or, for the wheel, the reel glyph turning)
+      if (c.motif === 'wheel') { x.rotate(u * 0.8); glyph(x, 'reel', 0, 0, 34, U.gold); }
+      else {
+        const p = Math.min(1, Math.max(0, (u - 0.6) / 0.8));
+        x.strokeStyle = U.cream; x.lineWidth = 4;
+        for (const side of [-1, 1]) {
+          x.save();
+          x.translate(side * (8 + p * 10), 0);
+          x.rotate(side * p * 0.5);
+          x.beginPath(); x.ellipse(0, 0, 9, 14, 0, side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, side < 0 ? Math.PI * 1.5 : Math.PI * 0.5); x.stroke();
+          x.restore();
+        }
+        if (p > 0 && p < 1) { x.fillStyle = U.gold; for (let k = 0; k < 6; k++) x.fillRect(Math.cos(k) * p * 22, Math.sin(k * 2.1) * p * 16, 2, 2); }
+      }
+    }
+    else if (c.motif === 'house') { const k = 1 + Math.sin(u * 2) * 0.03; x.scale(k, k); sprite(x, 'sym.banner', -17, -17, 34, 34); }
     else {
       // the die, now gold, passes from one hand-glow to the next
       const p = Math.min(1, u / 1.8);

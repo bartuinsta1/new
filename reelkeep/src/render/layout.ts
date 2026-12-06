@@ -149,6 +149,8 @@ export function vaultRect(i: number, _count: number): Rect {
   const x0 = TITLE_PANEL.x + Math.round((TITLE_PANEL.w - VAULT_COLS * VAULT_SLOT) / 2);
   return { x: x0 + (i % VAULT_COLS) * VAULT_SLOT + 2, y: TITLE_PANEL.y + 66 + Math.floor(i / VAULT_COLS) * VAULT_SLOT, w: 15, h: 15 };
 }
+/** The pact's five chains on the dynasty panel (click: toggle the final run). */
+export const PACT_ROW: Rect = { x: 226 + 123 - 70, y: 88 + 36, w: 140, h: 11 };
 /** The six rulers standing at the foot of the title parchment. */
 export function rulerRect(i: number): Rect {
   return { x: 12 + i * 32, y: 224, w: 28, h: 42 };

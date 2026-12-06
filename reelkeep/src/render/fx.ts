@@ -128,7 +128,13 @@ export class Fx {
       this.say(`Kral yaralandı: ${e.hp} can kaldı.`);
     });
     bus.on('enemiesEnraged', () => this.flashScreen('#c94a3a', 'Düşman öfkelendi: saldırıları güçleniyor!'));
-    bus.on('bossSummoned', () => this.say('Boss takviye çağırdı!'));
+    bus.on('bossSummoned', (e) => { if (!game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'raider').summon?.reel) this.say('Boss takviye çağırdı!'); });
+    // the Lord of the Reel
+    bus.on('lordAwakes', (e) => this.flashScreen('#b98cff', `ÇARKIN EFENDİSİ UYANDI · ${e.chains} zincir onu koruyor`));
+    bus.on('lordChainBroken', (e) => this.flashScreen('#f2d45c', e.left ? `ZİNCİR KIRILDI! ${e.left} kaldı` : 'SON ZİNCİR KIRILDI! Efendi korumasız'));
+    bus.on('dieStolen', () => this.flashScreen('#b98cff', 'Efendi zarını çaldı. "Benimdi zaten."'));
+    bus.on('lordSpun', (e) => this.say(`Efendi çarkını çevirdi: ${e.count}× ${game.reg.enemy(e.enemy).name}`));
+    bus.on('lordSlain', () => this.flashScreen('#f2d45c', 'ÇARKIN EFENDİSİ DÜŞTÜ'));
     bus.on('auraPulse', (e) => { this.text(214, 110, `-${e.damage} zehir`, '#7aa35a', 0.8); });
     bus.on('bossFrenzy', (e) => this.flashScreen('#c94a3a', `${game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'black_knight').name} çılgına döndü!`));
     let lastInterest = 0;

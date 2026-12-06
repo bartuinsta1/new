@@ -22,6 +22,8 @@ export const SYMBOLS: SymbolDef[] = [
   { id: 'fire', need: 7, name: 'Ateş', kind: 'unit', unit: 'pyro', price: 6, gildable: true, sprite: 'sym.fire' },
   { id: 'skull', name: 'Kafatası', kind: 'curse', lineUnit: 'revenant', sprite: 'sym.skull' },
   { id: 'coin', name: 'Altın', kind: 'gold', price: 4, gildable: true, sprite: 'sym.coin' },
+  // the Lord of the Reel throws these into the reel in the final act: dead cells, never win
+  { id: 'chain', name: 'Zincir', kind: 'lock', sprite: 'sym.chain' },
 ];
 
 export const UNITS: UnitDef[] = [
@@ -170,6 +172,9 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'shaman', name: 'Veba Rahibi', hp: 50, atk: 3, speed: 9, cooldown: 16, bounty: 3, kingDamage: 1, heal: 8, sprite: 'enemy.shaman' },
   { id: 'man_at_arms', name: 'Zırhlı Asker', hp: 70, atk: 7, speed: 9, cooldown: 12, bounty: 2, kingDamage: 2, armor: 4, sprite: 'enemy.man_at_arms' },
   { id: 'plague_mother', name: 'Veba Anası', hp: 2600, atk: 22, speed: 5, cooldown: 12, bounty: 30, kingDamage: 10, heal: 25, aura: 4, boss: true, sprite: 'enemy.plague_mother' },
+  { id: 'reel_lord', name: 'Çarkın Efendisi', hp: 2400, atk: 40, speed: 4, cooldown: 12, bounty: 0, kingDamage: 20, armor: 8, frenzyBelow: 0.35, boss: true, chainWard: 0.12,
+    summon: { enemy: 'ghost', every: 8, count: 2, reel: ['ghost', 'harpy', 'berserker', 'assassin', 'skeleton', 'wolf'] }, sprite: 'enemy.reel_lord',
+    lore: 'Hanedanın kurucusuyla anlaşmayı yapan varlık. Kendi çarkını çevirir, çıkanı sahaya salar. Her kırılmamış zinciri onu korur.' },
   { id: 'black_knight', name: 'Kara Şövalye', hp: 3800, atk: 34, speed: 6, cooldown: 10, bounty: 50, kingDamage: 15, armor: 10, frenzyBelow: 0.5, boss: true, sprite: 'enemy.black_knight' },
   // ---- Savaş 2.0: each one plays differently
   { id: 'wolf', name: 'Kurt Postlu', hp: 30, atk: 4, speed: 26, cooldown: 7, bounty: 1, kingDamage: 1, flank: true, sprite: 'enemy.wolf', lore: 'Sürüyle gelir, en zayıf muhafızın şeridine kayar.' },
@@ -313,6 +318,33 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'mangonel', count: 1, start: 9, every: 1 },
     { enemy: 'drummer', count: 1, start: 12, every: 1 },
     { enemy: 'black_knight', count: 1, start: 16, every: 1 },
+  ] },
+];
+
+// ---- Final: the fourth act of the run that marches on the Lord of the Reel
+export const FINAL_NIGHTS: NightDef[] = [
+  { id: 'f1', name: 'Çatlayan Gök', act: 4, hpMult: 11.2, lordLocks: 2, lore: 'Gök bir çark gibi döndü. Efendi uyandı ve çarkına zincir attı.', groups: [
+    { enemy: 'ghost', count: 6, start: 2, every: 2.5 },
+    { enemy: 'harpy', count: 6, start: 4, every: 2 },
+    { enemy: 'lancer', count: 4, start: 6, every: 3 },
+    { enemy: 'golem', count: 2, start: 9, every: 6 },
+    { enemy: 'assassin', count: 3, start: 12, every: 3 },
+    { enemy: 'witch', count: 1, start: 14, every: 1 },
+  ] },
+  { id: 'f2', name: 'Zincir Muhafızları', act: 4, hpMult: 11.8, lordLocks: 3, lordStealsDie: true, lore: 'Efendi zarı çaldı. "Benimdi zaten."', groups: [
+    { enemy: 'man_at_arms', count: 8, start: 2, every: 2 },
+    { enemy: 'shieldwall', count: 4, start: 3, every: 4 },
+    { enemy: 'crossbow', count: 6, start: 5, every: 2 },
+    { enemy: 'necro', count: 2, start: 8, every: 6 },
+    { enemy: 'ogre', count: 2, start: 10, every: 6 },
+    { enemy: 'drummer', count: 1, start: 12, every: 1 },
+  ] },
+  { id: 'f3', name: 'Çarkın Efendisi', act: 4, hpMult: 12.4, lordLocks: 4, lore: 'Sözleşmenin sonu. Kral en öne geçti. Bu kez ölebilir.', groups: [
+    { enemy: 'raider', count: 8, start: 2, every: 1.5 },
+    { enemy: 'berserker', count: 4, start: 5, every: 3 },
+    { enemy: 'ghost', count: 4, start: 8, every: 3 },
+    { enemy: 'troll', count: 1, start: 10, every: 1 },
+    { enemy: 'reel_lord', count: 1, start: 14, every: 1 },
   ] },
 ];
 
@@ -523,6 +555,7 @@ export const RULERS: RulerDef[] = [
     passive: 'Kapı +%20 can, yakın dövüşçüler +%10 can.',
     effects: [{ type: 'gateHp', amount: 0.2 }, { type: 'roleStat', role: 'melee', stat: 'hp', amount: 0.1 }],
     look: 'unit.king_berengar',
+    epilogue: 'Berengar kalkanını kapıya astı. Kapı bir daha hiç kapanmadı.',
   },
   {
     id: 'anselm', name: 'Anselm', title: 'Rahip Kral', style: 'İyileştirme: az ama uzun yaşayan ordu.',
@@ -531,6 +564,7 @@ export const RULERS: RulerDef[] = [
     pool: { cross: 2 }, core: 'holy_water',
     effects: [{ type: 'roleStat', role: 'healer', stat: 'hp', amount: 0.25 }],
     look: 'unit.king_anselm',
+    epilogue: 'Anselm çarkın kırıklarını gömdü ve üstüne bir şapel yaptırdı.',
   },
   {
     id: 'isolde', name: 'Isolde', title: 'Kumarbaz Kraliçe', style: 'Kumar: altın akar, kader iki kez atılır.',
@@ -539,6 +573,7 @@ export const RULERS: RulerDef[] = [
     pool: { coin: 1 }, core: 'piggy_bank', startGold: 4, gambleMax: 4, dieThrows: 2,
     effects: [],
     look: 'unit.king_isolde',
+    epilogue: 'Isolde son zarı havaya attı ve düşmesini beklemedi.',
   },
   {
     id: 'eira', name: 'Eira', title: 'Avcı Prenses', style: 'Menzil: surlar okçuyla dolar.',
@@ -547,6 +582,7 @@ export const RULERS: RulerDef[] = [
     pool: { bow: 3, stake: 1 }, core: 'sticky_column',
     effects: [{ type: 'zoneCapacity', zone: 'wall', amount: 2 }, { type: 'roleStat', role: 'ranged', stat: 'range', amount: 10 }],
     look: 'unit.king_eira',
+    epilogue: "Eira'nın okçuları surlarda kaldı; artık yalnızca kuşları sayıyorlar.",
   },
   {
     id: 'godric', name: 'Godric', title: 'Kuşatma Ustası', style: 'Alan hasarı: kule dolu, kapı ince.',
@@ -555,6 +591,7 @@ export const RULERS: RulerDef[] = [
     pool: { boulder: 1, potion: 1 }, core: 'mirror_reel',
     effects: [{ type: 'symbolWeight', symbol: 'boulder', weight: 1.5 }, { type: 'symbolWeight', symbol: 'potion', weight: 1.5 }, { type: 'zoneCapacity', zone: 'tower', amount: 2 }, { type: 'roleStat', role: 'splash', stat: 'atk', amount: 0.25 }],
     look: 'unit.king_godric',
+    epilogue: 'Godric mancınıkları söktü, köprü yaptı. En sevdiği kuşatma bu oldu.',
   },
   {
     id: 'morgause', name: 'Morgause', title: 'Nekromant', style: 'Lanet: ne kadar lanet, o kadar güç.',
@@ -563,6 +600,7 @@ export const RULERS: RulerDef[] = [
     pool: { shovel: 2 }, core: 'echo_mirror',
     effects: [{ type: 'symbolWeight', symbol: 'shovel', weight: 1.5 }, { type: 'curseAtk', amount: 0.05 }, { type: 'curseWard', amount: 0.4 }],
     look: 'unit.king_morgause',
+    epilogue: 'Morgause lanetleri tek tek topladı ve bir kavanozda sakladı. Kimse sormadı.',
   },
 ];
 
@@ -578,6 +616,7 @@ export const DEFAULT_CONTENT: Content = {
   items: ITEMS,
   armyGear: ARMY_GEAR,
   rulers: RULERS,
+  finalNights: FINAL_NIGHTS,
   traits: TRAITS,
   classes: CLASSES,
   balance: BALANCE,

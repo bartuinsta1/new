@@ -29,6 +29,12 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'nudged': return 'reelStop';
     case 'reelCore': return e.core === 'piggyBroke' ? 'coin' : null;
     case 'piggyChanged': return null;
+    case 'lordAwakes': return 'bossHorn';
+    case 'lordLocked': return null;
+    case 'lordChainBroken': return 'gateBroken';
+    case 'dieStolen': return 'curse';
+    case 'lordSpun': return 'jackpot';
+    case 'lordSlain': return 'victory';
     case 'korChanged': return e.delta > 0 ? 'coin' : null;
     case 'gearBought': return 'forge';
     case 'gearSold': return 'sell';

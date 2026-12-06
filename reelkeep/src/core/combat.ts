@@ -137,6 +137,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
           }
           // Demir Yürüyüş: the first wound on each enemy glances off the plate
           if (sc?.armor && !e.dented && dmg > 0) { dmg = Math.max(1, Math.ceil(dmg / 2)); e.dented = true; }
+          // the Lord of the Reel: every unbroken chain turns a share of the blow aside
+          if (edef.chainWard && s.lordChains && dmg > 0) dmg = Math.max(1, Math.round(dmg * Math.max(0, 1 - edef.chainWard * s.lordChains)));
           const wasAlive = e.hp > 0;
           e.hp -= dmg;
           bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg, ...(blocked ? { blocked: true } : {}) });
@@ -223,15 +225,18 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     }
     // boss: reinforcements, as strong as the boss's night
     if (def.summon && e.hp > 0 && s.tick > 0 && s.tick % Math.round(def.summon.every * TICKS_PER_SECOND) === 0) {
-      const sdef = reg.enemy(def.summon.enemy);
+      const reel = def.summon.reel;
+      const turn = Math.round(s.tick / Math.round(def.summon.every * TICKS_PER_SECOND));
+      const sdef = reg.enemy(reel?.length ? reel[(turn + e.eid) % reel.length]! : def.summon.enemy);
       const mult = e.maxHp / def.hp;
-      const n = 2;
+      const n = def.summon.count ?? 2;
       for (let i = 0; i < n; i++) {
         const hp = Math.round(sdef.hp * mult);
         const eid = s.nextUid++;
         spawned.push({ eid, def: sdef.id, x: b.spawnX - i * 8, z: laneOf(eid), hp, maxHp: hp, cd: 0, ...(e.pow ? { pow: e.pow } : {}) });
       }
       bus.emit({ type: 'bossSummoned', eid: e.eid, count: n });
+      if (reel?.length) bus.emit({ type: 'lordSpun', eid: e.eid, enemy: sdef.id, count: n });
     }
     // boss: frenzy below a share of hp
     if (def.frenzyBelow && !e.frenzy && e.hp > 0 && e.hp < e.maxHp * def.frenzyBelow) {

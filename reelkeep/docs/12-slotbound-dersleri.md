@@ -137,7 +137,7 @@ parlar, gerisi kararır, oyuncu istenen hamleyi yapmadan geçilmez.
      ölçeklendi.
 6. ~~6 hükümdar~~ (v26): başlık ekranında seçilir, her biri başlangıç havuzu, pasif ve bir başlangıç
    röliğiyle gelir. Ayrıntı: `docs/10-v2-tasarim.md` bölüm 5.
-7. Final: Çarkın Efendisi, zincirler, son, sonsuz mod.
+7. ~~Final: Çarkın Efendisi, zincirler, son, sonsuz mod~~ (v27). Ayrıntı: `docs/10-v2-tasarim.md` bölüm 1.
 8. Küçük eksikler:
    - Hücum ödülü ve dalga sırası.
    - Kara Karakol'un karanlığı.

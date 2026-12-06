@@ -10,18 +10,18 @@ import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
-import { DIFFICULTIES, DIFFICULTY_ORDER, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
+import { DIFFICULTIES, DIFFICULTY_ORDER, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
 import { Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
 import { Tutorial } from './render/tutorial';
-import { Intro } from './render/intro';
+import { CHAIN_CARDS, Intro, type Card } from './render/intro';
 import { drawTitle, type TitleView } from './render/title';
 import { setUiClock } from './render/ui';
 import { drawWipe, inkWipe, notePress, shownFor, wiping } from './render/motion';
@@ -99,7 +99,9 @@ function cycleVolume() {
 
 // ---------- Hanedan: the dynasty lives between runs ----------
 let screen: 'intro' | 'title' | 'game' = 'intro';
-const intro = new Intro();
+let intro = new Intro();
+/** story cards owed after the run (a chain broken, or the epilogue) */
+let story: Card[] = [];
 let paused = false;
 const title: TitleView = { dynasty: loadDynasty(load(KEYS.dynasty, null), DEFAULT_CONTENT), message: '', time: 0, canResume: false };
 title.heirloom = title.dynasty.vault.at(-1);
@@ -126,12 +128,29 @@ function saveRun() {
 
 function creditRun() {
   const before = title.dynasty;
-  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited, game.options.difficulty);
+  const credited0 = credited;
+  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited, game.options.difficulty, game.options.ruler);
   title.dynasty = r.dynasty;
   credited += r.earned;
   saveDynasty();
   const opened = newlyOpened(before, r.dynasty, DEFAULT_CONTENT).map((q) => q.name);
+  if (r.dynasty.chains > before.chains) story = [CHAIN_CARDS[r.dynasty.chains - 1]!];
+  if (game.state.lordSlain && !credited0) story = epilogue(before);
   ui.endNote = `+${r.earned} şan · hanedanın toplam şanı ${title.dynasty.glory}${opened.length ? ` · yeni hükümdar: ${opened.join(', ')}` : ''}`;
+}
+
+/** The true ending: the Lord falls, the village wakes, the ruler's own line. */
+function epilogue(before: Dynasty): Card[] {
+  const s = game.state;
+  const r = DEFAULT_CONTENT.rulers?.find((q) => q.id === game.options.ruler);
+  const standing = s.houses.filter((h) => h > 0).length;
+  const cards: Card[] = [
+    { motif: 'wheel', text: ['Çarkın Efendisi düştü.', 'Çark son kez döndü ve durdu.'] },
+    { motif: 'house', text: [`Köy sabaha uyandı: ${standing} ev ayakta.`, standing ? 'Halk gecenin bittiğine inanmakta zorlandı.' : 'Geriye yalnızca kale kaldı. Yine de sabah oldu.'] },
+  ];
+  if (r?.epilogue && !before.slainBy.includes(r.id)) cards.push({ motif: 'crown', text: [`${r.name}, ${r.title}`, r.epilogue] });
+  cards.push({ motif: 'heir', text: ['Zar artık kimseye devredilmiyor.', 'SON · sonsuz geceler hâlâ seni bekliyor.'] });
+  return cards;
 }
 
 function toTitle() { inkWipe(toTitleNow); }
@@ -139,6 +158,7 @@ function toTitleNow() {
   if (game.state.phase === 'victory' || game.state.phase === 'defeat') save(KEYS.run, null);
   else saveRun();
   screen = 'title';
+  if (story.length) { intro = new Intro(story); story = []; screen = 'intro'; }
   paused = false;
   title.message = '';
   title.canResume = !!savedRun();
@@ -152,6 +172,7 @@ function abandonRunNow() {
   screen = 'title';
   paused = false;
   title.canResume = false;
+  if (story.length) { intro = new Intro(story); story = []; screen = 'intro'; }
   title.message = ui.endNote ? `Taht terk edildi. ${ui.endNote}` : '';
 }
 
@@ -219,6 +240,8 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   sceneZoom.s = zoomForNight(game.state.night);
   (window as unknown as { __world?: unknown; __fx?: Fx }).__world = world;
   (window as unknown as { __fx?: Fx }).__fx = fx;
+  // debug: show a story card (0..4 = chains, 'end' = the epilogue)
+  (window as unknown as { __story?: (n: number | 'end') => void }).__story = (n) => { intro = new Intro(n === 'end' ? epilogue(title.dynasty) : [CHAIN_CARDS[n]!]); screen = 'intro'; };
   fx.say(debug ? 'Bug kaydı yeniden oynatıldı.' : mode === 'resume' ? 'Kaldığın yerden devam.' : 'Çarkı çevir, birimleri kaleye yerleştir.');
 }
 
@@ -290,6 +313,12 @@ canvas.addEventListener('contextmenu', (e) => {
 function titleClick(px: number, py: number) {
   const d = title.dynasty;
   const relics = DEFAULT_CONTENT.relics;
+  if (inRect(PACT_ROW, px, py)) {
+    if (d.chains < PACT_CHAINS) return void (title.message = `Sözleşmenin ${PACT_CHAINS - d.chains} zinciri daha kırılmalı: her zafer birini kırar.`);
+    title.dynasty = { ...d, final: !d.final };
+    saveDynasty();
+    return void (title.message = title.dynasty.final ? 'Final seferi: dördüncü perdede Çarkın Efendisi bekliyor.' : 'Olağan sefer: üç perde.');
+  }
   const rulers = DEFAULT_CONTENT.rulers ?? [];
   const ri = rulers.findIndex((_, k) => inRect(rulerRect(k), px, py));
   if (ri >= 0) {
@@ -495,6 +524,7 @@ function forgeClick(px: number, py: number) {
   for (let i = 0; i < Math.min(FORGE_POOL_CELLS, symbols.length); i++) {
     const r = forgePoolRects(i);
     const id = symbols[i]!.id;
+    if (symbols[i]!.kind === 'lock') continue;
     if (inRect(r.remove, px, py)) return void game.dispatch({ type: 'forgeRemove', symbol: id });
     if (inRect(r.gild, px, py) && symbols[i]!.gildable) return void game.dispatch({ type: 'forgeGild', symbol: id });
   }

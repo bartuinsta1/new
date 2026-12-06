@@ -15,7 +15,7 @@ export type ZoneId = (typeof ZONES)[number];
 /** Where a unit can be: one of the castle zones, or the bench (reserve). */
 export type Slot = ZoneId | 'bench';
 
-export type SymbolKind = 'unit' | 'gold' | 'curse';
+export type SymbolKind = 'unit' | 'gold' | 'curse' | 'lock';
 
 export interface SymbolDef {
   id: SymbolId;
@@ -171,7 +171,9 @@ export interface EnemyDef {
   /** Flat damage removed from every defender hit (min 1 damage). */
   armor?: number;
   /** Boss: calls reinforcements every `every` seconds while alive. */
-  summon?: { enemy: EnemyId; every: number };
+  summon?: { enemy: EnemyId; every: number; /** the Lord's own reel: each summon takes the next of these, `count` of them */ reel?: EnemyId[]; count?: number };
+  /** the Lord of the Reel: each of his unbroken chains takes this share off every blow */
+  chainWard?: number;
   /** Boss: every pulse, damages all defenders standing at the gate and in the courtyard. */
   aura?: number;
   /** Boss: below this share of hp, attack doubles and speed rises by half (once). */
@@ -249,6 +251,10 @@ export interface NightDef {
   assault?: AssaultDef;
   /** a line about the night shown at dusk */
   lore?: string;
+  /** final act: the Lord throws this many chain cells into every spin of the day before */
+  lordLocks?: number;
+  /** final act: the Lord steals the die on the day before this night */
+  lordStealsDie?: boolean;
   groups: SpawnGroup[];
 }
 
@@ -364,6 +370,8 @@ export interface RulerDef {
   /** Kader Zarı throws a day (default 1) */
   dieThrows?: number;
   look: SpriteKey;
+  /** the ruler's own epilogue line, shown the first time they slay the Lord */
+  epilogue?: string;
 }
 
 /** An army-wide gear piece from the Kor stall. Its effects stack once per level. */
@@ -470,6 +478,8 @@ export interface Content {
   /** Kor tezgâhı: army-wide gear bought with Kor, levelled by buying again */
   armyGear?: ArmyGearDef[];
   rulers?: RulerDef[];
+  /** the fourth act of the final run (Çarkın Efendisi) */
+  finalNights?: NightDef[];
   classes?: ClassDef[];
   balance: Balance;
 }
@@ -562,6 +572,10 @@ export interface RunState {
   rngState: number;
   phase: Phase;
   night: number; // 1-based index into content.nights
+  /** the final run: the Lord's chains still unbroken (set when the fourth act begins) */
+  lordChains?: number;
+  /** the final run was won: the Lord is slain */
+  lordSlain?: boolean;
   gold: number;
   kingHp: number;
   gateHp: number;

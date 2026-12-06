@@ -673,6 +673,7 @@ export class ReelShow {
     const sym = this.game.reg.symbol(id);
     const sz = SYM * scale;
     if (sym.kind === 'curse') { x.fillStyle = 'rgba(196,38,56,0.22)'; x.fillRect(cx, cy, REEL.cell, REEL.cell); }
+    if (sym.kind === 'lock') { x.fillStyle = 'rgba(10,6,14,0.55)'; x.fillRect(cx, cy, REEL.cell, REEL.cell); }
     x.save();
     x.globalAlpha *= alpha;
     sprite(x, sym.sprite, cx + REEL.cell / 2 - sz / 2, cy + REEL.cell / 2 - sz / 2, sz, sz);

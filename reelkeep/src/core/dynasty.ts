@@ -22,7 +22,15 @@ export interface Dynasty {
   die: SymbolId[];
   /** the ruler picked for the next run (RulerDef id) */
   pick: string;
+  /** chains of the pact broken: one per won run, five opens the final */
+  chains: number;
+  /** the next run marches on the Lord of the Reel (needs five chains) */
+  final: boolean;
+  /** rulers who slew the Lord (each opens its own epilogue card) */
+  slainBy: string[];
 }
+
+export const PACT_CHAINS = 5;
 
 /** The first ruler's die: mostly humble faces, one crown, one skull. */
 export const DEFAULT_DIE: SymbolId[] = ['coin', 'coin', 'shield', 'spear', 'skull', 'crown'];
@@ -45,6 +53,8 @@ export interface RunOptions {
   die?: SymbolId[];
   /** the ruler on the throne (RulerDef id; default berengar) */
   ruler?: string;
+  /** the final run: a fourth act against the Lord of the Reel */
+  final?: boolean;
   /** the first run: rigged opening spins for the tutorial */
   tutorial?: boolean;
 }
@@ -64,7 +74,7 @@ export const DYNASTY_RULES = {
 };
 
 export function newDynasty(): Dynasty {
-  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar' };
+  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar', chains: 0, final: false, slainBy: [] };
 }
 
 /** Accept anything (old save, garbage) and return a valid dynasty. */
@@ -83,6 +93,10 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.difficulty = r.difficulty && r.difficulty in DIFFICULTIES ? r.difficulty : 'normal';
   const syms = new Set(content.symbols.map((x) => x.id));
   if (Array.isArray(r.die) && r.die.length === DIE_FACES && r.die.every((f) => typeof f === 'string' && syms.has(f))) d.die = [...r.die];
+  d.chains = Math.min(PACT_CHAINS, num(r.chains) ?? 0);
+  d.final = r.final === true && d.chains >= PACT_CHAINS;
+  const rulerIds = new Set((content.rulers ?? []).map((x) => x.id));
+  d.slainBy = Array.isArray(r.slainBy) ? [...new Set(r.slainBy.filter((id): id is string => typeof id === 'string' && rulerIds.has(id)))] : [];
   if (typeof r.pick === 'string' && content.rulers?.some((x) => x.id === r.pick)) d.pick = r.pick;
   if (!rulerOpen(d, content.rulers?.find((x) => x.id === d.pick))) d.pick = 'berengar';
   const known = new Set(content.relics.map((x) => x.id));
@@ -107,7 +121,7 @@ export function gloryFor(s: RunState, totalNights: number, difficulty: Difficult
 }
 
 /** Credit a finished (or paused-at-victory) run. `already` is glory credited earlier for the same run. */
-export function recordRun(d: Dynasty, s: RunState, totalNights: number, already = 0, difficulty: Difficulty = 'normal'): { dynasty: Dynasty; earned: number } {
+export function recordRun(d: Dynasty, s: RunState, totalNights: number, already = 0, difficulty: Difficulty = 'normal', ruler?: string): { dynasty: Dynasty; earned: number } {
   const total = gloryFor(s, totalNights, difficulty);
   const earned = Math.max(0, total - already);
   const first = already === 0;
@@ -124,6 +138,10 @@ export function recordRun(d: Dynasty, s: RunState, totalNights: number, already 
       bestNight: Math.max(d.bestNight, nightsSurvived(s)),
       vault: [...d.vault],
       die: [...d.die],
+      // a won run breaks one chain of the pact; slaying the Lord is remembered per ruler
+      chains: first && won && !s.lordSlain ? Math.min(PACT_CHAINS, d.chains + 1) : d.chains,
+      final: s.lordSlain ? false : d.final,
+      slainBy: s.lordSlain && ruler && !d.slainBy.includes(ruler) ? [...d.slainBy, ruler] : [...d.slainBy],
     },
   };
 }
@@ -164,6 +182,7 @@ export function runOptions(d: Dynasty, heirloom?: RelicId): RunOptions {
   if (d.difficulty !== 'normal') o.difficulty = d.difficulty;
   if (d.die.join() !== DEFAULT_DIE.join()) o.die = [...d.die];
   o.ruler = d.pick;
+  if (d.final && d.chains >= PACT_CHAINS) o.final = true;
   return o;
 }
 

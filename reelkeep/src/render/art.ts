@@ -116,6 +116,7 @@ const LOOKS: Record<string, Look> = {
   'enemy.man_at_arms': { skin: P.skin, helm: 'coif', helmC: P.steel, eyes: 'angry', body: P.red, bodyS: P.redS, trim: P.gold, emblem: 'skull', weapon: 'mace', off: 'buckler', offC: P.steelS, feet: P.dark },
   'enemy.baron': { skin: P.skin, beard: P.ginger, helm: 'crown', helmC: P.gold, eyes: 'angry', body: P.wine, bodyS: '#5e1e33', trim: P.gold, emblem: 'skull', weapon: 'greatsword', back: 'cape', backC: P.red, feet: P.black, scale: 1.7 },
   'enemy.plague_mother': { skin: P.bone, helm: 'beak', helmC: P.plagueS, eyes: 'glow', eyeC: '#b6ff6a', body: P.plague, bodyS: P.plagueS, robe: true, trim: P.bone, weapon: 'lantern', back: 'tatters', backC: P.plagueS, feet: P.black, scale: 1.7 },
+  'enemy.reel_lord': { skin: '#cfc6e0', helm: 'crown', helmC: P.gold, eyes: 'glow', eyeC: '#ffd35a', body: P.purple, bodyS: P.purpleS, trim: P.gold, emblem: 'star', robe: true, weapon: 'staff', weaponC: P.gold, back: 'cape', backC: P.wine, feet: P.black, scale: 2.1 },
   'enemy.black_knight': { skin: P.skin, helm: 'spiky', helmC: P.black, eyes: 'glow', eyeC: '#ff3b2f', body: P.black, bodyS: '#17121c', trim: P.redS, emblem: 'skull', weapon: 'greatsword', weaponC: '#5a5266', back: 'cape', backC: P.redS, feet: P.black, scale: 1.8 },
   // ---- Savaş 2.0 raiders
   'enemy.wolf': { skin: P.skin, helm: 'hood', helmC: '#8a8a92', eyes: 'angry', beard: P.hair, body: '#8a8a92', bodyS: '#5d5d66', belt: P.brownS, weapon: 'dagger', back: 'tatters', backC: '#6d6d76', feet: P.brownS, scale: 0.95 },

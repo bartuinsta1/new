@@ -168,6 +168,27 @@ Oyuncu fikri: bir bölüm savunuruz, bir bölüm biz saldırırız. Kral aslınd
 
 ## 1. Hikâye ve final: Çarkın Efendisi
 
+> **Yapıldı (v27).**
+> - **Zincirler:** Her kazanılan sefer sözleşmenin bir zincirini kırar ve bir hikâye kartı açar
+>   (5 kart). Zincirler hanedan panelinde görünür. Beşi kırılınca panele tıklayarak final seferi
+>   açılıp kapanır.
+> - **Final seferi:** Üç perdenin üstüne dördüncü perde gelir: Çatlayan Gök, Zincir Muhafızları,
+>   Çarkın Efendisi. Savaş alanının arkasında Efendinin dev çarkı belirir.
+>   - Efendi her çevirmede oyuncunun çarkına zincir hücreleri atar: günde 2, 3 ve 4 hücre. Zincir
+>     hücreleri kazanmaz ve lanet getirmez.
+>   - İkinci gün zarı çalar.
+>   - Dördüncü perdede **10 ya da daha çok sembollük bir kazanç** Efendinin 5 zincirinden birini
+>     kırar (çevirme başına en fazla bir).
+>   - Son gece kırılmamış her zincir Efendiye gelen her darbeden %12 alır. Yani "boss çark
+>     hücrelerine vurularak yenilir" fikri, çarktaki büyük kazançların onu korumasız bırakması oldu.
+>   - Efendi savaşta 8 saniyede bir kendi çarkını çevirip çıkan düşmandan 2 tane salar (hayalet,
+>     harpi, barbar, hançer, iskelet, kurt).
+> - **Gerçek son:** Efendi düşünce epilog kartları gelir: çark durur, köyde kaç ev ayakta kaldığı,
+>   o hükümdarın kendi epilog satırı (yalnız ilk zaferinde), "SON". Ardından sonsuz mod sürer.
+>   Hanedan Efendiyi yenen hükümdarları hatırlar.
+> - **Denge (bot, Berengar, 60 final seferi):** 25'i dördüncü perdeye, 23'ü Efendiye ulaşır;
+>   Efendiye ulaşanların ~%39'u kazanır. Efendiye varıldığında ortalama 2 zincir kırılmamış olur.
+
 - Kader Çarkı bir lütuf değil, bir **anlaşma**. Hanedanın kurucusu, krallığı kurtarmak için çarkın
   içindeki varlıkla, **Çarkın Efendisi** ile pazarlık yaptı: çark asker verir, karşılığında her
   hükümdarın ruhu çarka bağlanır. Kral zarı, bu zincirin görünen ucudur.

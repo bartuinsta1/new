@@ -83,7 +83,7 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
     if (e.summon && e.summon.every <= 0) errs.push(`enemy "${e.id}" has bad summon timing`);
     if (e.frenzyBelow !== undefined && (e.frenzyBelow <= 0 || e.frenzyBelow >= 1)) errs.push(`enemy "${e.id}" frenzyBelow must be between 0 and 1`);
   }
-  for (const n of c.nights) {
+  for (const n of [...c.nights, ...(c.finalNights ?? [])]) {
     if (n.groups.length === 0) errs.push(`night "${n.id}" has no spawn groups`);
     for (const g of n.groups) {
       if (!enemyIds.has(g.enemy)) errs.push(`night "${n.id}" → missing enemy "${g.enemy}"`);

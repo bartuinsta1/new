@@ -258,8 +258,14 @@ export class Game {
   }
 
   /** The current night: from content, or generated once the run goes endless. */
+  /** The run's nights: the three acts, plus the fourth on the final run. */
+  nights(): NightDef[] {
+    const c = this.reg.content;
+    return this.options.final ? [...c.nights, ...(c.finalNights ?? [])] : c.nights;
+  }
+
   nightDef(): NightDef | undefined {
-    const nights = this.reg.content.nights;
+    const nights = this.nights();
     const s = this.state;
     if (s.night <= nights.length) return nights[s.night - 1];
     if (!s.endless) return undefined;
@@ -278,7 +284,7 @@ export class Game {
   }
 
   totalNights(): number {
-    return this.reg.content.nights.length;
+    return this.nights().length;
   }
 
   bugReport(): BugReport {
@@ -605,6 +611,9 @@ export class Game {
     const fate = s.fate ?? undefined;
     const sealed = fate ? stamp(this.rng, roll, fate, b.fateCells) : [];
     s.fate = null;
+    // final act: the Lord throws chains into the reel (dead cells that never win)
+    const locks = rigged ? 0 : this.nightDef()?.lordLocks ?? 0;
+    const chained = locks ? stamp(this.rng, roll, 'chain', locks) : [];
     // Fate Seal: after enough empty spins one unit symbol is forced to a win
     const forced = s.seal >= this.sealMax();
     if (forced) {
@@ -639,6 +648,7 @@ export class Game {
       type: 'spun', grid: [...roll.grid], cost, forced, sealed, runes: runes.map((r) => ({ ...r })),
       tumbles: cas.tumbles, storm: !!storm, ...(fate ? { fate } : {}),
     });
+    if (chained.length) this.bus.emit({ type: 'lordLocked', cells: chained });
     if (held !== null && m.sticky) this.bus.emit({ type: 'reelCore', core: 'sticky', col: held });
     if (mirrored) this.bus.emit({ type: 'reelCore', core: 'mirror', col: COLS - 1 });
     // Kumbara: every spin drops a coin in; full, it breaks
@@ -701,6 +711,12 @@ export class Game {
     if (curse) {
       s.curse += curse;
       this.bus.emit({ type: 'curseChanged', curse: s.curse });
+    }
+
+    // final act: a big win (8 or more of one symbol) breaks one of the Lord's chains
+    if (s.lordChains && cas.tumbles.some((t) => t.wins.some((w) => w.count >= FINAL_BREAK_AT))) {
+      s.lordChains--;
+      this.bus.emit({ type: 'lordChainBroken', left: s.lordChains, count: FINAL_CHAINS - s.lordChains });
     }
 
     // Tuhaf Birleşimler: two unrelated symbols that both came through in this spin
@@ -1119,7 +1135,7 @@ export class Game {
     this.bus.emit({ type: 'nightWon', night: s.night, reward });
     // the last night of an act (its lord's siege) pays Kor
     const nd = this.nightDef();
-    if (won && nd && !nd.assault && s.night <= this.reg.content.nights.length && this.reg.content.nights[s.night]?.act !== nd.act) this.addKor(b.korBoss, 'boss');
+    if (won && nd && !nd.assault && s.night <= this.nights().length && this.nights()[s.night]?.act !== nd.act) this.addKor(b.korBoss, 'boss');
     this.addGold(reward, 'nightReward');
     const dawnGold = this.mods().dawnGold;
     if (dawnGold) this.addGold(dawnGold, 'relic');
@@ -1165,7 +1181,10 @@ export class Game {
     s.enemies = [];
     s.night++;
     s.spinsToday = 0;
-    if (s.night > this.totalNights() && !s.endless) return this.endRun('victory');
+    if (s.night > this.totalNights() && !s.endless) {
+      if (this.options.final) { s.lordSlain = true; this.bus.emit({ type: 'lordSlain' }); }
+      return this.endRun('victory');
+    }
     this.beginDay(chest ? (golden ? 'golden' : 'plain') : false, grew);
   }
 
@@ -1252,6 +1271,14 @@ export class Game {
       s.treasure = { reels: [], golden: chest === 'golden', rerolls: 0 };
       this.rollTreasureReels(s.treasure, false);
     }
+    if (this.nightDef()?.lordLocks && s.lordChains === undefined) {
+      s.lordChains = FINAL_CHAINS;
+      this.bus.emit({ type: 'lordAwakes', chains: FINAL_CHAINS });
+    }
+    if (this.nightDef()?.lordStealsDie && !s.endless) {
+      s.dieThrown = true;
+      this.bus.emit({ type: 'dieStolen' });
+    }
     const act = this.nightDef()?.act ?? s.scenarioAct;
     if (act !== s.scenarioAct && !s.endless) {
       // the act is done: pay the scenario's reward, then offer the next act's two
@@ -1323,6 +1350,9 @@ const STORM_MULT_CAP = 25;
 const STORM_RETRIGGERS = 2;
 /** Double-or-nothing can be won this many times in a row before the pot is banked. */
 const GAMBLE_MAX = 3;
+/** The Lord of the Reel's chains, and the win size that breaks one. */
+export const FINAL_CHAINS = 5;
+export const FINAL_BREAK_AT = 10;
 function fail(error: string): CommandResult {
   return { ok: false, error };
 }

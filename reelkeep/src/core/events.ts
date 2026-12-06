@@ -13,6 +13,12 @@ export type GameEvent =
   | { type: 'gearSold'; id: string; refund: number }
   | { type: 'reelCore'; core: 'mirror' | 'sticky' | 'piggyBroke' | 'echo'; col?: number; gold?: number }
   | { type: 'piggyChanged'; piggy: number; at: number }
+  | { type: 'lordAwakes'; chains: number }
+  | { type: 'lordLocked'; cells: number[] }
+  | { type: 'lordChainBroken'; left: number; count: number }
+  | { type: 'dieStolen' }
+  | { type: 'lordSpun'; eid: number; enemy: string; count: number }
+  | { type: 'lordSlain' }
   | { type: 'dieThrown'; face: number; symbol: SymbolId }
   | { type: 'streakBonus'; streak: number; gold: number }
   | { type: 'gambled'; won: boolean; stake: number; wager: number }

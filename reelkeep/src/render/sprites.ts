@@ -23,6 +23,7 @@ export const SPRITES: Record<string, string[]> = {
   'sym.crown': ['........', 'G..G..G.', 'GG.G.GG.', 'GGGGGGG.', 'GRGBGRG.', 'GGGGGGG.', 'ggggggg.', '........'],
   'sym.skull': ['..wwww..', '.wwwwww.', 'wwwwwwww', 'wkkwwkkw', 'wkkwwkkw', 'wwwkkwww', '.wwwwww.', '..wkwk..'],
   'sym.coin': ['..gggg..', '.gGGGGg.', 'gGGgGGGg', 'gGgGGGGg', 'gGGgGGGg', 'gGGGgGGg', '.gGGGGg.', '..gggg..'],
+  'sym.chain': ['.SSS....', 'S...S...', 'S..SSS..', '.SSS..S.', '..S..S.S', '...SSS.S', '.....S.S', '......S.'],
 
   // ---- units (12×15)
   'unit.shieldbearer': ['....SSSS....', '...SSSSSS...', '...SwwwwS...', '...wkwwkw...', '...wwwwww...', '....wwww....', 'kk.bbbbbbb..', 'kBkbBBBBBb..', 'kBgkBBBBBb..', 'kggkBBBBBw..', 'kBgkBBBBb...', '.kk.bbbbbb..', '...ss..ss...', '...ss..ss...', '..kkk..kkk..'],
@@ -62,6 +63,7 @@ export const SPRITES: Record<string, string[]> = {
   'enemy.shaman': ['....mm....', '...mmmm...', '..mmMMmm..', '..mRkRkm..', '..mmmmmm.g', '.mmmmmmmmg', '.mMmmmmm.g', 'mmmmmmmm.g', '.mmmmmmm.g', '.mmmmmmm..', '.mm...mm..', 'kkk...kkk.'],
   'enemy.man_at_arms': ['...SSSS...', '..SSSSSS..', '..SkkkkS..', '..SSSSSS..', '.SSSSSSSS.', 'SSSrrrSSSS', 'SSSrrrSSS.', 'wSSSSSSSS.', '.SSSSSSSS.', '.ss....ss.', '.ss....ss.', 'kkk....kkk'],
   'enemy.plague_mother': ['...mmmm...', '..mmmmmm..', '.mmMRRMmm.', '.mmRkRkmm.', '..mmmmmm.G', '.mmmmmmmmg', 'mmMmmmmMmg', 'mmmmMmmmmg', 'mmmmmmmmmg', 'mmmmmmmmm.', '.mmm..mmm.', 'kkkk..kkkk'],
+  'enemy.reel_lord': ['.G.G.G.G..', '.GGGGGGG..', '.kPPPPPk..', '.kRkPkRk..', '.kPPPPPk.G', 'PPPgPgPPPG', 'PpPPGPPpPG', 'PPgGGGgPPG', 'wPPPGPPPPG', '.PPPPPPPP.', '.PPP..PPP.', 'kkkk..kkkk'],
   'enemy.black_knight': ['..k.kk.k..', '..kkkkkk..', '..kpppPk..', '..kRkkRk..', '..kkkkkk..', 'kpppppppkS', 'kpPpppppkS', 'kpppRpppSS', 'wppppppppS', '.pppppppp.', '.ppp..ppp.', 'kkkk..kkkk'],
 
   // ---- props

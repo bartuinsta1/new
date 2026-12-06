@@ -1893,6 +1893,7 @@ export class World3D {
     this.updateFort(dt);
     this.updateChest(dt);
     this.updateVillage();
+    this.updateLordWheel(dt);
     this.animateActors(dt, ui);
     this.updateProjectiles(dt);
     this.kingDie?.update(dt);
@@ -1923,6 +1924,67 @@ export class World3D {
     this.bc.brightness = -0.28 * this.mood;
     this.bc.contrast = 0.08 - 0.05 * this.mood;
     this.composer.render(dt);
+  }
+
+  /** Final act: the Lord's giant reel looms behind the battlefield, wrapped in his unbroken chains. */
+  private lordWheel?: { group: THREE.Group; wheel: THREE.Group; links: THREE.Mesh[]; shown: number };
+  private updateLordWheel(dt: number) {
+    const chains = this.game.state.lordChains;
+    if (chains === undefined && !this.lordWheel) return;
+    if (!this.lordWheel) {
+      const group = new THREE.Group();
+      const wheel = new THREE.Group();
+      const c0 = this.at(toScreenX(60), GROUND_Y - 62, -60);
+      const c1 = this.at(toScreenX(60) + 42, GROUND_Y - 62, -60);
+      const R = c0.distanceTo(c1);
+      const gold = new THREE.MeshStandardMaterial({ color: '#8a6a2a', metalness: 0.6, roughness: 0.45, emissive: new THREE.Color('#3a2408') });
+      const dark = new THREE.MeshStandardMaterial({ color: '#2a2030', metalness: 0.3, roughness: 0.7, emissive: new THREE.Color('#1a0a24') });
+      const steel = new THREE.MeshStandardMaterial({ color: '#9a96a8', metalness: 0.8, roughness: 0.35, emissive: new THREE.Color('#2a2638') });
+      const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.9, 0.6) });
+      wheel.add(new THREE.Mesh(new THREE.TorusGeometry(R, R * 0.07, 8, 48), gold));
+      wheel.add(new THREE.Mesh(new THREE.TorusGeometry(R * 0.35, R * 0.06, 8, 24), gold));
+      for (let i = 0; i < 12; i++) {
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(R * 0.05, R * 0.66, R * 0.05), dark);
+        const a = (i / 12) * Math.PI * 2;
+        spoke.position.set(Math.cos(a) * R * 0.67, Math.sin(a) * R * 0.67, 0);
+        spoke.rotation.z = a - Math.PI / 2;
+        wheel.add(spoke);
+        const pip = new THREE.Mesh(new THREE.SphereGeometry(R * 0.05, 8, 6), glow);
+        pip.position.set(Math.cos(a) * R, Math.sin(a) * R, R * 0.06);
+        wheel.add(pip);
+      }
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(R * 0.16, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 0.7) }));
+      wheel.add(eye);
+      group.add(wheel);
+      // the chains: one dark link loop per unbroken chain, slung across the wheel
+      const links: THREE.Mesh[] = [];
+      for (let i = 0; i < 5; i++) {
+        const link = new THREE.Mesh(new THREE.TorusGeometry(R * 0.95, R * 0.045, 6, 40, Math.PI * 0.9), steel);
+        link.rotation.z = (i / 5) * Math.PI * 2;
+        link.rotation.x = 0.35;
+        link.position.z = R * 0.12;
+        group.add(link);
+        links.push(link);
+      }
+      group.position.copy(c0);
+      group.scale.setScalar(0.01);
+      this.scene.add(group);
+      this.lordWheel = { group, wheel, links, shown: 0 };
+    }
+    const lw = this.lordWheel;
+    const want = chains === undefined ? 0 : 1;
+    lw.shown += (want - lw.shown) * (1 - Math.exp(-dt * 1.5));
+    lw.group.visible = lw.shown > 0.02;
+    lw.group.scale.setScalar(Math.max(0.01, lw.shown));
+    const night = this.game.state.phase === 'night';
+    lw.wheel.rotation.z -= dt * (night ? 0.9 : 0.25);
+    lw.links.forEach((l, i) => {
+      const keep = i < (chains ?? 0);
+      const k = keep ? 1 : Math.max(0, l.scale.x - dt * 2);
+      l.scale.setScalar(k);
+      l.visible = k > 0.02;
+      if (!keep && k > 0) l.position.y -= dt * 40;
+    });
   }
 
   private syncActors(dt: number) {

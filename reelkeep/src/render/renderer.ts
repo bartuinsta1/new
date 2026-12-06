@@ -1,7 +1,7 @@
 // Draws the current RunState. Reads state + layout + sprite manifest; never
 // changes game state. Swap art by editing sprites.ts; swap layout in layout.ts.
 
-import type { Game } from '../core/game';
+import { FINAL_CHAINS, type Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { weakestFace } from '../core/dynasty';
@@ -326,6 +326,7 @@ export class Renderer {
     if (piggy) shadowText(x, `KUMBARA ${s.piggy ?? 0}/${piggy.at}`, ix + 64, 207, U.gold, font(5), 'right');
     for (let i = 0; i < this.game.sealMax(); i++) diamond(x, ix + 4 + i * 10, 214, 3.6, i < s.seal ? U.gold : U.slot, i < s.seal ? U.ink : U.line, 0.8);
     this.caps('LANET', ix, 229);
+    if (s.lordChains !== undefined) shadowText(x, `ZİNCİR ${s.lordChains}/${FINAL_CHAINS}`, ix + 64, 229, '#b98cff', font(5), 'right');
     shadowText(x, s.curse ? `${s.curse} · +%${Math.round(s.curse * this.game.balance.curseHpPerStack * 100)} can` : 'yok', ix, 239, s.curse ? U.redHi : U.creamDim, font(8));
     this.caps('YEDEK', ix, 256);
     dots(x, ix + 26, ix + 62, 253, U.lineDim);
@@ -811,7 +812,7 @@ export class Renderer {
     shadowText(x, `Çarkta ${poolSize(s.pool)} sembol · sök ${g.removeCost()} · varak ${g.gildCost()} altın (2 sayılır)`, 12, p.y + 15, U.creamDim, font(6));
 
     g.reg.content.symbols.forEach((sym, i) => {
-      if (i >= FORGE_POOL_CELLS) return;
+      if (i >= FORGE_POOL_CELLS || sym.kind === 'lock') return;
       const r = forgePoolRects(i);
       const count = s.pool[sym.id] ?? 0;
       const gilded = s.gilded[sym.id] ?? 0;
