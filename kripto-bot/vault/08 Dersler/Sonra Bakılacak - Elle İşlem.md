@@ -145,3 +145,16 @@ Kural: rastgele bir anda günün en çok yükselen 4 coini long + sönen pompay�
 | Sadece sönen pompa short (büyük test) | 80 | %57 | +8,75 $ (24 saatte +25 $) |
 
 Sonuç: "en çok yükseleni al" yöntemi uzun vadede **zarar** ediyor; rastgele coin seçmekten anlamlı farkı yok (komisyon + 4 saatte çoğu hiçbir yere gitmiyor). Son 2 günün +4,88 $'ı büyük ihtimalle şans + piyasanın dipten dönmesi. Umut veren tek parça: sönen pompaları short'lamak (az örnek, 80 işlem) ve aşırı korkuda büyüklere long (çok az örnek, 15 işlem).
+
+## İki kuralın 2 yıllık testi (Aralık 2024 → Aralık 2026, 69 coin, saatlik)
+Eğitim: ilk %70 (→ 1 May 2026), sınav: son %30. Ayar eğitimdeki sıraya göre seçildi. 10 $ × 2x, komisyon dahil, fonlama hariç. Betik: `scripts/kural_testi.py`.
+
+**KURAL 1 — sönen pompa SHORT:** 7g > +%50 ve 24s < −%10 → short, stop +%25, hedef −%30, en fazla 72 saat.
+- Eğitim: 44 işlem, %64 kazanma, **+23,9 $** · Sınav: 32 işlem, %59 kazanma, **+15,2 $**
+- Eğitimde kârlı 9 ayarın 9'u sınavda da kârlı → tutarlı. Ama seyrek: 2 yılda ~76 işlem (ayda ~3).
+
+**KURAL 2 — aşırı korku LONG:** BTC 24s < −%8 → BTC/ETH/SOL long, stop −%6, hedef +%15, en fazla 72 saat.
+- Eğitim: 21 işlem, %81, **+24,4 $** · Sınav: 12 işlem, %50, **+3,1 $**
+- Eğitimde kârlı 24 ayarın sadece 9'u sınavda kârlı → zayıf/şansa açık. Çok seyrek (2 yılda ~11 olay).
+
+Şu an (18:55): Kural 1'e uyan tek coin CKB (7g +%91, 24s −%15) — zaten short'tayız. Kural 2 kapalı (BTC 24s +%8,7).

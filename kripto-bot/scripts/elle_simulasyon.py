@@ -2,13 +2,13 @@ import json, os, ssl, time, random, urllib.request, sys
 import numpy as np, pandas as pd
 ctx = ssl.create_default_context(cafile=os.environ.get("REQUESTS_CA_BUNDLE", "/root/.ccr/ca-bundle.crt"))
 API = "https://data-api.binance.vision/api/v3"
-CACHE = os.path.join(os.path.dirname(__file__), "..", "state", "k1h"); os.makedirs(CACHE, exist_ok=True)
 def get(u):
     for i in range(4):
         try: return json.load(urllib.request.urlopen(u, context=ctx, timeout=20))
         except Exception as e: time.sleep(1 + i)
     raise RuntimeError(u)
-DAYS = 150
+DAYS = int(os.environ.get("DAYS", 150))
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "state", f"k1h_{DAYS}"); os.makedirs(CACHE, exist_ok=True)
 STABLE = {"USDC","FDUSD","TUSD","DAI","USDP","EUR","WBTC","USD1","RLUSD","U","USDE","PYUSD","BFUSD","XUSD","EURI","XAUT","PAXG","RWUSD","WBETH","BNSOL"}
 tk = [x for x in get(f"{API}/ticker/24hr") if x["symbol"].endswith("USDT")]
 def okname(b): return b.isascii() and b.isalnum() and b not in STABLE and not any(q in b for q in ("UP","DOWN","BULL","BEAR")) and (not b.endswith("B") or b in ("BNB","ORDB"))
@@ -109,6 +109,6 @@ if __name__ == "__main__":
     report(run(600, 4, seed=7, random_baseline=True), "BÜYÜK KARŞILAŞTIRMA: rastgele coin")
     report(run(600, 24, seed=7), "BÜYÜK TEST, 24 saat tutulsa")
     main["zaman"] = pd.to_datetime(main.t, unit="ms").dt.strftime("%m-%d %H:%M")
-    main[["zaman","sym","side","entry","exit","why","pnl"]].to_csv(os.path.join(CACHE, "..", "sim_150.csv"), index=False)
+    main[["zaman","sym","side","entry","exit","why","pnl"]].to_csv(os.path.join(CACHE, "sim_150.csv"), index=False)
     print("\nEn iyi 5 / en kötü 5:")
     print(main.sort_values("pnl").iloc[[0,1,2,3,4,-5,-4,-3,-2,-1]][["zaman","sym","side","why","pnl"]].to_string(index=False))
