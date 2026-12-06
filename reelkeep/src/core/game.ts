@@ -8,16 +8,16 @@
 import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
 import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
-import { EventBus } from './events';
+import { EventBus, type GameEvent } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers } from './forge';
 import { setupAssault, stepAssault } from './assault';
-import { cascade, coinPay, countGrid, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
+import { cascade, COLS, coinPay, countGrid, findWins, ROWS, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
-import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, ScenarioDef, Slot, UnitInstance } from './types';
+import type { Command, CommandResult, Content, NightDef, RelicEffect, PendingSpawn, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf } from './units';
 
@@ -55,6 +55,10 @@ export class Game {
       gateHp: b.gateHp,
       curse: 0,
       seal: 0,
+      nudges: b.nudgesPerDay,
+      nudgePeek: null,
+      kor: 0,
+      armyGear: {},
       spinsToday: 0,
       pool,
       gilded: {},
@@ -139,7 +143,36 @@ export class Game {
 
   /** All relic effects folded together. */
   mods(): Modifiers {
-    return modifiers([...this.state.relics, ...this.state.buildings], this.reg, this.scenario()?.effects);
+    return modifiers([...this.state.relics, ...this.state.buildings], this.reg, [...(this.scenario()?.effects ?? []), ...this.gearEffects()]);
+  }
+
+  /** Army gear from the Kor stall: each level adds the gear's effects once more. */
+  private gearEffects(): RelicEffect[] {
+    const out: RelicEffect[] = [];
+    for (const [id, lvl] of Object.entries(this.state.armyGear ?? {})) {
+      const def = this.reg.content.armyGear?.find((d) => d.id === id);
+      if (def) for (let k = 0; k < lvl; k++) out.push(...def.effects);
+    }
+    return out;
+  }
+
+  /** Kor for the next level of a gear piece; undefined when it is maxed (or unknown). */
+  gearPrice(id: string): number | undefined {
+    const def = this.reg.content.armyGear?.find((d) => d.id === id);
+    return def?.costs[this.state.armyGear?.[id] ?? 0];
+  }
+
+  /** Kor a sold gear piece gives back: half of all it cost. */
+  gearRefund(id: string): number {
+    const def = this.reg.content.armyGear?.find((d) => d.id === id);
+    const lvl = this.state.armyGear?.[id] ?? 0;
+    return def ? Math.floor(def.costs.slice(0, lvl).reduce((a, c) => a + c, 0) / 2) : 0;
+  }
+
+  private addKor(delta: number, reason: Extract<GameEvent, { type: 'korChanged' }>['reason']): void {
+    if (!delta) return;
+    this.state.kor = Math.max(0, (this.state.kor ?? 0) + delta);
+    this.bus.emit({ type: 'korChanged', kor: this.state.kor, delta, reason });
   }
 
   /** The siege scenario of this act, if one runs. */
@@ -256,7 +289,7 @@ export class Game {
 
   private apply(cmd: Command): CommandResult {
     const s = this.state;
-    const blockedByChoice = ['spin', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild', 'buyItem', 'rerollItems'];
+    const blockedByChoice = ['spin', 'nudge', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild', 'buyItem', 'rerollItems'];
     if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce bir rölik seç.');
     if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail('Önce tuhaf birleşimden birini seç.');
     if (s.treasure && blockedByChoice.includes(cmd.type)) return fail('Önce sandıktan bir ödül al.');
@@ -398,6 +431,36 @@ export class Game {
         this.bus.emit({ type: 'gambled', won, stake, wager: s.wager });
         return OK;
       }
+      case 'nudge':
+        return this.nudge(cmd.col);
+      case 'buyGear': {
+        if (s.phase !== 'day') return fail('Kor tezgâhı sadece gündüz açık.');
+        if (!this.reg.content.armyGear?.some((d) => d.id === cmd.id)) return fail('Böyle bir eşya yok.');
+        const price = this.gearPrice(cmd.id);
+        if (price === undefined) return fail('Bu eşya en üst seviyede.');
+        if ((s.kor ?? 0) < price) return fail(`Yeterli Kor yok (${price} gerek).`);
+        this.addKor(-price, 'buy');
+        const gear = (s.armyGear ??= {});
+        gear[cmd.id] = (gear[cmd.id] ?? 0) + 1;
+        this.bus.emit({ type: 'gearBought', id: cmd.id, lvl: gear[cmd.id]! });
+        return OK;
+      }
+      case 'sellGear': {
+        if (s.phase !== 'day') return fail('Kor tezgâhı sadece gündüz açık.');
+        if (!s.armyGear?.[cmd.id]) return fail('Bu eşya sende yok.');
+        const refund = this.gearRefund(cmd.id);
+        delete s.armyGear[cmd.id];
+        this.addKor(refund, 'sell');
+        this.bus.emit({ type: 'gearSold', id: cmd.id, refund });
+        return OK;
+      }
+      case 'korReroll': {
+        if (s.phase !== 'day' || !s.relicChoices.length) return fail('Yeniden çekilecek rölik seçimi yok.');
+        if ((s.kor ?? 0) < 1) return fail('1 Kor gerek.');
+        this.addKor(-1, 'reroll');
+        this.offerRelics(s.relicGrade ?? 0);
+        return OK;
+      }
       case 'spin':
         if (s.phase !== 'day') return fail('Sadece gündüz çevrilebilir.');
         if (!s.storm && s.gold < this.spinCost()) return fail('Yeterli altın yok.');
@@ -501,16 +564,12 @@ export class Game {
     const cost = storm ? 0 : this.spinCost();
     if (cost) this.addGold(-cost, 'spin');
     const goldBefore = s.gold;
+    s.nudgePeek = null;
     s.stats.spins++;
     if (!storm) s.spinsToday++;
 
-    const rules = {
-      need: (id: string) => this.need(id),
-      gildWeight: b.gildWeight,
-      symbolWeight: this.mods().symbolWeight,
-      // only unit symbols burst and tumble; coins and skulls stay and are counted on the final grid
-      stays: (id: string) => this.reg.symbol(id).kind !== 'unit',
-    };
+    // only unit symbols burst and tumble; coins and skulls stay and are counted on the final grid
+    const rules = this.reelRules();
     const roll = rollGrid(this.rng, s.pool, s.gilded);
     // Kader Zarı: the thrown face is sealed into a few cells
     const fate = s.fate ?? undefined;
@@ -628,6 +687,98 @@ export class Game {
     s.gambles = 0;
     s.seal = summoned > 0 || forced ? 0 : Math.min(this.sealMax(), s.seal + 1);
     this.bus.emit({ type: 'sealChanged', seal: s.seal, max: this.sealMax() });
+    // a near miss (a unit symbol one short) leaves an ember of Kor
+    if (!summoned && !storm && Object.entries(counts).some(([id, n]) => this.reg.symbol(id).kind === 'unit' && Math.floor(n) === this.need(id) - 1)) this.addKor(1, 'near');
+    // Dürtme: an empty spin shows what waits above each column; a nudge drops one in
+    if (!summoned && !s.storm && (s.nudges ?? 0) > 0) {
+      const r = this.nudgeRng(0);
+      s.nudgePeek = Array.from({ length: COLS }, () => r.weighted(s.pool));
+    }
+  }
+
+  /** The nudge's own rng (peek and refill), so the run's rolls stay as they were. */
+  private nudgeRng(k: number): Rng {
+    return new Rng(((this.state.seed * 31337) ^ (this.state.stats.spins * 2654435761) ^ (k * 97)) >>> 0);
+  }
+
+  private reelRules() {
+    return {
+      need: (id: string) => this.need(id),
+      gildWeight: this.balance.gildWeight,
+      symbolWeight: this.mods().symbolWeight,
+      stays: (id: string) => this.reg.symbol(id).kind !== 'unit',
+    };
+  }
+
+  /** The grid after column `col` steps down one: its bottom symbol falls off, the peek drops in on top. */
+  private nudgedGrid(col: number): { grid: string[]; gilded: boolean[] } {
+    const s = this.state;
+    const grid = [...s.grid], gilded = [...s.gridGilded];
+    for (let r = ROWS - 1; r > 0; r--) { grid[r * COLS + col] = grid[(r - 1) * COLS + col]!; gilded[r * COLS + col] = gilded[(r - 1) * COLS + col]!; }
+    grid[col] = s.nudgePeek![col]!;
+    gilded[col] = false;
+    return { grid, gilded };
+  }
+
+  /** Columns whose nudge wins at once (the "1 eksik!" hint). Empty when no nudge is open. */
+  nudgeHints(): number[] {
+    const s = this.state;
+    if (!s.nudgePeek || !(s.nudges ?? 0) || s.phase !== 'day') return [];
+    const rules = this.reelRules();
+    const out: number[] = [];
+    for (let c = 0; c < COLS; c++) {
+      const g = this.nudgedGrid(c);
+      if (findWins(g.grid, g.gilded, rules).length) out.push(c);
+    }
+    return out;
+  }
+
+  /**
+   * Dürtme: after an empty spin, push one column down a step. The grid is counted again and
+   * tumbles like a spin. Only unit wins (and a coin pile that only now reached its count) pay;
+   * the runes still on the grid multiply their omen. Skulls are not counted twice.
+   */
+  private nudge(col: number): CommandResult {
+    const s = this.state;
+    if (s.phase !== 'day') return { ok: false, error: 'Sadece gündüz dürtülebilir.' };
+    if (!s.nudgePeek) return { ok: false, error: 'Dürtme sadece boş bir çevirmeden sonra açılır.' };
+    if (!(s.nudges ?? 0)) return { ok: false, error: 'Bugünkü dürtme hakkın bitti.' };
+    if (!Number.isInteger(col) || col < 0 || col >= COLS) return { ok: false, error: 'Böyle bir sütun yok.' };
+    const b = this.balance;
+    const rules = this.reelRules();
+    const before = countGrid(s.grid, s.gridGilded, rules);
+    const out = s.grid[(ROWS - 1) * COLS + col]!;
+    const start = this.nudgedGrid(col);
+    s.nudges = (s.nudges ?? 0) - 1;
+    s.nudgePeek = null;
+    const cas = cascade(this.nudgeRng(1), start, s.pool, s.gilded, rules);
+    s.grid = cas.final.grid;
+    s.gridGilded = cas.final.gilded;
+    this.bus.emit({ type: 'nudged', col, grid: [...start.grid], gilded: [...start.gilded], tumbles: cas.tumbles, out, left: s.nudges });
+    const points: Record<string, number> = {};
+    for (const t of cas.tumbles) for (const w of t.wins) points[w.symbol] = (points[w.symbol] ?? 0) + winPoints(w.count, this.need(w.symbol));
+    const after = countGrid(s.grid, s.gridGilded, rules);
+    let summoned = 0;
+    for (const [symbol, count] of Object.entries(after)) {
+      const sym = this.reg.symbol(symbol);
+      if (sym.kind !== 'gold' || count < b.coinCount || (before[symbol] ?? 0) >= b.coinCount) continue;
+      const pay = coinPay(count, b.coinCount, b.coinPay);
+      this.bus.emit({ type: 'symbolWon', symbol, points: pay, mult: 1, runes: [] });
+      this.addGold(pay, 'coins');
+    }
+    for (const [symbol, pts] of Object.entries(points)) {
+      const sym = this.reg.symbol(symbol);
+      if (!sym.unit) continue;
+      const mine = s.runes.filter((r) => r.omen === symbol);
+      const mult = Math.max(1, mine.reduce((a, r) => a + r.mult, 0));
+      this.bus.emit({ type: 'symbolWon', symbol, points: pts, mult, runes: mine.map((r) => r.cell) });
+      for (const tier of pointsToTiers(pts * mult, b.maxTier, b.summonCap)) summoned += this.summon(sym.unit, tier, 'grid');
+    }
+    if (summoned) {
+      s.seal = 0;
+      this.bus.emit({ type: 'sealChanged', seal: s.seal, max: this.sealMax() });
+    }
+    return OK;
   }
 
   /** How many of a symbol on the grid win. */
@@ -814,6 +965,7 @@ export class Game {
 
   private startNight(): void {
     const s = this.state;
+    s.nudgePeek = null;
     const night = this.nightDef();
     if (!night) throw new Error(`No night ${s.night}`);
     if (s.scenarioChoices.length) this.pickScenario(s.scenarioChoices[0]!);
@@ -880,6 +1032,7 @@ export class Game {
     if (won) {
       this.bus.emit({ type: 'fortFallen', treasury: night.assault!.treasury });
       this.addGold(night.assault!.treasury, 'treasury');
+      this.addKor(this.balance.korAssault, 'assault');
     } else {
       // the king charges in to die gloriously; the Reel will not allow it
       const captured = s.units.filter((u) => u.slot !== 'bench' && !u.alive).map((u) => u.uid);
@@ -903,6 +1056,9 @@ export class Game {
     const interest = this.interest();
     if (interest) this.addGold(interest, 'interest');
     this.bus.emit({ type: 'nightWon', night: s.night, reward });
+    // the last night of an act (its lord's siege) pays Kor
+    const nd = this.nightDef();
+    if (won && nd && !nd.assault && s.night <= this.reg.content.nights.length && this.reg.content.nights[s.night]?.act !== nd.act) this.addKor(b.korBoss, 'boss');
     this.addGold(reward, 'nightReward');
     const dawnGold = this.mods().dawnGold;
     if (dawnGold) this.addGold(dawnGold, 'relic');
@@ -1010,6 +1166,7 @@ export class Game {
 
   private offerRelics(grade: number): void {
     const s = this.state;
+    s.relicGrade = grade;
     s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, this.balance.relicChoices, grade);
     if (s.relicChoices.length) this.bus.emit({ type: 'relicsOffered', choices: [...s.relicChoices] });
   }
@@ -1019,6 +1176,8 @@ export class Game {
     s.phase = 'day';
     s.dieThrown = false;
     s.streak = 0;
+    s.nudges = this.balance.nudgesPerDay + this.mods().nudges;
+    s.nudgePeek = null;
     s.offers = rollOffers(this.rng, this.reg);
     this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });
     s.itemOffers = rollItems(this.rng, this.reg);

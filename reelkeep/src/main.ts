@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, nudgeColAt, gearCardRect, BTN_KOR_REROLL,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -381,6 +381,7 @@ canvas.addEventListener('click', (e) => {
     if (k === 2) ui.selected = a.into;
     return;
   }
+  if (s.phase === 'day' && s.relicChoices.length && inRect(BTN_KOR_REROLL, p.x, p.y)) return void game.dispatch({ type: 'korReroll' });
   if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
     const j = s.relicChoices.findIndex((_, k) => inRect(relicCardRect(k), p.x, p.y));
     if (j >= 0) game.dispatch({ type: 'chooseRelic', index: j });
@@ -403,6 +404,10 @@ canvas.addEventListener('click', (e) => {
     const j = [0, 1, 2].find((k) => inRect(treasureCardRect(k), p.x, p.y));
     if (j !== undefined) game.dispatch({ type: 'takeTreasure', index: j });
     return;
+  }
+  if (s.phase === 'day' && s.nudgePeek && fx.reel.peekShown()) {
+    const col = nudgeColAt(p.x, p.y);
+    if (col >= 0) return void game.dispatch({ type: 'nudge', col });
   }
   if (inRect(BTN_SPIN, p.x, p.y)) return void game.dispatch({ type: 'spin' });
   if (game.state.wager > 0 && !ui.forgeOpen && !fx.reel.busy() && fx.gamble.age > 0.9 && inRect(BTN_GAMBLE, p.x, p.y)) return void game.dispatch({ type: 'gamble' });
@@ -449,6 +454,16 @@ function forgeClick(px: number, py: number) {
   if (!inRect(FORGE_PANEL, px, py)) return void (ui.forgeOpen = false);
   if (inRect(SHOP_TABS.items, px, py)) return void (ui.shopTab = 'items');
   if (inRect(SHOP_TABS.reel, px, py)) return void (ui.shopTab = 'reel');
+  if (inRect(SHOP_TABS.kor, px, py)) return void (ui.shopTab = 'kor');
+  if (ui.shopTab === 'kor') {
+    const gear = game.reg.content.armyGear ?? [];
+    for (let j = 0; j < gear.length; j++) {
+      const r = gearCardRect(j);
+      if (inRect(r.buy, px, py)) return void game.dispatch({ type: 'buyGear', id: gear[j]!.id });
+      if (inRect(r.sell, px, py) && game.state.armyGear?.[gear[j]!.id]) return void game.dispatch({ type: 'sellGear', id: gear[j]!.id });
+    }
+    return;
+  }
   if ((ui.shopTab ?? 'items') === 'items') {
     if (inRect(BTN_REROLL, px, py)) return void game.dispatch({ type: 'rerollItems' });
     for (let j = 0; j < game.state.itemOffers.length; j++) {

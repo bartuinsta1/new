@@ -68,7 +68,16 @@ export function synergyRect(i: number): Rect {
 }
 
 /** Pazar tabs: gear for the army, or the reel's symbols. */
-export const SHOP_TABS = { items: { x: 300, y: 21, w: 82, h: 13 }, reel: { x: 386, y: 21, w: 82, h: 13 } } as const;
+export const SHOP_TABS = { items: { x: 296, y: 21, w: 56, h: 13 }, reel: { x: 355, y: 21, w: 56, h: 13 }, kor: { x: 414, y: 21, w: 56, h: 13 } } as const;
+
+/** Kor stall: gear card j, its buy and sell buttons. */
+export function gearCardRect(j: number) {
+  const x = 12 + j * 92, y = 40;
+  return { card: { x, y, w: 88, h: 100 }, buy: { x: x + 6, y: y + 82, w: 46, h: 14 }, sell: { x: x + 55, y: y + 82, w: 28, h: 14 } };
+}
+
+/** Relic choice: reroll it for one Kor. */
+export const BTN_KOR_REROLL: Rect = { x: 376, y: 21, w: 98, h: 13 };
 
 /** Item card j on the Pazar stall and its buy button. */
 export function itemCardRect(j: number) {
@@ -115,6 +124,13 @@ export const ZONE_ANCHORS: Record<ZoneId, { x: number; y: number; label: string 
 };
 
 export const inRect = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+
+/** Dürtme: which reel column a point is on (the peek row above the grid included), or -1. */
+export function nudgeColAt(px: number, py: number): number {
+  const pitch = REEL.cell + REEL.gap;
+  if (py < REEL.y - 11 || py > REEL.y + REEL.rows * pitch || px < REEL.x || px >= REEL.x + REEL.cols * pitch) return -1;
+  return Math.min(REEL.cols - 1, Math.floor((px - REEL.x) / pitch));
+}
 
 export function reelCellRect(i: number): Rect {
   const c = i % REEL.cols, r = Math.floor(i / REEL.cols);

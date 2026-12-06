@@ -257,6 +257,9 @@ export interface Balance {
   spinBaseCost: number;
   spinCostPerNight: number; // added per night (floored), e.g. 0.5 = +1 every two nights
   spinCostStepEvery: number; // cost +1 after this many spins in the same day
+  nudgesPerDay: number; // Dürtme: push one column one step after an empty spin
+  korAssault: number; // Kor for a fort taken
+  korBoss: number; // Kor for an act's last night
   nightRewardBase: number;
   nightRewardPerNight: number;
   kingHp: number;
@@ -329,7 +332,19 @@ export type RelicEffect =
   | { type: 'kingHp'; amount: number } // +max king hp
   | { type: 'curseWard'; amount: number } // fraction of curse hp bonus ignored (0..1)
   | { type: 'zoneCapacity'; zone: ZoneId; amount: number } // extra slots in a zone
-  | { type: 'auraBoost'; amount: number }; // support auras ×(1+amount)
+  | { type: 'auraBoost'; amount: number } // support auras ×(1+amount)
+  | { type: 'nudges'; amount: number }; // extra Dürtme a day
+
+/** An army-wide gear piece from the Kor stall. Its effects stack once per level. */
+export interface ArmyGearDef {
+  id: string;
+  name: string;
+  desc: string;
+  /** Kor for level 1, 2, 3 */
+  costs: number[];
+  effects: RelicEffect[];
+  sprite: SpriteKey;
+}
 
 export interface RelicDef {
   id: RelicId;
@@ -421,6 +436,8 @@ export interface Content {
   edicts: EdictDef[];
   items: ItemDef[];
   traits?: TraitDef[];
+  /** Kor tezgâhı: army-wide gear bought with Kor, levelled by buying again */
+  armyGear?: ArmyGearDef[];
   classes?: ClassDef[];
   balance: Balance;
 }
@@ -541,6 +558,16 @@ export interface RunState {
   oddChoice: string | null;
   /** a unit reached level 5: pick its class (blocks like relicChoices) */
   promotion?: { uid: number; options: string[] } | null;
+  /** Dürtme left today */
+  nudges?: number;
+  /** after a spin that summoned nothing: the symbol waiting above each column (a nudge drops it in) */
+  nudgePeek?: SymbolId[] | null;
+  /** Kor: the second currency (near misses, assaults, bosses) */
+  kor?: number;
+  /** army gear owned: id → level */
+  armyGear?: Record<string, number>;
+  /** grade of the relic choice on offer (a Kor reroll keeps it) */
+  relicGrade?: number;
   /** The village: one entry per house, its hp (2 intact, 1 damaged, 0 burnt). */
   houses: number[];
   /** village buildings standing (relic-like effects) */
@@ -617,6 +644,10 @@ export type Command =
   | { type: 'rerollTreasure' }
   | { type: 'continueEndless' }
   | { type: 'absorb'; from: number; into: number; mode: 'trait' | 'level' }
-  | { type: 'promote'; index: number };
+  | { type: 'promote'; index: number }
+  | { type: 'nudge'; col: number }
+  | { type: 'buyGear'; id: string }
+  | { type: 'sellGear'; id: string }
+  | { type: 'korReroll' };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

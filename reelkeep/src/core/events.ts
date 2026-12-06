@@ -6,6 +6,11 @@ import type { EdictId, EnemyId, Phase, RelicId, Slot, SymbolId, UnitId } from '.
 
 export type GameEvent =
   | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean; fate?: SymbolId; sealed: number[]; runes: Rune[]; tumbles: Tumble[]; storm: boolean }
+  /** Dürtme: column `col` stepped down one, `grid` is the grid right after the step, then it tumbled */
+  | { type: 'nudged'; col: number; grid: SymbolId[]; gilded: boolean[]; tumbles: Tumble[]; out: SymbolId; left: number }
+  | { type: 'korChanged'; kor: number; delta: number; reason: 'near' | 'assault' | 'boss' | 'act' | 'buy' | 'sell' | 'reroll' }
+  | { type: 'gearBought'; id: string; lvl: number }
+  | { type: 'gearSold'; id: string; refund: number }
   | { type: 'dieThrown'; face: number; symbol: SymbolId }
   | { type: 'streakBonus'; streak: number; gold: number }
   | { type: 'gambled'; won: boolean; stake: number; wager: number }

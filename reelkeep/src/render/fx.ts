@@ -83,6 +83,15 @@ export class Fx {
       const u = game.unit(e.uid);
       if (c && u) this.flashScreen('#f2c84b', `${game.reg.unit(u.def).name} artık ${c.name}!`);
     });
+    bus.on('korChanged', (e) => {
+      if (e.delta <= 0 || e.reason === 'near') return; // the reel says it when the near miss shows
+      const why = { near: 'kıl payı', assault: 'kale düştü', boss: 'perde sonu', act: 'perde sonu', sell: 'satış', buy: '', reroll: '' }[e.reason];
+      this.say(`+${e.delta} Kor${why ? ` (${why})` : ''} · toplam ${e.kor}`);
+    });
+    bus.on('gearBought', (e) => {
+      const d = game.reg.content.armyGear?.find((x) => x.id === e.id);
+      if (d) this.say(`${d.name} ${['', 'I', 'II', 'III'][e.lvl] ?? e.lvl}: ${d.desc}`);
+    });
     bus.on('unitAutoSold', () => this.say('Yedek dolu: birim kaçtı.'));
     bus.on('goldChanged', (e) => {
       if (e.reason === 'bounty' || e.delta === 0 || e.reason === 'coins' || e.reason === 'coinLine') return; // coins fly to the purse instead

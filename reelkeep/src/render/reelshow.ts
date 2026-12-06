@@ -36,6 +36,7 @@ const GLOW = 0.34; // winners glow
 const BURST = 0.14; // then burst
 const DROP = 0.32; // then everything above falls
 const DIE_FLY = 0.55;
+const NUDGE = 0.32; // a nudged column slides one step
 
 interface Flight { uid: number; from: Rect; at: number; dur: number; to: { x: number; y: number } | null; key: string; landed: boolean }
 interface Coin { from: { x: number; y: number }; at: number; dur: number; value: number; landed: boolean }
@@ -56,6 +57,9 @@ export class ReelShow {
   private stormLeft = 0;
   private stormBegins = false;
   private tease = false;
+  /** the column a nudge is sliding (-1 = a full spin) */
+  private nudgeCol = -1;
+  private nudgeOut = '';
   private near: { symbol: string; cells: number[] } | null = null;
   // timeline (seconds from spin start)
   private landed = 0; // every column has landed
@@ -102,6 +106,16 @@ export class ReelShow {
       this.runes = e.runes;
       this.sealed = e.sealed;
       this.storm = e.storm;
+      this.nudgeCol = -1;
+    });
+    bus.on('nudged', (e) => {
+      this.begin();
+      this.tumbles = [{ grid: e.grid, gilded: e.gilded, wins: e.tumbles[0]?.wins ?? [] }, ...e.tumbles.slice(1)];
+      this.runes = [];
+      this.sealed = [];
+      this.storm = false;
+      this.nudgeCol = e.col;
+      this.nudgeOut = e.out;
     });
     bus.on('phaseChanged', (e) => { if (e.phase === 'day') this.streak = 0; });
     bus.on('dieThrown', (e) => { this.dieSym = e.symbol; this.dieWait = 0; this.dieFly = 999; });
@@ -173,11 +187,17 @@ export class ReelShow {
     const first = this.tumbles[0]?.grid ?? this.game.state.grid;
     // anticipation: a storm is one crown away once the first five columns have landed
     const crownsEarly = first.filter((s, i) => s === 'crown' && i % COLS < COLS - 1).length;
-    this.tease = !this.storm && crownsEarly === b.stormCrowns - 1;
-    this.landed = OUT + (COLS - 1) * COL_LAG + FALL + (this.tease ? TEASE : 0) + SETTLE * 0.6;
-    for (let c = 0; c < COLS; c++) {
-      this.cue(this.colLand(c), 'reelStop');
-      this.at(this.colLand(c), () => this.thud(c));
+    this.tease = this.nudgeCol < 0 && !this.storm && crownsEarly === b.stormCrowns - 1;
+    if (this.nudgeCol >= 0) {
+      const c = this.nudgeCol;
+      this.landed = NUDGE + SETTLE * 0.6;
+      this.at(NUDGE, () => { this.thud(c); this.shake = Math.max(this.shake, 0.12); });
+    } else {
+      this.landed = OUT + (COLS - 1) * COL_LAG + FALL + (this.tease ? TEASE : 0) + SETTLE * 0.6;
+      for (let c = 0; c < COLS; c++) {
+        this.cue(this.colLand(c), 'reelStop');
+        this.at(this.colLand(c), () => this.thud(c));
+      }
     }
     if (this.tease) this.cue(OUT + (COLS - 2) * COL_LAG + FALL, 'tease');
 
@@ -258,7 +278,8 @@ export class ReelShow {
       for (const [s, cells] of counts) {
         if (cells.length === this.game.need(s) - 1) {
           this.near = { symbol: s, cells };
-          this.at(T + 0.05, () => { this.shake = Math.max(this.shake, 0.3); this.say(`Kıl payı! Bir ${reg.symbol(s).name} daha...`); });
+          const hinted = this.game.nudgeHints().length > 0;
+          this.at(T + 0.05, () => { this.shake = Math.max(this.shake, 0.3); this.say(hinted ? `1 eksik! Parlayan sütunu dürt, ${reg.symbol(s).name} tamamlansın.${this.storm ? '' : ' +1 Kor'}` : `Kıl payı! Bir ${reg.symbol(s).name} daha...${this.storm ? '' : ' +1 Kor'}`); });
           this.cue(T + 0.05, 'nearMiss');
           break;
         }
@@ -450,7 +471,8 @@ export class ReelShow {
     };
     skull(r.x + 3, r.y + 3); skull(r.x + r.w - 3, r.y + 3); skull(r.x + 3, r.y + r.h - 4); skull(r.x + r.w - 3, r.y + r.h - 4);
     // the Lord of the Reel's eye on top: blinks, and watches the running column
-    const ex = r.x + r.w / 2, ey = r.y - 1;
+    const peekOn = this.peekShown();
+    const ex = r.x + r.w / 2, ey = r.y - 1 - (peekOn ? 4 : 0);
     const blink = (time % 5.3) < 0.12;
     x.fillStyle = U.ink; x.beginPath(); x.ellipse(ex, ey, 9, 4.2, 0, 0, Math.PI * 2); x.fill();
     if (!blink) {
@@ -469,7 +491,46 @@ export class ReelShow {
   }
 
   /** The grid. Called inside the bottom panel. */
-  drawReel(x: CanvasRenderingContext2D, time: number) {
+  /** The Dürtme peek is on screen: an empty spin is fully revealed and a nudge is left. */
+  peekShown() {
+    const st = this.game.state;
+    return !!st.nudgePeek && (st.nudges ?? 0) > 0 && st.phase === 'day' && !this.busy();
+  }
+
+  /**
+   * Dürtme: the symbol waiting above each column, small and ghostly; columns whose nudge wins
+   * at once burn gold ("1 eksik!"), the hovered one lights up.
+   */
+  private drawPeek(x: CanvasRenderingContext2D, time: number, sx: number, hover: number) {
+    const st = this.game.state;
+    if (!this.peekShown()) return;
+    const hints = new Set(this.game.nudgeHints());
+    const pulse = 0.5 + 0.5 * Math.sin(time * 6);
+    for (let c = 0; c < COLS; c++) {
+      const cx = REEL.x + c * PITCH + sx;
+      const hot = hints.has(c), on = hover === c;
+      if (hot || on) {
+        x.fillStyle = hot ? `rgba(255,214,110,${0.12 + 0.12 * pulse})` : 'rgba(243,233,210,0.1)';
+        x.fillRect(cx, REEL.y, REEL.cell, GRID_H);
+        x.strokeStyle = hot ? `rgba(255,214,110,${0.55 + 0.4 * pulse})` : 'rgba(243,233,210,0.5)';
+        x.strokeRect(cx + 0.5, REEL.y + 0.5, REEL.cell - 1, GRID_H - 1);
+      }
+      // the waiting symbol in a little slot above the column
+      const py = REEL.y - 10 + (on ? Math.sin(time * 12) * 0.6 : 0);
+      x.fillStyle = 'rgba(10,7,12,0.85)'; x.fillRect(cx + 2, py - 1, REEL.cell - 4, 10);
+      x.save();
+      x.globalAlpha = hot || on ? 1 : 0.6;
+      sprite(x, this.game.reg.symbol(st.nudgePeek![c]!).sprite, cx + REEL.cell / 2 - 4, py, 8, 8);
+      x.restore();
+      x.fillStyle = hot ? U.gold : 'rgba(243,233,210,0.5)';
+      x.beginPath(); x.moveTo(cx + REEL.cell / 2 - 2, py + 9.5); x.lineTo(cx + REEL.cell / 2 + 2, py + 9.5); x.lineTo(cx + REEL.cell / 2, py + 11.5); x.fill();
+    }
+    if (this.won.length && this.t < this.end() + 1.5) return; // the tally is still on that line
+    const label = hints.size ? '1 EKSİK! parlayanı dürt' : `DÜRT: sütun seç (${st.nudges})`;
+    shadowText(x, label, REEL.x + GRID_W / 2 + sx, REEL.y + GRID_H + 9, hints.size ? U.gold : U.cream, uiFont(5, 800), 'center');
+  }
+
+  drawReel(x: CanvasRenderingContext2D, time: number, hover = -1) {
     const st = this.game.state;
     const sx = this.shake > 0 ? Math.sin(time * 70) * 1.8 * Math.min(1, this.shake / 0.4) : 0;
     const frame = { x: REEL.x - 2 + sx, y: REEL.y - 2, w: GRID_W + 4, h: GRID_H + 4 };
@@ -535,6 +596,7 @@ export class ReelShow {
     }
 
     this.drawRunes(x, time, sx);
+    this.drawPeek(x, time, sx, hover);
 
     // above the grid: storm counter, or the fate waiting for the next spin, or the streak
     const head = { x: frame.x + frame.w / 2, y: REEL.y - 3 };
@@ -605,6 +667,24 @@ export class ReelShow {
   private drawFall(x: CanvasRenderingContext2D, sx: number, time: number) {
     const first = this.tumbles[0];
     if (!first) return;
+    if (this.nudgeCol >= 0) {
+      // Dürtme: only one column moves, a single heavy step down, then rocks into place
+      for (let c = 0; c < COLS; c++) {
+        const cx = REEL.x + c * PITCH + sx;
+        let dy = 0;
+        if (c === this.nudgeCol) {
+          if (this.t < NUDGE) { const u = this.t / NUDGE; dy = -PITCH * (1 - u * u); }
+          else { const st = this.t - NUDGE; dy = st < SETTLE ? 4 * Math.exp(-st * 9) * Math.cos(st * 30) : 0; }
+          if (this.t < NUDGE) this.drawSym(x, this.nudgeOut, false, cx, REEL.y + ROWS * PITCH + dy, 1, 1 - this.t / NUDGE);
+        }
+        for (let r = 0; r < ROWS; r++) { const i = r * COLS + c; this.drawSym(x, first.grid[i]!, !!first.gilded[i], cx, REEL.y + r * PITCH + dy); }
+        if (c === this.nudgeCol && this.t < NUDGE + 0.12) {
+          x.fillStyle = `rgba(255,214,110,${0.3 * (1 - Math.max(0, this.t - NUDGE) / 0.12)})`;
+          x.fillRect(cx, REEL.y, REEL.cell, GRID_H);
+        }
+      }
+      return;
+    }
     const pool = Object.keys(this.game.state.pool).filter((k) => (this.game.state.pool[k] ?? 0) > 0);
     for (let c = 0; c < COLS; c++) {
       const land = this.colLand(c);

@@ -110,18 +110,32 @@ export function feed(g: Game): void {
   }
 }
 
+/** Kor stall: the bot buys the first gear it can afford, in a fixed order. */
+function korShop(g: Game): void {
+  for (let k = 0; k < 6; k++) {
+    const id = ['iron_fist', 'shield_oil', 'archer_guide', 'fate_hand', 'war_drum'].find((x) => {
+      const p = g.gearPrice(x);
+      return p !== undefined && (g.state.kor ?? 0) >= p;
+    });
+    if (!id || !g.dispatch({ type: 'buyGear', id }).ok) return;
+  }
+}
+
 export function playDay(g: Game, reserve = 0, useForge = true): void {
   promote(g);
   chooseRelic(g);
   openChest(g);
   chooseRelic(g);
   tendVillage(g);
-  if (useForge) { forge(g); shop(g); }
+  if (useForge) { forge(g); shop(g); korShop(g); }
   const pickOdd = () => { if (g.state.oddChoice) g.dispatch({ type: 'pickOdd', index: g.state.oddsFound.length % 2 }); };
   for (let i = 0; i < 500 && g.state.phase === 'day' && g.state.gold - g.spinCost() >= reserve; i++) {
     pickOdd();
     promote(g);
     if (!g.dispatch({ type: 'spin' }).ok) break;
+    // Dürtme: take a sure win when the peek shows one
+    const hint = g.nudgeHints()[0];
+    if (hint !== undefined) { pickOdd(); promote(g); g.dispatch({ type: 'nudge', col: hint }); }
   }
   // a Curse Storm's free spins must be played out before night
   for (let i = 0; i < 100 && g.state.storm; i++) { pickOdd(); promote(g); g.dispatch({ type: 'spin' }); }

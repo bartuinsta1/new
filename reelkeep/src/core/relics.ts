@@ -20,10 +20,11 @@ export interface Modifiers {
   curseWard: number;
   capacity: Partial<Record<ZoneId, number>>;
   auraBoost: number;
+  nudges: number;
 }
 
 export const NO_MODS: Modifiers = {
-  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0,
+  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0, nudges: 0,
 };
 
 export function modifiers(relics: readonly RelicId[], reg: Registry, extra: readonly RelicEffect[] = []): Modifiers {
@@ -43,6 +44,7 @@ export function modifiers(relics: readonly RelicId[], reg: Registry, extra: read
         case 'curseWard': m.curseWard = Math.min(1, m.curseWard + e.amount); break;
         case 'zoneCapacity': m.capacity[e.zone] = (m.capacity[e.zone] ?? 0) + e.amount; break;
         case 'auraBoost': m.auraBoost += e.amount; break;
+        case 'nudges': m.nudges += e.amount; break;
       }
     }
   }

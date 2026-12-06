@@ -13,9 +13,8 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect,
-  slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
-} from './layout';
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, gearCardRect, BTN_KOR_REROLL,
+  slotRects, toScreenX, W, ZONE_ANCHORS, type Rect, nudgeColAt } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 import { blotches, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
 
@@ -47,7 +46,7 @@ export interface UiState {
   time: number;
   forgeOpen: boolean;
   /** which Pazar tab is up */
-  shopTab?: 'items' | 'reel';
+  shopTab?: 'items' | 'reel' | 'kor';
   /** an item bought, waiting for the unit to wear it (stall index) */
   equip?: number | null;
   /** glory earned, shown on the end screen */
@@ -312,11 +311,12 @@ export class Renderer {
 
     // reel (the reel show reveals the spin column by column)
     this.fx.reel.drawCabinet(x, { x: 4, y: 163, w: 100, h: 102 }, ui.time);
-    this.fx.reel.drawReel(x, ui.time);
+    this.fx.reel.drawReel(x, ui.time, nudgeColAt(ui.hoverX, ui.hoverY));
 
     // info column
     const ix = INFO.x;
     this.caps('ALTIN', ix, 172);
+    if ((s.kor ?? 0) > 0 || this.game.state.night > 1) shadowText(x, `KOR ${s.kor ?? 0}`, ix + 64, 172, '#c89cf0', font(6), 'right');
     drawSprite(x, 'ui.coin', ix, 176, 10, 10);
     shadowText(x, String(this.fx.reel.gold(s.gold)), ix + 13, 186, U.gold, font(12));
     const intr = this.game.interest();
@@ -602,6 +602,7 @@ export class Renderer {
     x.save(); slideIn(x, t, 'top', 30);
     flourishTitle(x, title, W / 2, 32, 11);
     x.restore();
+    if (key === 'relics' && this.game.state.relicChoices.length) this.button(BTN_KOR_REROLL, `YENİDEN ÇEK · 1 KOR (${this.game.state.kor ?? 0})`, (this.game.state.kor ?? 0) >= 1, ui, C.n!, 5);
     ids.forEach((id, j) => {
       const def = this.game.reg.relic(id);
       const base = relicCardRect(j);
@@ -800,10 +801,12 @@ export class Renderer {
     x.save(); slideIn(x, t, 'top', 70);
     panel(x, p, { title: 'PAZAR', font, fill: 'rgba(16,18,16,0.96)' });
     const tab = ui.shopTab ?? 'items';
-    this.button(SHOP_TABS.items, tab === 'items' ? '• ASKERE EŞYA •' : 'ASKERE EŞYA', true, ui, tab === 'items' ? C.g! : C.n!, 6);
-    this.button(SHOP_TABS.reel, tab === 'reel' ? '• ÇARK SEMBOLÜ •' : 'ÇARK SEMBOLÜ', true, ui, tab === 'reel' ? C.g! : C.n!, 6);
+    this.button(SHOP_TABS.items, 'EŞYA', true, ui, tab === 'items' ? C.g! : C.n!, 6);
+    this.button(SHOP_TABS.reel, 'SEMBOL', true, ui, tab === 'reel' ? C.g! : C.n!, 6);
+    this.button(SHOP_TABS.kor, `KOR ${s.kor ?? 0}`, true, ui, tab === 'kor' ? C.g! : C.n!, 6);
     if (tab === 'items') { this.stall(ui); x.restore(); return; }
-    shadowText(x, `Çarkta ${poolSize(s.pool)} sembol · çıkar ${g.removeCost()} · varak ${g.gildCost()} altın · varaklı sembol 2 sayılır`, 12, p.y + 15, U.creamDim, font(6));
+    if (tab === 'kor') { this.korStall(ui); x.restore(); return; }
+    shadowText(x, `Çarkta ${poolSize(s.pool)} sembol · sök ${g.removeCost()} · varak ${g.gildCost()} altın (2 sayılır)`, 12, p.y + 15, U.creamDim, font(6));
 
     g.reg.content.symbols.forEach((sym, i) => {
       if (i >= FORGE_POOL_CELLS) return;
@@ -822,7 +825,6 @@ export class Renderer {
     });
 
     x.fillStyle = U.lineDim; x.fillRect(312, p.y + 18, 1, p.h - 26);
-    shadowText(x, 'BUGÜNÜN TEKLİFLERİ', 393, 34, U.creamDim, font(7), 'center');
     if (!s.offers.length) shadowText(x, 'Bugünlük her şey satıldı.', 393, 56, U.mute, font(7), 'center');
     s.offers.forEach((o, j) => {
       const r = forgeOfferRects(j);
@@ -835,6 +837,29 @@ export class Renderer {
       this.button(r.buy, `AL ${o.price}`, s.gold >= o.price, ui, C.g!, 7);
     });
     x.restore();
+  }
+
+  /** Kor tezgâhı: army-wide gear, bought with Kor, levelled up to III; selling gives half back. */
+  private korStall(ui: UiState) {
+    const x = this.ctx;
+    const g = this.game;
+    const s = g.state;
+    const p = FORGE_PANEL;
+    shadowText(x, 'Ordu eşyası: tüm orduya işler, III\'e kadar yükselir.', 12, p.y + 15, U.creamDim, font(6));
+    shadowText(x, `Kor nereden gelir: kıl payı +1 · Hücum zaferi +${g.balance.korAssault} · perde sonu +${g.balance.korBoss} · satınca yarısı geri`, W / 2, p.y + p.h - 6, '#c89cf0', font(6), 'center');
+    (g.reg.content.armyGear ?? []).forEach((def, j) => {
+      const r = gearCardRect(j);
+      const lvl = s.armyGear?.[def.id] ?? 0;
+      const price = g.gearPrice(def.id);
+      slot(x, r.card, hoverAmt(`gear:${j}`, inRect(r.card, ui.hoverX, ui.hoverY)) * 0.7, lvl ? '#9a5cd0' : undefined);
+      drawSprite(x, def.sprite, r.card.x + r.card.w / 2 - 12, r.card.y + 4, 24, 24);
+      shadowText(x, def.name, r.card.x + r.card.w / 2, r.card.y + 38, U.cream, font(7), 'center');
+      // level pips
+      for (let k = 0; k < def.costs.length; k++) diamond(x, r.card.x + r.card.w / 2 - 10 + k * 10, r.card.y + 45, 3, k < lvl ? '#c89cf0' : U.slot, U.ink, 0.8);
+      wrap(def.desc, 22).slice(0, 3).forEach((line, k) => shadowText(x, line, r.card.x + r.card.w / 2, r.card.y + 57 + k * 7, U.creamDim, font(5), 'center'));
+      this.button(r.buy, price === undefined ? 'EN ÜST' : `${lvl ? 'YÜKSELT' : 'AL'} ${price}`, price !== undefined && (s.kor ?? 0) >= price, ui, C.g!, 6);
+      if (lvl) this.button(r.sell, `+${g.gearRefund(def.id)}`, true, ui, C.n!, 6);
+    });
   }
 
   /** The Pazar's gear stall: four items, each worn by one unit. */
@@ -1036,6 +1061,8 @@ export class Renderer {
       const i = rects.findIndex((r) => inRect(r, hx, hy));
       if (i >= 0 && units[i]) return unitInfo(g, units[i]!);
     }
+    // while a Dürtme is open the reel is a choice of columns, not a list of symbols
+    if (this.fx.reel.peekShown() && nudgeColAt(hx, hy) >= 0) return { title: 'Dürtme', lines: ['Sütunu bir adım aşağı it: alttaki düşer,', `üstte bekleyen sembol girer. Kalan hak: ${s.nudges ?? 0}.`] };
     for (let i = 0; i < s.grid.length; i++) {
       if (inRect(reelCellRect(i), hx, hy) && s.grid[i]) return symbolInfo(g, s.grid[i]!);
     }

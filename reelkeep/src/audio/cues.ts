@@ -26,6 +26,10 @@ export interface Note {
 export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | null {
   switch (e.type) {
     case 'spun': return 'spin';
+    case 'nudged': return 'reelStop';
+    case 'korChanged': return e.delta > 0 ? 'coin' : null;
+    case 'gearBought': return 'forge';
+    case 'gearSold': return 'sell';
     case 'dieThrown': case 'streakBonus': case 'gambled': return null; // sound pass comes last
     case 'symbolWon': return e.mult > 1 ? 'line' : 'cluster';
     case 'runeFizzled': return 'curse';
