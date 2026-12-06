@@ -21,10 +21,14 @@ export interface Modifiers {
   capacity: Partial<Record<ZoneId, number>>;
   auraBoost: number;
   nudges: number;
+  mirror: boolean;
+  piggy: { per: number; at: number; pay: number } | null;
+  echoKor: boolean;
+  sticky: boolean;
 }
 
 export const NO_MODS: Modifiers = {
-  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0, nudges: 0,
+  symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0, nudges: 0, mirror: false, piggy: null, echoKor: false, sticky: false,
 };
 
 export function modifiers(relics: readonly RelicId[], reg: Registry, extra: readonly RelicEffect[] = []): Modifiers {
@@ -45,6 +49,10 @@ export function modifiers(relics: readonly RelicId[], reg: Registry, extra: read
         case 'zoneCapacity': m.capacity[e.zone] = (m.capacity[e.zone] ?? 0) + e.amount; break;
         case 'auraBoost': m.auraBoost += e.amount; break;
         case 'nudges': m.nudges += e.amount; break;
+        case 'mirrorReel': m.mirror = true; break;
+        case 'piggyBank': m.piggy = { per: e.per, at: e.at, pay: e.pay }; break;
+        case 'echoKor': m.echoKor = true; break;
+        case 'stickyNudge': m.sticky = true; break;
       }
     }
   }

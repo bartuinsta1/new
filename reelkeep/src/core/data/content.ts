@@ -378,6 +378,12 @@ export const ITEMS: ItemDef[] = [
 ];
 
 export const RELICS: RelicDef[] = [
+  // reel cores: they change the reel's math, not the army
+  { id: 'mirror_reel', name: 'Ayna Makara', desc: 'Günün ilk boş çevirmesinde 6. sütun 1. sütunu yansıtır.', effects: [{ type: 'mirrorReel' }], sprite: 'relic.scales', rarity: 'rare' },
+  { id: 'piggy_bank', name: 'Kumbara', desc: 'Her çevirme kumbaraya 1 altın atar. 20 olunca kırılır: 30 altın.', effects: [{ type: 'piggyBank', per: 1, at: 20, pay: 30 }], sprite: 'relic.chest' },
+  { id: 'echo_mirror', name: 'Yankı Aynası', desc: 'Boş çevirmede 2 eksik sembol de +1 Kor verir.', effects: [{ type: 'echoKor' }], sprite: 'relic.horn' },
+  { id: 'fate_hand_relic', name: 'Kader Eli', desc: 'Günde +1 Dürtme hakkı.', effects: [{ type: 'nudges', amount: 1 }], sprite: 'relic.die', rarity: 'rare' },
+  { id: 'sticky_column', name: 'Yapışkan Sütun', desc: 'Dürttüğün sütun bir sonraki çevirmede yerinde kalır.', effects: [{ type: 'stickyNudge' }], sprite: 'relic.hinge' },
   { id: 'golden_gate', name: 'Altın Kapı', desc: 'Kapı altınla kaplandı: +%40 can. Yağmacılar önce kazımayı dener.', effects: [{ type: 'gateHp', amount: 0.4 }], sprite: 'relic.hinge', odd: true },
   { id: 'saint_bone', name: "Aziz'in Kemiği", desc: 'Haç sembolü 1,5 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'cross', weight: 1.5 }], sprite: 'relic.bone' },
   { id: 'horn', name: 'Bereket Boynuzu', desc: 'Altın sembolü 1,5 sayılır.', effects: [{ type: 'symbolWeight', symbol: 'coin', weight: 1.5 }], sprite: 'relic.horn' },

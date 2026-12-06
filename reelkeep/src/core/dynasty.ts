@@ -41,6 +41,8 @@ export interface RunOptions {
   bonusGold?: number;
   /** The die this ruler inherited (default DEFAULT_DIE). */
   die?: SymbolId[];
+  /** the first run: rigged opening spins for the tutorial */
+  tutorial?: boolean;
 }
 
 export const DYNASTY_RULES = {

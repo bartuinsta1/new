@@ -7,6 +7,7 @@
 
 import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
+import { TUTORIAL_KOR, TUTORIAL_RIG } from './data/tutorial';
 import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
 import { EventBus, type GameEvent } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers } from './forge';
@@ -103,6 +104,10 @@ export class Game {
       nextUid: 1,
       stats: { spins: 0, summons: 0, kills: 0, merges: 0 },
     };
+    if (this.options.tutorial) {
+      this.state.rig = TUTORIAL_RIG.map((r) => ({ grid: [...r.grid], ...(r.peek ? { peek: [...r.peek] } : {}) }));
+      this.state.kor = TUTORIAL_KOR;
+    }
     this.state.offers = rollOffers(this.rng, this.reg);
     this.state.edict = this.rng.pick(content.edicts).id;
     this.state.scenarioAct = this.nightDef()?.act ?? 1;
@@ -565,12 +570,16 @@ export class Game {
     if (cost) this.addGold(-cost, 'spin');
     const goldBefore = s.gold;
     s.nudgePeek = null;
+    const m = this.mods();
     s.stats.spins++;
     if (!storm) s.spinsToday++;
 
     // only unit symbols burst and tumble; coins and skulls stay and are counted on the final grid
     const rules = this.reelRules();
-    const roll = rollGrid(this.rng, s.pool, s.gilded);
+    // the tutorial's opening spins are rigged; after them the reel is random
+    const rigged = s.rig?.shift();
+    if (s.rig && !s.rig.length) delete s.rig;
+    const roll = rigged ? { grid: [...rigged.grid], gilded: rigged.grid.map(() => false) } : rollGrid(this.rng, s.pool, s.gilded);
     // Kader Zarı: the thrown face is sealed into a few cells
     const fate = s.fate ?? undefined;
     const sealed = fate ? stamp(this.rng, roll, fate, b.fateCells) : [];
@@ -585,8 +594,21 @@ export class Game {
         stamp(this.rng, roll, sym, Math.max(0, this.need(sym) - have));
       }
     }
+    // Yapışkan Sütun: the nudged column holds through this spin
+    const held = s.stickyCol ?? null;
+    s.stickyCol = null;
+    if (held !== null && m.sticky) {
+      for (let r = 0; r < ROWS; r++) { roll.grid[r * COLS + held] = s.grid[r * COLS + held]!; roll.gilded[r * COLS + held] = s.gridGilded[r * COLS + held]!; }
+    }
+    // Ayna Makara: the day's first roll that wins nothing gets its last column mirrored from the first
+    let mirrored = false;
+    if (m.mirror && !s.mirrorUsed && !storm && !findWins(roll.grid, roll.gilded, rules).length) {
+      s.mirrorUsed = true;
+      mirrored = true;
+      for (let r = 0; r < ROWS; r++) { roll.grid[r * COLS + COLS - 1] = roll.grid[r * COLS]!; roll.gilded[r * COLS + COLS - 1] = roll.gilded[r * COLS]!; }
+    }
     // the king raises his staff: Curse Runes fall, each showing the omen it can multiply
-    const runes = dropRunes(this.rng, this.omenPool(), !!storm);
+    const runes = rigged ? [] : dropRunes(this.rng, this.omenPool(), !!storm);
     const crowns = roll.grid.filter((x) => x === 'crown').length;
     const cas = cascade(this.rng, roll, s.pool, s.gilded, rules);
     s.grid = cas.final.grid;
@@ -596,6 +618,18 @@ export class Game {
       type: 'spun', grid: [...roll.grid], cost, forced, sealed, runes: runes.map((r) => ({ ...r })),
       tumbles: cas.tumbles, storm: !!storm, ...(fate ? { fate } : {}),
     });
+    if (held !== null && m.sticky) this.bus.emit({ type: 'reelCore', core: 'sticky', col: held });
+    if (mirrored) this.bus.emit({ type: 'reelCore', core: 'mirror', col: COLS - 1 });
+    // Kumbara: every spin drops a coin in; full, it breaks
+    if (m.piggy && !storm) {
+      s.piggy = (s.piggy ?? 0) + m.piggy.per;
+      if (s.piggy >= m.piggy.at) {
+        s.piggy = 0;
+        this.addGold(m.piggy.pay, 'relic');
+        this.bus.emit({ type: 'reelCore', core: 'piggyBroke', gold: m.piggy.pay });
+      }
+      this.bus.emit({ type: 'piggyChanged', piggy: s.piggy, at: m.piggy.at });
+    }
 
     // sum each symbol's wins over the tumbles
     const points: Record<string, number> = {};
@@ -688,11 +722,16 @@ export class Game {
     s.seal = summoned > 0 || forced ? 0 : Math.min(this.sealMax(), s.seal + 1);
     this.bus.emit({ type: 'sealChanged', seal: s.seal, max: this.sealMax() });
     // a near miss (a unit symbol one short) leaves an ember of Kor
-    if (!summoned && !storm && Object.entries(counts).some(([id, n]) => this.reg.symbol(id).kind === 'unit' && Math.floor(n) === this.need(id) - 1)) this.addKor(1, 'near');
+    if (!summoned && !storm) {
+      const short = (k: number) => Object.entries(counts).some(([id, n]) => this.reg.symbol(id).kind === 'unit' && Math.floor(n) === this.need(id) - k);
+      if (short(1)) this.addKor(1, 'near');
+      // Yankı Aynası: two short counts as well
+      else if (m.echoKor && short(2)) { this.addKor(1, 'near'); this.bus.emit({ type: 'reelCore', core: 'echo' }); }
+    }
     // Dürtme: an empty spin shows what waits above each column; a nudge drops one in
     if (!summoned && !s.storm && (s.nudges ?? 0) > 0) {
       const r = this.nudgeRng(0);
-      s.nudgePeek = Array.from({ length: COLS }, () => r.weighted(s.pool));
+      s.nudgePeek = rigged?.peek ? [...rigged.peek] : Array.from({ length: COLS }, () => r.weighted(s.pool));
     }
   }
 
@@ -751,6 +790,7 @@ export class Game {
     const start = this.nudgedGrid(col);
     s.nudges = (s.nudges ?? 0) - 1;
     s.nudgePeek = null;
+    if (this.mods().sticky) s.stickyCol = col;
     const cas = cascade(this.nudgeRng(1), start, s.pool, s.gilded, rules);
     s.grid = cas.final.grid;
     s.gridGilded = cas.final.gilded;
@@ -1177,6 +1217,8 @@ export class Game {
     s.dieThrown = false;
     s.streak = 0;
     s.nudges = this.balance.nudgesPerDay + this.mods().nudges;
+    s.mirrorUsed = false;
+    s.stickyCol = null;
     s.nudgePeek = null;
     s.offers = rollOffers(this.rng, this.reg);
     this.bus.emit({ type: 'offersRolled', offers: s.offers.map((o) => ({ ...o })) });

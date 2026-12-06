@@ -322,6 +322,8 @@ export class Renderer {
     const intr = this.game.interest();
     if (s.phase === 'day' || s.phase === 'night') shadowText(x, intr ? `faiz +${intr}` : `faiz: ${this.game.balance.interestPer}'da 1`, ix + 13, 195, intr ? U.green : U.mute, font(6));
     this.caps('MÜHÜR', ix, 207);
+    const piggy = this.game.mods().piggy;
+    if (piggy) shadowText(x, `KUMBARA ${s.piggy ?? 0}/${piggy.at}`, ix + 64, 207, U.gold, font(5), 'right');
     for (let i = 0; i < this.game.sealMax(); i++) diamond(x, ix + 4 + i * 10, 214, 3.6, i < s.seal ? U.gold : U.slot, i < s.seal ? U.ink : U.line, 0.8);
     this.caps('LANET', ix, 229);
     shadowText(x, s.curse ? `${s.curse} · +%${Math.round(s.curse * this.game.balance.curseHpPerStack * 100)} can` : 'yok', ix, 239, s.curse ? U.redHi : U.creamDim, font(8));

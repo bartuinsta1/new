@@ -11,6 +11,8 @@ export type GameEvent =
   | { type: 'korChanged'; kor: number; delta: number; reason: 'near' | 'assault' | 'boss' | 'act' | 'buy' | 'sell' | 'reroll' }
   | { type: 'gearBought'; id: string; lvl: number }
   | { type: 'gearSold'; id: string; refund: number }
+  | { type: 'reelCore'; core: 'mirror' | 'sticky' | 'piggyBroke' | 'echo'; col?: number; gold?: number }
+  | { type: 'piggyChanged'; piggy: number; at: number }
   | { type: 'dieThrown'; face: number; symbol: SymbolId }
   | { type: 'streakBonus'; streak: number; gold: number }
   | { type: 'gambled'; won: boolean; stake: number; wager: number }

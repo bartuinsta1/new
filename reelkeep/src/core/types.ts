@@ -333,7 +333,12 @@ export type RelicEffect =
   | { type: 'curseWard'; amount: number } // fraction of curse hp bonus ignored (0..1)
   | { type: 'zoneCapacity'; zone: ZoneId; amount: number } // extra slots in a zone
   | { type: 'auraBoost'; amount: number } // support auras ×(1+amount)
-  | { type: 'nudges'; amount: number }; // extra Dürtme a day
+  | { type: 'nudges'; amount: number } // extra Dürtme a day
+  // reel cores: relics that change the reel's math
+  | { type: 'mirrorReel' } // the day's first winless roll: column 6 copies column 1
+  | { type: 'piggyBank'; per: number; at: number; pay: number } // each spin drops `per` in; at `at` it breaks for `pay`
+  | { type: 'echoKor' } // an empty spin with need-2 of a unit symbol also gives Kor
+  | { type: 'stickyNudge' }; // a nudged column holds through the next spin
 
 /** An army-wide gear piece from the Kor stall. Its effects stack once per level. */
 export interface ArmyGearDef {
@@ -568,6 +573,14 @@ export interface RunState {
   armyGear?: Record<string, number>;
   /** grade of the relic choice on offer (a Kor reroll keeps it) */
   relicGrade?: number;
+  /** Kumbara: gold dropped in so far */
+  piggy?: number;
+  /** Ayna Makara used today */
+  mirrorUsed?: boolean;
+  /** Yapışkan Sütun: this column holds through the next spin */
+  stickyCol?: number | null;
+  /** rigged grids still to come (the tutorial's opening spins) */
+  rig?: { grid: SymbolId[]; peek?: SymbolId[] }[];
   /** The village: one entry per house, its hp (2 intact, 1 damaged, 0 burnt). */
   houses: number[];
   /** village buildings standing (relic-like effects) */

@@ -60,6 +60,10 @@ export class ReelShow {
   /** the column a nudge is sliding (-1 = a full spin) */
   private nudgeCol = -1;
   private nudgeOut = '';
+  /** reel cores this spin: the mirrored column, the held column, lines to say */
+  private mirrorCol = -1;
+  private heldCol = -1;
+  private coreLines: string[] = [];
   private near: { symbol: string; cells: number[] } | null = null;
   // timeline (seconds from spin start)
   private landed = 0; // every column has landed
@@ -122,6 +126,13 @@ export class ReelShow {
     bus.on('symbolWon', (e) => { if (this.collecting) this.won.push({ symbol: e.symbol, points: e.points, mult: e.mult, runes: e.runes }); });
     bus.on('runeFizzled', (e) => { if (this.collecting) this.fizzled.push({ cell: e.cell, curse: e.curse }); });
     bus.on('stormStarted', () => { if (this.collecting) this.stormBegins = true; });
+    bus.on('reelCore', (e) => {
+      if (!this.collecting) return;
+      if (e.core === 'mirror') { this.mirrorCol = e.col ?? COLS - 1; this.coreLines.push('Ayna Makara: son sütun ilkini yansıttı.'); }
+      else if (e.core === 'sticky') this.heldCol = e.col ?? -1;
+      else if (e.core === 'piggyBroke') this.coreLines.push(`Kumbara kırıldı: +${e.gold} altın!`);
+      else if (e.core === 'echo') this.coreLines.push('Yankı Aynası: iki eksik de sayılır. +1 Kor');
+    });
     bus.on('unitSummoned', (e) => {
       if (!this.collecting) return;
       const symId = this.game.reg.content.symbols.find((s) => s.unit === e.def || s.lineUnit === e.def)?.id ?? '';
@@ -165,6 +176,7 @@ export class ReelShow {
     this.won = []; this.fizzled = []; this.flights = []; this.coins = [];
     this.pendingGold = 0; this.landedGold = 0; this.cues = []; this.events = [];
     this.curse = false; this.sealUp = false; this.jackpot = 0; this.stormBegins = false; this.near = null;
+    this.mirrorCol = -1; this.heldCol = -1; this.coreLines = [];
     this.collecting = true;
     queueMicrotask(() => this.plan());
   }
@@ -219,6 +231,15 @@ export class ReelShow {
     });
     this.tallyAt = t + 0.08;
     const T = this.tallyAt;
+    // reel cores: the mirrored column flashes as it lands, the cores speak after the tally
+    if (this.mirrorCol >= 0) {
+      const c = this.mirrorCol;
+      this.at(this.colLand(c), () => {
+        const cx = REEL.x + c * PITCH + REEL.cell / 2;
+        for (let k = 0; k < 14; k++) this.ember(cx + (Math.random() - 0.5) * REEL.cell, REEL.y + Math.random() * GRID_H, k % 2 ? '#c89cf0' : '#e8f4ff', -30, 0.7, 1.8);
+      });
+    }
+    this.coreLines.forEach((line, k) => this.at(T + 0.3 + k * 0.9, () => this.say(line)));
     // a good spin: the cabinet spits sparks, more for bigger wins
     const units = this.flights.length, mult = Math.max(0, ...this.won.map((w) => w.mult));
     const power = units + (this.pendingGold > 0 ? 1 : 0) + (mult >= 5 ? 3 : mult > 1 ? 1 : 0) + Math.max(0, this.tumbleAt.length - 1) + (this.stormBegins ? 4 : 0);
@@ -688,6 +709,14 @@ export class ReelShow {
     const pool = Object.keys(this.game.state.pool).filter((k) => (this.game.state.pool[k] ?? 0) > 0);
     for (let c = 0; c < COLS; c++) {
       const land = this.colLand(c);
+      if (c === this.heldCol) {
+        // Yapışkan Sütun: it never left; chains glint on it while the others run
+        const cx0 = REEL.x + c * PITCH + sx;
+        for (let r = 0; r < ROWS; r++) { const i = r * COLS + c; this.drawSym(x, first.grid[i]!, !!first.gilded[i], cx0, REEL.y + r * PITCH); }
+        x.strokeStyle = `rgba(233,185,73,${0.5 + 0.3 * Math.sin(time * 10)})`;
+        x.strokeRect(cx0 + 0.5, REEL.y + 0.5, REEL.cell - 1, GRID_H - 1);
+        continue;
+      }
       const teasing = this.tease && c === COLS - 1 && this.t < land;
       const cx = REEL.x + c * PITCH + sx + (teasing ? Math.sin(time * 90) * 1 : 0);
       if (this.t < land) {
@@ -731,6 +760,7 @@ export class ReelShow {
         const i = r * COLS + c;
         this.drawSym(x, first.grid[i]!, !!first.gilded[i], cx, REEL.y + r * PITCH + swing);
       }
+      if (c === this.mirrorCol && st < 0.6) { x.fillStyle = `rgba(200,156,240,${0.35 * (1 - st / 0.6)})`; x.fillRect(cx, REEL.y, REEL.cell, GRID_H); }
       // the stop flashes the column white for a blink
       if (st < 0.1) { x.fillStyle = `rgba(255,240,220,${0.35 * (1 - st / 0.1)})`; x.fillRect(cx, REEL.y, REEL.cell, GRID_H); }
     }

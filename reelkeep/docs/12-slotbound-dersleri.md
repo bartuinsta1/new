@@ -75,11 +75,14 @@ okuyorsa iz ve sınıfı da öyle okur (tek bir `gear` toplamı).
 ### B. Dürtme (çevirme sonrası ekstra hamle)
 
 - Gündüz **günde 1 Dürtme** hakkı (kalıntı ve Kor eşyasıyla artar).
-- Çevirme bittiğinde grid kazanmadıysa bir **sütunu bir adım aşağı it**: o sütunun alttaki sembolü
-  düşer, en üste yeni sembol gelir. Grid yeniden sayılır; 8'e ulaşan sembol kazanır ve yuvarlanma
-  devam eder.
-- Ekranda "**1 eksik!**" uyarısı: 7 aynı sembol varken hangi sütunun işe yarayacağı parlar. Bu
+- Asker çağırmayan bir çevirmeden sonra her sütunun **üstünde bekleyen sembol** görünür. Bir
+  sütuna tıklayınca sütun bir adım iner: alttaki sembol düşer, bekleyen sembol en üste girer.
+  Grid yeniden sayılır; 8'e ulaşan sembol kazanır ve yuvarlanma devam eder. Bekleyen sembol
+  önceden göründüğü için bu bir şans değil, bir karar.
+- Ekranda "**1 eksik!**" uyarısı: dürtülünce hemen kazandıran sütunlar altınla parlar. Bu
   demodaki "So close!" anının bizdeki karşılığı.
+- Dürtmede yalnız asker kazançları ve **yeni** tamamlanan altın yığını öder; kafatasları ikinci
+  kez sayılmaz.
 
 ### C. Kor (ikinci para) ve Kor tezgâhı
 
@@ -89,9 +92,9 @@ okuyorsa iz ve sınıfı da öyle okur (tek bir `gear` toplamı).
 - **Kor harcama** (Pazar'da ayrı tezgâh):
   - Ordu eşyaları, tekrar alınca Sv.II ve Sv.III olur:
     - Demir Yumruk: tüm birimler +%6 saldırı.
-    - Savaş Davulu: ilk öldürmede herkesin sonraki vuruşu +%50.
-    - Okçu Kılavuzu: okçular %6 hızlı.
-    - Kalkan Yağı: yakın dövüşçüler +%10 can.
+    - Savaş Davulu: sancak auraları +%15.
+    - Okçu Kılavuzu: okçular +8 menzil, +%5 saldırı.
+    - Kalkan Yağı: yakın dövüşçüler +%12 can.
     - Kader Eli: +1 Dürtme.
   - Kalıntı ve sandık seçeneklerini yeniden çekmek: 1 Kor.
   - Sil: ordu eşyasını sat, %50 iade.
@@ -101,14 +104,15 @@ okuyorsa iz ve sınıfı da öyle okur (tek bir `gear` toplamı).
 | Kalıntı | Etki |
 |---|---|
 | Ayna Makara | Günün ilk boş çevirmesinde 6. sütun 1. sütunu kopyalar, grid yeniden sayılır |
-| Kumbara | Her çevirmede 2 altın kumbaraya; 30'u bulunca kırılır, 2 katını öder |
+| Kumbara | Her çevirmede 1 altın kumbaraya; 20 olunca kırılır, 30 öder |
 | Yankı Aynası | Boş çevirmede 6+ aynı sembol de +1 Kor verir |
 | Kader Eli (kalıntı) | +1 Dürtme |
 | Yapışkan Sütun | Dürttüğün sütun bir sonraki çevirmede yerinde kalır |
 
 ### E. Eğitim (tutorial)
 
-Ayrı bir "Eğitim Seferi". Sabit tohum ve hileli çevirmeler kullanır. Her adımda tek bir öğe
+Yeni oyuncunun **ilk seferi** eğitimdir (ayrı bir mod değil): ilk üç çevirme hileli gelir
+(`src/core/data/tutorial.ts`), sonra sefer normal devam eder. Her adımda tek bir öğe
 parlar, gerisi kararır, oyuncu istenen hamleyi yapmadan geçilmez.
 
 1. Kolu çek: 8 Kalkan gelir → Kalkancı çağrıldı.
@@ -124,11 +128,13 @@ parlar, gerisi kararır, oyuncu istenen hamleyi yapmadan geçilmez.
 
 ## Güncellenmiş yol haritası
 
-1. **A:** Seviye, İz, Emdirme, Sınıf (çekirdek, arayüz, 3D rozet).
-2. **B:** Dürtme ve "1 eksik!" uyarısı.
-3. **C:** Kor, Kor tezgâhı, yeniden çekiliş ve sil.
-4. **D:** Çark çekirdekleri.
-5. **E:** Eğitim seferi.
+1. ~~**A:** Seviye, İz, Emdirme, Sınıf~~ (v24).
+2. ~~**B:** Dürtme ve "1 eksik!" uyarısı~~ (v25).
+3. ~~**C:** Kor, Kor tezgâhı, yeniden çekiliş ve sil~~ (v25).
+4. ~~**D:** Çark çekirdekleri~~ (v25).
+5. ~~**E:** Eğitim seferi~~ (v25).
+   - Denge: A–E sonrası bot ~%38 kazanıyor. Düşman canı geç perdelere doğru artan bir eğriyle
+     ölçeklendi.
 6. 6 hükümdar. Her hükümdar bir başlangıç çekirdeğiyle gelebilir; A–D'den sonra yeniden bakılacak.
 7. Final: Çarkın Efendisi, zincirler, son, sonsuz mod.
 8. Küçük eksikler:

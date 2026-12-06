@@ -180,7 +180,9 @@ function resumeRunNow() {
 }
 
 function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'debug') {
-  game = report ? Game.replay(report) : new Game(seed, DEFAULT_CONTENT, runOptions(title.dynasty, title.heirloom));
+  // a new player's first run is the tutorial: its opening spins are rigged
+  const first = !report && !tutorialDone() && !params.get('seed');
+  game = report ? Game.replay(report) : new Game(seed, DEFAULT_CONTENT, { ...runOptions(title.dynasty, title.heirloom), ...(first ? { tutorial: true } : {}) });
   credited = 0;
   savedLogLength = game.log.length;
   ui.endNote = '';
@@ -581,6 +583,7 @@ function frame(now: number) {
       lastSaveAt = ui.time;
     }
   }
+  tutorial.forgeOpen = ui.forgeOpen;
   tutorial.update(dt, game, fx.reel.busy());
   // the camera pulls back a little more each night (eased, so dawn reveals it)
   sceneZoom.s += (zoomForNight(game.state.night) - sceneZoom.s) * Math.min(1, dt * 0.8);
