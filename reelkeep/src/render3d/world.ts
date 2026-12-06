@@ -23,6 +23,8 @@ import { ZONES } from '../core/types';
 import { GLOW_EYES, MOODS, rigFor, type Mood, type PartTex, type Rig } from '../render/art';
 import type { Fx } from '../render/fx';
 import { FORT_X, marchZ } from '../core/assault';
+
+const FORT_PAN = -95;
 import { quip } from '../render/quips';
 import { GROUND_Y, SCENE_H, sceneZoom, slotRects, toScreenX, W, ZOOM_C } from '../render/layout';
 import { spriteCanvas } from '../render/sprites';
@@ -461,6 +463,9 @@ export class World3D {
   /** Blender forts by look ('raider' | 'plague' | 'black'), children of `fort` */
   private fortThemes: Record<string, THREE.Group> = {};
   private fortLook = 'raider';
+  /** Sideways camera slide during a Hücum (world units, negative = left). */
+  private pan = 0;
+  private fortLamps: Record<string, THREE.PointLight> = {};
   private chest?: THREE.Group;
   /** Blender village: per house slot its three looks (index = hp: burnt, damaged, intact) */
   private kitHouses: THREE.Object3D[][] = [];
@@ -839,10 +844,26 @@ export class World3D {
         put('black_spikes', cx - 3.1 * M, 0);
         put('black_banner', cx - 3.0 * M, wallZ, { y: 3.5 * M });
       }
+      // the fort's own material: an emissive floor keeps its dark timber/stone readable at night
+      const fill = pre === 'plague' ? '#2c3a2a' : pre === 'black' ? '#3a2a36' : '#4a3020';
+      const mats = new Map<THREE.Material, THREE.MeshToonMaterial>();
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || m.userData.ink || !(m.material as THREE.MeshToonMaterial).isMeshToonMaterial) return;
+        let c = mats.get(m.material as THREE.Material);
+        if (!c) { c = (m.material as THREE.MeshToonMaterial).clone(); c.emissive.set(fill); mats.set(m.material as THREE.Material, c); }
+        m.material = c;
+      });
       const tint = pre === 'plague' ? '#8fe070' : pre === 'black' ? '#ff6a4a' : '#ffb070';
-      const lamp = new THREE.PointLight(tint, pre === 'black' ? 1800 : 1200, 200, 1.5);
-      lamp.position.set(cx - 2 * M, 60, ENEMY_Z + 20);
-      g.add(lamp);
+      const lamp = new THREE.PointLight(tint, pre === 'black' ? 900 : 650, 260, 1.4);
+      lamp.position.set(cx - 2 * M, 70, ENEMY_Z + 40);
+      // the lamp lives in the scene, always on the light list, and is dimmed rather than hidden:
+      // a changing light count recompiles the shared kit material mid-game, which could drop the
+      // whole castle from the frame
+      lamp.userData.base = lamp.intensity;
+      lamp.intensity = 0;
+      this.scene.add(lamp);
+      this.fortLamps[pre] = lamp;
       f.add(g);
       this.fortThemes[pre] = g;
     }
@@ -1047,6 +1068,7 @@ export class World3D {
     }
     const light = new THREE.PointLight('#ffb070', 900, 140, 1.6);
     light.position.set(cx - 10, 34, ENEMY_Z + 14);
+    light.name = 'fortLight';
     g.add(light);
     g.visible = false;
     g.userData.cx = cx;
@@ -1062,6 +1084,7 @@ export class World3D {
     const coming = s.phase === 'day' && !!this.game.nightDef()?.assault;
     const show = !!s.assault || coming || this.fortFall >= 0;
     f.visible = show;
+    for (const [k, l] of Object.entries(this.fortLamps)) l.intensity = show && k === this.fortLook ? (l.userData.base as number) : 0;
     if (!show) return;
     if (this.fortFall < 0) this.fortLook = ['raider', 'plague', 'black'][Math.min(2, Math.max(0, (this.game.nightDef()?.act ?? 1) - 1))]!;
     for (const [k, g] of Object.entries(this.fortThemes)) g.visible = k === this.fortLook;
@@ -1875,12 +1898,15 @@ export class World3D {
     // camera: gentle breathing drift + shake
     this.kick = Math.max(0, this.kick - dt * 3.5);
     const shake = (this.fx?.shake ?? 0) + this.kick * 0.6;
+    // Hücum: the camera slides left so the enemy fort sits in frame instead of under the HUD
+    const panTo = s.assault || this.fortFall >= 0 ? FORT_PAN : 0;
+    this.pan += (panTo - this.pan) * (1 - Math.exp(-dt * 2.2));
     this.camera.position.set(
-      this.camBase.x + Math.sin(this.now * 0.21) * 1.2 + (shake > 0 ? (Math.random() - 0.5) * shake * 6 : 0),
+      this.camBase.x + this.pan + Math.sin(this.now * 0.21) * 1.2 + (shake > 0 ? (Math.random() - 0.5) * shake * 6 : 0),
       this.camBase.y + Math.sin(this.now * 0.17) * 0.6 + (shake > 0 ? (Math.random() - 0.5) * shake * 4 : 0),
       this.camBase.z,
     );
-    this.camera.lookAt(this.camTarget.x + Math.sin(this.now * 0.21) * 1.2, this.camTarget.y, this.camTarget.z);
+    this.camera.lookAt(this.camTarget.x + this.pan + Math.sin(this.now * 0.21) * 1.2, this.camTarget.y, this.camTarget.z);
     this.applyZoom();
     this.chromaKick = Math.max(0, this.chromaKick - dt * 2.5);
     this.chroma.offset.set(0.004 * this.chromaKick, 0.002 * this.chromaKick);
