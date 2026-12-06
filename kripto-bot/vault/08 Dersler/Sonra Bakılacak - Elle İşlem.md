@@ -158,3 +158,15 @@ Eğitim: ilk %70 (→ 1 May 2026), sınav: son %30. Ayar eğitimdeki sıraya gö
 - Eğitimde kârlı 24 ayarın sadece 9'u sınavda kârlı → zayıf/şansa açık. Çok seyrek (2 yılda ~11 olay).
 
 Şu an (18:55): Kural 1'e uyan tek coin CKB (7g +%91, 24s −%15) — zaten short'tayız. Kural 2 kapalı (BTC 24s +%8,7).
+
+### 5 işlem KAPANDI (6 Ara 22:40, 3 saat doldu; stop/hedef değmedi)
+| Coin | Yön | Giriş → Çıkış | K/Z |
+|---|---|---|---|
+| NEAR | long | 2,999 → 2,983 | −0,11 $ |
+| DOGE | long | 0,04957 → 0,04932 | −0,10 $ |
+| PEPE | long | 0,00000362 → 0,00000349 | −0,72 $ |
+| STRK | long | 0,06522 → 0,06628 | +0,33 $ |
+| CKB | short | 0,001574 → 0,001521 | +0,67 $ |
+| **Toplam** | | | **+0,07 $** |
+Açık kalanlar: BTC 46.107 (+1,32 $), ETH 1.437 (+1,78 $).
+Bundan sonraki işlemler kurallı sanal defterde: `research/paper_ledger.csv` (bkz. [[Sistem Araştırması]]).

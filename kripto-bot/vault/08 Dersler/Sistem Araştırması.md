@@ -76,3 +76,4 @@ Ayarlar 2025–26 verisiyle seçilmişti; 2021-12 → 2024-12 dönemine hiç bak
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
+- 6 Ara 22:40: yeni sinyal yok. Açık: MEME +0,31R, CKB +0,11R → anlık +1,26 $. (Elle açılan 5 işlem kapandı: +0,07 $.)
