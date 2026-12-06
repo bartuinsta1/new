@@ -129,3 +129,19 @@ Ders uygulandı: stoplar biraz daha geniş (ALGO'daki gibi dipte patlamasın).
 | STRK | long | 0,06522 | 0,0590 (-%9,5 → -1,91 $) | 0,0780 (+%19,6 → +3,92 $) |
 | CKB | **short** | 0,001574 | 0,00178 (+%13 → -2,62 $) | 0,00130 (-%17,4 → +3,48 $) |
 Hâlâ açık: BTC (43.248), ETH (1.319,6).
+
+## Geçmiş veri simülasyonu — elle yöntemimiz (6 Ara)
+Kural: rastgele bir anda günün en çok yükselen 4 coini long + sönen pompayı (7g +%30, 24s -%10) short; BTC 24s -%8 altındaysa önce BTC/ETH/SOL long. 10 $ × 2x, long stop -%8 / hedef +%15, short stop +%13 / hedef -%17, komisyon dahil. **4 saat sonra** bakıldı. Veri: Binance 1 saatlik, 69 coin, 9 Tem → 6 Ara 2026. Betik: `scripts/elle_simulasyon.py`.
+
+| Test | İşlem | Kazanma | Toplam |
+|---|---|---|---|
+| Ana (30 rastgele an) | 115 | %41 | **-4,68 $** |
+| Aynı anlar, coin rastgele | 115 | %37 | -16,67 $ |
+| 4 tekrar (başka rastgele anlar) | ~450 | %38–49 | -10,98 / -6,18 / +6,20 / -0,41 $ |
+| Büyük (600 an) | 2.309 | %40 | **-126 $** (işlem başı -0,055 $) |
+| Büyük, coin rastgele | 2.309 | %43 | -121 $ |
+| Büyük, 24 saat tutulsa | 2.314 | %39 | -326 $ |
+| Sadece "korku dibi" (BTC/ETH/SOL, 5 gün) | 15 | %67 | +2,73 $ (24 saatte -1,53 $) |
+| Sadece sönen pompa short (büyük test) | 80 | %57 | +8,75 $ (24 saatte +25 $) |
+
+Sonuç: "en çok yükseleni al" yöntemi uzun vadede **zarar** ediyor; rastgele coin seçmekten anlamlı farkı yok (komisyon + 4 saatte çoğu hiçbir yere gitmiyor). Son 2 günün +4,88 $'ı büyük ihtimalle şans + piyasanın dipten dönmesi. Umut veren tek parça: sönen pompaları short'lamak (az örnek, 80 işlem) ve aşırı korkuda büyüklere long (çok az örnek, 15 işlem).
