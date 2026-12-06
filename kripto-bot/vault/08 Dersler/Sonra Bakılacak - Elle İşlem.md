@@ -105,3 +105,14 @@ Not: botun kuralı (BTC 24s %-6 vetosu) bu alımları YASAKLIYOR — bu bilinçl
 | CKB | 0,001668 (24s +%81) | 0,00150 (-%10,1 → -2,01 $) | 0,00210 (+%25,9 → +5,18 $) |
 
 Açık toplam: 5 long (BTC, ETH, SOL, ALGO, CKB), 50 $ marj.
+
+### Long'ların kontrolü — 6 Ara 18:38 (Binance 5 dk mumlarıyla)
+| Coin | Sonuç | K/Z |
+|---|---|---|
+| CKB | **HEDEF** 0,00210 (05:30) — sonra 0,001576'ya düştü | **+5,18 $** |
+| SOL | **HEDEF** 62,50 (18:20) | **+2,11 $** |
+| ETH | açık, 1.456 (en düşük 1.312,65 — stopa yaklaşmadı) | +2,07 $ |
+| BTC | açık, 46.883 (en yüksek 47.314, hedef 48.000) | +1,68 $ |
+| ALGO | **STOP** 0,1190 (06:45) — sonra 0,1312'ye döndü | **-1,38 $** |
+| **Toplam** | | **+9,66 $** (50 $ marjın %19'u) |
+Ders: Hedefe önceden konmuş emir CKB'de kârı kurtardı (kapatmasaydık şu an -1,10 $). ALGO'da dar stop dipte patladı.
