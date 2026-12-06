@@ -33,8 +33,10 @@ Monte Carlo: zararlı ay olasılığı %20; kötü ay (%10) −3,8R; en büyük 
 Dikkat: coin evreni bugünkü hacme göre (hayatta kalma yanlılığı). Kırılım sadece başta var olan coinlerde de kârlı (sınav ort +0,30R) ama daha zayıf.
 
 ## Plan (Gün 2–3)
-1. 5 yıllık veriyle (2022 ayı piyasası dahil) tekrar — veri iniyor (`state/k1h_1825`).
-2. Kayan pencereli (walk-forward) ayar seçimi.
+1. ✅ 5 yıllık veri indi; seçilen ayarlar görülmemiş 2022–24'te test edildi (yukarıda).
+2. Kayan pencereli (walk-forward) ayar seçimi — 5 yıllık veriyle.
+2b. Short'lara piyasa rejimi filtresi (örn. sadece BTC 50g ortalamanın altındayken) — 2022–24 çöküşü düzeliyor mu? Eğitimde seç, görülmemişte dene.
+2c. Long portföyde aylık dalgalanmayı azaltma (risk bölüştürme, korku dibi ağırlığı).
 3. ✅ Pozisyon limitleri (tur 1).
 4. ✅ Maliyet duyarlılığı (tur 1; fonlama ayrıca bakılacak).
 5. İleriye dönük sanal test: her 6 saatte `python -m research.live`.
@@ -54,6 +56,22 @@ Aynı coinde aynı anda tek pozisyon (stratejiler arası), 2 yıl, 5 strateji:
 - **Limit çok önemli:** kazancın çoğu kırılım stratejisinin boğa dönemlerinde aynı anda çok sayıda pozisyon açmasından geliyor. 12'nin altına inince sistem neredeyse sıfıra iniyor.
 - Pratik ayar adayı: **en çok 20 açık, strateji başı 8** → ortanca ay +5,8R. İşlem başı %0,5 riskle aynı anda en çok %10 risk.
   - Bu ayarla ortanca ayda 30.000 TL için sermaye ≈ 587 $ / (5,8 × %0,5) ≈ **20.000 $ (~1 M TL)**.
+
+## Gün 1, ek (6 Ara 22:10 TR) — 5 yıllık veri: GÖRÜLMEMİŞ 2022–2024 testi ⚠️
+Ayarlar 2025–26 verisiyle seçilmişti; 2021-12 → 2024-12 dönemine hiç bakılmamıştı (34 coin o dönemde var). `research/oos_2022.py`
+
+| Strateji | 2022–24 (görülmemiş) | 2025–26 |
+|---|---|---|
+| Kırılım LONG | 800 işlem, ort +0,070R, **+55,7R** | +80,5R |
+| Haftalık tersine SHORT | 706 işlem, ort −0,037R, **−26,3R** ❌ | +41,8R |
+| Sönen pompa SHORT | 152 işlem, ort −0,391R, **−59,5R** ❌ | +4,9R |
+| Büyüklerde trend LONG | 60 işlem, **+5,7R** | +11,6R |
+| Korku dibi LONG | 72 işlem, **+8,7R** | +25,5R |
+
+- 5'li portföy 2022–24'te **sıfır/eksi**: ortanca ay +0,1R, 36 ayın 18'i zararlı, en büyük düşüş 64R. 2 yıllık testteki başarı büyük ölçüde o döneme özgüymüş.
+- **Short'lar 2022–24'te çöktü** (özellikle 2023–24 alt coin yükselişlerinde sönen pompa sanılanlar yükselmeye devam etti).
+- **Sadece LONG portföyü** (kırılım + trend + korku dibi), en çok 20 açık: yıllık R → 2022: **−38**, 2023: +36, 2024: +62, 2025: +59, 2026 (11 ay): +20. Ortalama ay ≈ +2,3R ama **ortanca ay ≈ 0**: ayların yarısı zararlı, kazanç birkaç büyük aydan geliyor.
+- Sonuç: Bu tip (trend takipçisi) sistem "her ay sabit gelir" vermez; yılda bir-iki büyük ay + çok sayıda küçük zararlı ay üretir. Ortalama ayda 587 $ için ≈ 587/(2,3 × %0,5) ≈ **51.000 $ (~2,6 M TL)**; 2022 gibi bir yılda bu sermayenin ~%19'u kaybedilir.
 
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
