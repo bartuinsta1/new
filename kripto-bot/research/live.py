@@ -20,7 +20,7 @@ import pandas as pd
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 LIVE = os.path.join(ROOT, "state", "live_k1h")
-LEDGER = os.path.join(ROOT, "state", "paper_ledger.csv")
+LEDGER = os.path.join(ROOT, "research", "paper_ledger.csv")   # repoda tutulur, konteyner silinse de kalır
 API = "https://data-api.binance.vision/api/v3"
 DAYS = 60
 _ctx = ssl.create_default_context(cafile=os.environ.get("REQUESTS_CA_BUNDLE") or None)

@@ -7,7 +7,7 @@ tags: [araştırma, sistem]
 # Sistem araştırması — hedef: ayda 30.000 TL
 
 Hedef: ayda 30.000 TL ≈ **587 $** (1 USDT = 51,11 TL, 6 Ara 2026).
-Kod: `research/lab.py` (strateji laboratuvarı), `research/portfolio.py` (birleşim + Monte Carlo + sermaye), `research/live.py` (ileriye dönük sanal test, defter: `state/paper_ledger.csv`).
+Kod: `research/lab.py` (strateji laboratuvarı), `research/portfolio.py` (birleşim + Monte Carlo + sermaye), `research/live.py` (ileriye dönük sanal test, defter: `research/paper_ledger.csv`).
 Ölçü birimi **R** = stop'a kadar olan kayıp. Aylık $ = işlem başı risk × aylık R.
 
 ## Gün 1 (6 Ara) — 8 strateji ailesi, ~300 ayar, 2 yıl (Ara 2024 → Ara 2026), 69 coin
