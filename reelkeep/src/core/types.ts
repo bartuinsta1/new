@@ -2,6 +2,7 @@
 // speak in these shapes. Nothing here knows about the DOM or about art.
 
 import type { Rune } from './reel';
+import type { Treasure } from './treasure';
 
 export type SymbolId = string;
 export type UnitId = string;
@@ -292,6 +293,8 @@ export interface RelicDef {
   sprite: SpriteKey;
   /** only granted by an odd pairing, never offered at dawn */
   odd?: boolean;
+  /** Hazine Sandığı rarity; missing = common */
+  rarity?: 'common' | 'rare' | 'legendary';
 }
 
 /** Two unrelated symbols that won in the same spin: pick one of two odd rewards. */
@@ -433,6 +436,12 @@ export interface RunState {
   relicChoices: RelicId[];
   /** An odd pairing waiting for the player's pick (blocks like relicChoices). */
   oddChoice: string | null;
+  /** Hazine Sandığı waiting at dawn: take one of its three rewards (blocks like relicChoices). */
+  treasure: Treasure | null;
+  /** chests opened since the last crown (each makes the next crown likelier) */
+  crownPity: number;
+  /** a Lanet reward was taken: every reward of the next chest counts one copy more */
+  treasureBoost: boolean;
   /** odd pairings already found this run (each shows once) */
   oddsFound: string[];
   edict: EdictId;
@@ -482,6 +491,8 @@ export type Command =
   | { type: 'throwDie' }
   | { type: 'gamble' }
   | { type: 'pickOdd'; index: number }
+  | { type: 'takeTreasure'; index: number }
+  | { type: 'rerollTreasure' }
   | { type: 'continueEndless' };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

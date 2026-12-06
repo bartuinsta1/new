@@ -34,6 +34,9 @@ export const BTN_FORGE: Rect = { x: 428, y: 236, w: 44, h: 26 };
 export const oddCardRect = (j: number): Rect => ({ x: W / 2 - 150 + j * 156, y: 50, w: 144, h: 104 });
 
 // ---- Relic choice cards and owned-relic icons
+/** Hazine Sandığı: the three reward cards under the chest, and the reroll button. */
+export const treasureCardRect = (j: number): Rect => ({ x: 70 + j * 116, y: 96, w: 108, h: 60 });
+export const BTN_TREASURE_REROLL: Rect = { x: W / 2 + 48, y: 70, w: 112, h: 15 };
 export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 40, w: 140, h: 112 });
 /** Owned relics: a row under the edict ribbon, top right (fills right to left, 8 per row). */
 export const relicIconRect = (i: number): Rect => ({ x: W - 20 - (i % 8) * 13, y: 20 + Math.floor(i / 8) * 13, w: 12, h: 12 });

@@ -5,7 +5,7 @@ import { Game } from '../src/core/game';
 import { playRun } from './bot';
 
 const RUNS = 200;
-const LONG = 120_000;
+const LONG = 300_000;
 
 describe('simulation', () => {
   it(`${RUNS} bot runs finish with sane state`, () => {

@@ -38,9 +38,11 @@ describe('relics', () => {
     expect(validateContent(bad).join()).toContain('missing symbol "dragon"');
   });
 
-  it('winning a night offers relics and blocks spinning until one is chosen', () => {
+  it('a chest relic reward offers relics and blocks spinning until one is chosen', () => {
     const g = afterFirstNight();
     expect(g.state.phase).toBe('day');
+    g.state.treasure!.reels = ['relic', 'gold', 'heal'];
+    expect(g.dispatch({ type: 'takeTreasure', index: 0 }).ok).toBe(true);
     expect(g.state.relicChoices).toHaveLength(DEFAULT_CONTENT.balance.relicChoices);
     expect(g.dispatch({ type: 'spin' }).ok).toBe(false);
     expect(g.dispatch({ type: 'startNight' }).ok).toBe(false);
@@ -53,10 +55,15 @@ describe('relics', () => {
 
   it('never offers a relic you already own', () => {
     const g = afterFirstNight();
+    g.state.treasure!.reels = ['relic', 'gold', 'heal'];
+    g.dispatch({ type: 'takeTreasure', index: 0 });
     const owned = g.state.relicChoices[0]!;
     g.dispatch({ type: 'chooseRelic', index: 0 });
     g.dispatch({ type: 'startNight' });
     for (let i = 0; i < 100 && g.state.phase === 'night'; i++) g.dispatch({ type: 'advance', ticks: 10 });
+    g.state.treasure!.reels = ['relic', 'relic', 'gold'];
+    g.dispatch({ type: 'takeTreasure', index: 0 });
+    expect(g.state.relicChoices.length).toBeGreaterThan(0);
     expect(g.state.relicChoices).not.toContain(owned);
   });
 

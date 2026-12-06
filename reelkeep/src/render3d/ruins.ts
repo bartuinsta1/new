@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import kitUrl from '../assets/models/ruins_kit.glb?inline';
 import dieUrl from '../assets/models/die_altar.glb?inline';
+import fortsUrl from '../assets/models/forts_kit.glb?inline';
+import chestUrl from '../assets/models/treasure_chest.glb?inline';
 
 export const KIT_SCALE = 20;
 
@@ -29,6 +31,13 @@ export interface RuinsKit {
   glows: THREE.MeshBasicMaterial[];
 }
 
+/** Glow tint by theme: the plague monastery burns sickly green, the black outpost red, the rest warm. */
+function glowColor(name: string): THREE.Color {
+  if (name.startsWith('plague_')) return new THREE.Color(1.1, 2.6, 0.7);
+  if (name.startsWith('black_')) return new THREE.Color(3, 0.55, 0.4);
+  return new THREE.Color(3, 1.7, 0.6);
+}
+
 async function parse(url: string): Promise<THREE.Group> {
   // decode the inlined data: URL by hand; sandboxed hosts may block fetch() of data URLs
   const b64 = url.slice(url.indexOf(',') + 1);
@@ -40,17 +49,18 @@ async function parse(url: string): Promise<THREE.Group> {
 }
 
 export async function loadRuins(ramp: THREE.Texture): Promise<RuinsKit> {
-  const [kit, die] = await Promise.all([parse(kitUrl), parse(dieUrl)]);
+  const [kit, die, forts, chest] = await Promise.all([parse(kitUrl), parse(dieUrl), parse(fortsUrl), parse(chestUrl)]);
   const body = new THREE.MeshToonMaterial({ color: '#ffffff', vertexColors: true, gradientMap: ramp });
   const ink = outlineMat(0.03);
   const glows: THREE.MeshBasicMaterial[] = [];
   const pieces = new Map<string, THREE.Object3D>();
-  for (const root of [kit, die]) {
+  for (const root of [kit, die, forts, chest]) {
     const meshes: THREE.Mesh[] = [];
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
     meshes.forEach((m) => {
       if (/_glow/.test(m.name)) {
-        const g = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.7, 0.6), fog: false, toneMapped: false });
+        const g = new THREE.MeshBasicMaterial({ color: glowColor(m.name), fog: false, toneMapped: false });
+        g.userData.base = g.color.clone();
         glows.push(g);
         m.material = g;
         return;
@@ -72,7 +82,7 @@ export async function loadRuins(ramp: THREE.Texture): Promise<RuinsKit> {
       // glow materials are per copy, so each candle can flicker on its own
       copy.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh && /_glow/.test(m.name)) { const g = (m.material as THREE.MeshBasicMaterial).clone(); glows.push(g); m.material = g; }
+        if (m.isMesh && /_glow/.test(m.name)) { const g = (m.material as THREE.MeshBasicMaterial).clone(); g.userData.base = g.color.clone(); glows.push(g); m.material = g; }
         // geometry and toon/ink materials are shared by every copy of the kit: never dispose them
         else o.userData.shared = true;
       });

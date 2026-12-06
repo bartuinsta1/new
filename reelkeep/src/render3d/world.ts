@@ -34,6 +34,9 @@ const ASPECT = W / SCENE_H;
 /** depth plane of each place an actor can stand */
 const ZONE_Z: Record<ZoneId, number> = { wall: -11, gate: 3, courtyard: -2, tower: -16 };
 const ENEMY_Z = 6;
+const WARM_GLOW = new THREE.Color(3, 1.6, 0.5);
+const RARITY_3D = { common: '#b9b3c9', rare: '#b07cf0', legendary: '#f2c84b' } as const;
+const easeOutBack = (t: number) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 /** how far apart the far and near raider lanes stand (the battle is 2D on a 3D stage) */
 const LANE_DEPTH = 11;
 const laneZ = (z: number) => ENEMY_Z - z * LANE_DEPTH;
@@ -455,6 +458,15 @@ export class World3D {
   private gateKick = 0;
   /** Hücum: the region lord's fort at the far end of the road */
   private fort?: THREE.Group;
+  /** Blender forts by look ('raider' | 'plague' | 'black'), children of `fort` */
+  private fortThemes: Record<string, THREE.Group> = {};
+  private fortLook = 'raider';
+  private chest?: THREE.Group;
+  /** seconds since the chest landed (-1 = gone), since it was taken (-1 = still open) */
+  private chestT = -1;
+  private chestGone = -1;
+  private chestShake = 0;
+  private chestChains: { o: THREE.Object3D; v: THREE.Vector3; spin: number }[] = [];
   private fortKick = 0;
   private fortFall = -1;
   private kingGlow!: THREE.Mesh;
@@ -540,6 +552,15 @@ export class World3D {
   }
 
   /** World point on the plane z=const under logical screen pixel (sx, sy) of the scene area. */
+  /** Where the screen point (sx, sy) meets the ground plane. */
+  atGround(sx: number, sy: number): THREE.Vector3 {
+    const ndc = new THREE.Vector2((sx / W) * 2 - 1, 1 - (sy / SCENE_H) * 2);
+    this.ray.setFromCamera(ndc, this.baseCam ?? this.camera);
+    const out = new THREE.Vector3();
+    this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.groundY), out);
+    return out;
+  }
+
   at(sx: number, sy: number, z: number): THREE.Vector3 {
     const ndc = new THREE.Vector2((sx / W) * 2 - 1, 1 - (sy / SCENE_H) * 2);
     this.ray.setFromCamera(ndc, this.baseCam ?? this.camera);
@@ -697,6 +718,160 @@ export class World3D {
     const ruinBits = g.children.filter((c) => c.name.startsWith('wall_broken'));
     this.growth.push({ obj: rebuilt, night: 11, label: 'Yıkık sur yeniden örüldü.', hides: ruinBits });
     this.growDirty = true;
+    this.applyForts(kit);
+    this.buildChest(kit);
+  }
+
+  /** The three Blender forts replace the plain palisade; the act picks which one stands. */
+  private applyForts(kit: RuinsKit) {
+    const f = this.fort;
+    if (!f) return;
+    for (const c of f.children) c.visible = false;
+    const cx = f.userData.cx as number;
+    const M = KIT_SCALE;
+    const wallZ = -6 - 0.65 * M;
+    for (const pre of ['raider', 'plague', 'black']) {
+      const g = new THREE.Group();
+      g.name = `fort_${pre}`;
+      g.visible = false;
+      const put = (name: string, x: number, z: number, o: { s?: number; ry?: number; y?: number } = {}) => {
+        const p = kit.piece(name);
+        p.scale.setScalar(M * (o.s ?? 1));
+        p.position.set(x, o.y ?? 0, z);
+        if (o.ry) p.rotation.y = o.ry;
+        g.add(p);
+        return p;
+      };
+      // gatehouse across the road, its door (+X) facing our army
+      const gh = put(`${pre}_gatehouse`, cx - 0.6 * M, ENEMY_Z - 4);
+      const door = gh.getObjectByName(`${pre}_door`);
+      if (door) door.name = 'fortDoor';
+      const wallX = cx - 1.3 * M - 2.85 * M;
+      put(`${pre}_wall`, wallX, wallZ);
+      put(`${pre}_tower`, cx - 2.3 * M, wallZ - 0.5 * M);
+      put(`${pre}_tower`, wallX - 2.4 * M, wallZ - 0.4 * M, { s: 0.9 });
+      if (pre === 'raider') {
+        put('raider_campfire', cx - 2.0 * M, 3);
+        put('raider_barrels', cx - 3.3 * M, -1, { ry: 0.3 });
+        put('raider_sacks', cx - 4.3 * M, 0);
+        put('raider_horned_pole', cx - 1.4 * M, -2);
+        put('raider_banner', cx - 3.0 * M, wallZ, { y: 3.3 * M });
+        put('raider_wheel', cx - 5.2 * M, 2, { ry: 0.6 });
+      } else if (pre === 'plague') {
+        put('plague_cauldron', cx - 2.0 * M, 3);
+        put('plague_graves', cx - 3.6 * M, -1);
+        put('plague_mushrooms', cx - 1.4 * M, 2);
+        put('plague_raven', cx - 3.2 * M, wallZ, { y: 3.45 * M, s: 0.8 });
+        put('plague_mushrooms', cx - 4.8 * M, 1, { s: 0.8 });
+      } else {
+        put('black_brazier', cx - 1.8 * M, 3);
+        put('black_brazier', cx - 4.4 * M, 2);
+        put('black_spikes', cx - 3.1 * M, 0);
+        put('black_banner', cx - 3.0 * M, wallZ, { y: 3.5 * M });
+      }
+      const tint = pre === 'plague' ? '#8fe070' : pre === 'black' ? '#ff6a4a' : '#ffb070';
+      const lamp = new THREE.PointLight(tint, pre === 'black' ? 1800 : 1200, 200, 1.5);
+      lamp.position.set(cx - 2 * M, 60, ENEMY_Z + 20);
+      g.add(lamp);
+      f.add(g);
+      this.fortThemes[pre] = g;
+    }
+  }
+
+  /** Hazine Sandığı: the Blender chest that drops in at dawn, bursts its chains and opens. */
+  private buildChest(kit: RuinsKit) {
+    const c = new THREE.Group();
+    c.name = 'chest';
+    const body = kit.piece('chest_body');
+    body.scale.setScalar(KIT_SCALE * 2.3);
+    c.add(body);
+    const gemO = body.getObjectByName('gem') as THREE.Mesh | undefined;
+    if (gemO) gemO.material = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+    c.visible = false;
+    c.position.copy(this.at(W / 2, 92, 16));
+    this.chest = c;
+    this.scene.add(c);
+  }
+
+  private chestPart(name: string): THREE.Object3D | undefined {
+    return this.chest?.getObjectByName(name) ?? undefined;
+  }
+
+  private chestOpen(gem: 'common' | 'rare' | 'legendary', golden: boolean, reroll: boolean) {
+    if (!this.chest) return;
+    const gemO = this.chestPart('gem') as THREE.Mesh | undefined;
+    if (gemO) (gemO.material as THREE.MeshBasicMaterial).color.set(RARITY_3D[gem]).multiplyScalar(1.6);
+    if (reroll) { this.chestShake = 0.5; return; }
+    this.chestT = 0;
+    this.chestGone = -1;
+    this.chest.visible = true;
+    this.chestChains = [];
+    for (const n of ['chain_a', 'chain_b', 'chain_lock']) {
+      const o = this.chestPart(n);
+      if (!o) continue;
+      o.visible = true;
+      o.userData.home ??= { p: o.position.clone(), r: o.rotation.clone() };
+      o.position.copy(o.userData.home.p);
+      o.rotation.copy(o.userData.home.r);
+    }
+    const lid = this.chestPart('chest_lid');
+    if (lid) lid.rotation.x = 0;
+    const body = this.chestPart('chest_body');
+    body?.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !m.userData.ink && /chest_body|chest_lid/.test(m.name) && golden) {
+        if (!m.userData.goldMat) { m.userData.plain = m.material; m.userData.goldMat = (m.material as THREE.MeshToonMaterial).clone(); (m.userData.goldMat as THREE.MeshToonMaterial).color.set('#ffd86a'); }
+      }
+      if (m.isMesh && m.userData.plain) m.material = golden ? m.userData.goldMat : m.userData.plain;
+    });
+  }
+
+  private updateChest(dt: number) {
+    const c = this.chest;
+    if (!c || this.chestT < 0) return;
+    this.chestT += dt;
+    const t = this.chestT;
+    // the Lord's gift floats down in front of the wall and hovers there, bobbing
+    const base = this.at(W / 2, 92, 16).add(new THREE.Vector3(0, Math.sin(t * 2.4) * 1.2, 0));
+    const fall = Math.min(1, t / 0.35);
+    const land = t > 0.35 ? Math.max(0, 1 - (t - 0.35) / 0.25) : 0;
+    c.position.set(base.x, base.y + (1 - fall * fall) * 120, base.z);
+    c.scale.set(1 + land * 0.15, 1 - land * 0.18, 1 + land * 0.15);
+    if (t > 0.35 && t - dt <= 0.35) { this.kick = Math.max(this.kick, 0.3); this.burst(base.clone(), ['#c89cf0', '#f2c84b', '#efe6cf'], 18, { speed: 30, grav: 10, size: 2.5 }); }
+    // chains snap and fly
+    if (t > 0.55 && !this.chestChains.length) {
+      for (const n of ['chain_a', 'chain_b', 'chain_lock']) {
+        const o = this.chestPart(n);
+        if (o) this.chestChains.push({ o, v: new THREE.Vector3((Math.random() - 0.5) * 3, 3 + Math.random() * 2, 1.5), spin: (Math.random() - 0.5) * 12 });
+      }
+      this.vfx.star(base.clone().setY(base.y + 18), 16);
+      this.burst(base.clone().setY(base.y + 14), ['#f2c84b', '#fff1a8', '#c89cf0'], 26, { speed: 45, grav: 50, size: 2.6 });
+    }
+    for (const ch of this.chestChains) {
+      ch.v.y -= dt * 9;
+      ch.o.position.addScaledVector(ch.v, dt);
+      ch.o.rotation.z += ch.spin * dt;
+      if (ch.o.position.y < -1) ch.o.visible = false;
+    }
+    // the lid swings open; the reel frame rises out of the chest
+    const lid = this.chestPart('chest_lid');
+    const open = easeOutBack(Math.max(0, Math.min(1, (t - 0.65) / 0.4)));
+    const closing = this.chestGone >= 0 ? Math.min(1, this.chestGone / 0.35) : 0;
+    if (lid) lid.rotation.x = -1.9 * open * (1 - closing);
+    const frame = this.chestPart('reel_frame');
+    if (frame) frame.position.y = 0.09 + (open * 0.75 - 0.42) * (1 - closing);
+    if (this.chestShake > 0) { this.chestShake = Math.max(0, this.chestShake - dt); c.rotation.z = Math.sin(t * 50) * this.chestShake * 0.08; } else c.rotation.z = 0;
+    const gemO = this.chestPart('gem');
+    if (gemO) gemO.rotation.y += dt * 2.5;
+    if (this.chestGone >= 0) {
+      this.chestGone += dt;
+      const k = Math.min(1, this.chestGone / 0.6);
+      c.scale.setScalar(1 - k * k);
+      if (k >= 1) { c.visible = false; this.chestT = -1; this.chestGone = -1; }
+    }
+    // gone without a take (new run, defeat)
+    const s = this.game.state;
+    if (!s.treasure && this.chestGone < 0 && t > 0.2) this.chestGone = 0;
   }
 
   // ---------- growth: the village and castle build up over the nights ----------
@@ -818,6 +993,13 @@ export class World3D {
     const show = !!s.assault || coming || this.fortFall >= 0;
     f.visible = show;
     if (!show) return;
+    if (this.fortFall < 0) this.fortLook = ['raider', 'plague', 'black'][Math.min(2, Math.max(0, (this.game.nightDef()?.act ?? 1) - 1))]!;
+    for (const [k, g] of Object.entries(this.fortThemes)) g.visible = k === this.fortLook;
+    const theme = this.fortThemes[this.fortLook];
+    const bell = theme?.getObjectByName('plague_bell');
+    if (bell) bell.rotation.z = Math.sin(this.now * 2.2) * (0.2 + this.fortKick * 0.6);
+    const port = theme?.getObjectByName('black_portcullis');
+    if (port) port.position.y = this.fortFall >= 0 ? Math.min(2, this.fortFall * 3) : 0;
     this.fortKick = Math.max(0, this.fortKick - dt * 4);
     const shake = this.fortKick > 0 ? Math.sin(this.now * 60) * this.fortKick * 1.2 : 0;
     if (this.fortFall >= 0) {
@@ -827,7 +1009,7 @@ export class World3D {
       f.rotation.z = -t * 0.15;
       if (this.fortFall > 3 && s.phase === 'day') { this.fortFall = -1; f.position.set(0, 0, 0); f.rotation.z = 0; }
     } else { f.position.set(shake, 0, 0); f.rotation.z = 0; }
-    const door = f.getObjectByName('fortDoor');
+    const door = (theme ?? f).getObjectByName('fortDoor');
     if (door && s.assault) door.scale.y = 0.4 + 0.6 * (s.assault.fortHp / s.assault.fortMax);
     else if (door) door.scale.y = 1;
   }
@@ -1204,6 +1386,13 @@ export class World3D {
       };
       if (role === 'melee') this.later(at, land);
       else this.later(at, () => this.shoot(role === 'splash' ? 'boulder' : 'arrow', this.handPos(a), gate, role === 'splash' ? 0.5 : 0.22, role === 'splash' ? 30 : 6, land));
+    });
+    on('treasureRolled', (e) => this.chestOpen(e.gem, e.golden, e.reroll));
+    on('treasureTaken', (e) => {
+      if (!this.chest) return;
+      this.chestGone = 0;
+      const p = this.chest.position.clone().setY(this.chest.position.y + 16);
+      this.burst(p, e.copies >= 3 || e.reward === 'crown' ? ['#f2c84b', '#fff1a8', '#ffd86a'] : ['#f2c84b', '#c9a227', '#efe6cf'], 30 + e.copies * 12, { speed: 55, grav: 70, size: 2.8 });
     });
     on('fortFallen', () => {
       this.fortFall = 0;
@@ -1585,6 +1774,7 @@ export class World3D {
 
     this.syncActors(dt);
     this.updateFort(dt);
+    this.updateChest(dt);
     this.animateActors(dt, ui);
     this.updateProjectiles(dt);
     this.kingDie?.update(dt);
@@ -1931,7 +2121,7 @@ export class World3D {
       if (c) this.burst(c.owner.localToWorld(c.at.clone()), ['#b8b0b8', '#8a8090', '#d8d0d8'], 1, { speed: 3, grav: -9, size: 3.2, life: 2.6, drag: 0.6 });
     }
     // candle flames: always lit, brighter after dusk, each flickering on its own
-    this.kit?.glows.forEach((m, i) => m.color.setRGB(3, 1.6, 0.5).multiplyScalar((0.55 + 0.45 * k) * (0.85 + 0.15 * Math.sin(this.now * (9 + (i % 3)) + i * 1.7))));
+    this.kit?.glows.forEach((m, i) => m.color.copy((m.userData.base as THREE.Color | undefined) ?? WARM_GLOW).multiplyScalar((0.55 + 0.45 * k) * (0.85 + 0.15 * Math.sin(this.now * (9 + (i % 3)) + i * 1.7))));
     // ambient life: fireflies at night, drifting pollen in the day, embers from torches
     this.ambientTimer -= dt;
     if (this.ambientTimer <= 0) {

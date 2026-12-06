@@ -69,7 +69,20 @@ export function chooseRelic(g: Game): void {
   g.dispatch({ type: 'chooseRelic', index: ranked[0]!.i });
 }
 
+const CHEST_RANK = ['crown', 'relic', 'unit', 'gold', 'symbol', 'heal', 'curse'];
+
+/** Hazine Sandığı: heal when the king is low, else the best-ranked reward (more copies first). */
+export function openChest(g: Game): void {
+  const t = g.state.treasure;
+  if (!t) return;
+  const low = g.state.kingHp <= g.kingMax() * 0.4;
+  const score = (r: string, i: number) => (low && r === 'heal' ? -10 : CHEST_RANK.indexOf(r)) - t.reels.filter((x) => x === t.reels[i]).length * 0.5;
+  const best = t.reels.map((r, i) => ({ i, sc: score(r, i) })).sort((a, b) => a.sc - b.sc)[0]!;
+  g.dispatch({ type: 'takeTreasure', index: best.i });
+}
+
 export function playDay(g: Game, reserve = 0, useForge = true): void {
+  openChest(g);
   chooseRelic(g);
   if (useForge) { forge(g); shop(g); }
   const pickOdd = () => { if (g.state.oddChoice) g.dispatch({ type: 'pickOdd', index: g.state.oddsFound.length % 2 }); };

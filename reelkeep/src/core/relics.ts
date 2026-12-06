@@ -50,10 +50,21 @@ export function modifiers(relics: readonly RelicId[], reg: Registry): Modifiers 
 }
 
 /** Pick up to n distinct relics the player does not own yet. */
-export function rollRelicChoices(rng: Rng, reg: Registry, owned: readonly RelicId[], n: number): RelicId[] {
-  const left = reg.content.relics.filter((r) => !r.odd).map((r) => r.id).filter((id) => !owned.includes(id));
+/**
+ * Up to n relics the player does not own. `grade` picks the Hazine rarity:
+ * 0 = common or rare, 1 = rare, 2 = legendary; short pools fill up from any rarity.
+ */
+export function rollRelicChoices(rng: Rng, reg: Registry, owned: readonly RelicId[], n: number, grade = 0): RelicId[] {
+  const all = reg.content.relics.filter((r) => !r.odd && !owned.includes(r.id));
+  const want = (r: (typeof all)[number]) => {
+    const rar = r.rarity ?? 'common';
+    return grade === 2 ? rar === 'legendary' : grade === 1 ? rar === 'rare' : rar !== 'legendary';
+  };
+  const first = all.filter(want).map((r) => r.id);
+  const rest = all.filter((r) => !want(r)).map((r) => r.id);
   const out: RelicId[] = [];
-  while (out.length < n && left.length) out.push(left.splice(rng.int(left.length), 1)[0]!);
+  while (out.length < n && first.length) out.push(first.splice(rng.int(first.length), 1)[0]!);
+  while (out.length < n && rest.length) out.push(rest.splice(rng.int(rest.length), 1)[0]!);
   return out;
 }
 

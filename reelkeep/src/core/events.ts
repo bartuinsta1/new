@@ -65,6 +65,8 @@ export type GameEvent =
   | { type: 'forgeGilded'; symbol: SymbolId; cost: number }
   | { type: 'relicsOffered'; choices: RelicId[] }
   | { type: 'relicGained'; relic: RelicId }
+  | { type: 'treasureRolled'; reels: string[]; golden: boolean; gem: 'common' | 'rare' | 'legendary'; reroll: boolean }
+  | { type: 'treasureTaken'; reward: string; copies: number }
   | { type: 'edictUsed'; edict: EdictId }
   | { type: 'commandRejected'; command: string; error: string };
 

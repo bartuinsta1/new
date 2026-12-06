@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -24,7 +24,7 @@ import { Tutorial } from './render/tutorial';
 import { Intro } from './render/intro';
 import { drawTitle, type TitleView } from './render/title';
 import { setUiClock } from './render/ui';
-import { drawWipe, inkWipe, notePress, wiping } from './render/motion';
+import { drawWipe, inkWipe, notePress, shownFor, wiping } from './render/motion';
 import { World3D } from './render3d/world';
 import { rulerLook } from './render/art';
 
@@ -71,6 +71,12 @@ const hints = new HintTracker(new Set(load<string[]>(KEYS.hints, [])));
 const sfx = new Sfx(settings.volume);
 let tutorial = new Tutorial(true, () => {});
 const tutorialDone = () => load<boolean>(KEYS.tutorial, false);
+/** The chest's reels have stopped (the renderer spins them for ~1.1 s after each roll). */
+function chestSettled(): boolean {
+  const t = game.state.treasure;
+  return !!t && shownFor(`chestSpin:${t.rerolls}`, true) > 1.1;
+}
+
 function newTutorial() {
   tutorial = new Tutorial(tutorialDone() || !!replayParam || !!params.get('seed'), () => save(KEYS.tutorial, true));
 }
@@ -363,6 +369,13 @@ canvas.addEventListener('click', (e) => {
     if (j >= 0) game.dispatch({ type: 'chooseRelic', index: j });
     return;
   }
+  if (s.phase === 'day' && s.treasure && p.y < SCENE_H) {
+    if (!chestSettled()) return;
+    if (inRect(BTN_TREASURE_REROLL, p.x, p.y)) return void game.dispatch({ type: 'rerollTreasure' });
+    const j = [0, 1, 2].find((k) => inRect(treasureCardRect(k), p.x, p.y));
+    if (j !== undefined) game.dispatch({ type: 'takeTreasure', index: j });
+    return;
+  }
   if (inRect(BTN_SPIN, p.x, p.y)) return void game.dispatch({ type: 'spin' });
   if (game.state.wager > 0 && !ui.forgeOpen && !fx.reel.busy() && fx.gamble.age > 0.9 && inRect(BTN_GAMBLE, p.x, p.y)) return void game.dispatch({ type: 'gamble' });
   if (inRect(BTN_DIE, p.x, p.y)) return void game.dispatch({ type: 'throwDie' });
@@ -452,6 +465,8 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'z' || e.key === 'Z') game.dispatch({ type: 'throwDie' });
   else if ((e.key === 'k' || e.key === 'K') && !fx.reel.busy() && fx.gamble.age > 0.9) game.dispatch({ type: 'gamble' });
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
+  else if (['1', '2', '3'].includes(e.key) && game.state.treasure && chestSettled()) game.dispatch({ type: 'takeTreasure', index: Number(e.key) - 1 });
+  else if ((e.key === 'r' || e.key === 'R') && game.state.treasure && chestSettled()) game.dispatch({ type: 'rerollTreasure' });
   else if (e.key === 'Delete' || e.key === 's' || e.key === 'S') sellSelected();
   else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
     if ((ui.selected !== null || ui.forgeOpen || (ui.equip ?? null) !== null) && e.key === 'Escape') { ui.selected = null; ui.forgeOpen = false; ui.equip = null; }
@@ -531,7 +546,7 @@ function frame(now: number) {
   if (world) {
     const st = game.state;
     const modal = st.phase === 'day' && (ui.forgeOpen || st.relicChoices.length > 0 || (!!st.oddChoice && !fx.reel.busy()));
-    world.moodTarget = paused || st.phase === 'victory' || st.phase === 'defeat' ? 1 : modal ? 0.6 : 0;
+    world.moodTarget = paused || st.phase === 'victory' || st.phase === 'defeat' ? 1 : modal ? 0.6 : st.treasure && st.phase === 'day' ? 0.25 : 0;
   }
   world?.render(dt, ui);
   const k = canvas.width / W;

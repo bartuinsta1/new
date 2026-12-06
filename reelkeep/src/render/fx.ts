@@ -1,3 +1,4 @@
+import { TREASURE, treasureText, type TreasureSym } from '../core/treasure';
 // Visual effects driven purely by game events. Effects never touch game state.
 
 import type { Game } from '../core/game';
@@ -124,6 +125,11 @@ export class Fx {
     bus.on('assaultStarted', () => this.flashScreen('#c9a227', `${game.nightDef()?.name ?? 'Hücum'}!`));
     bus.on('fortFallen', (e) => this.flashScreen('#f2d45c', `Karakol düştü! Hazine +${e.treasury} altın`));
     bus.on('assaultFailed', (e) => this.flashScreen('#c94a3a', e.captured.length ? `Geri çekildik. ${e.captured.length} asker esir düştü.` : 'Geri çekildik.'));
+    bus.on('treasureTaken', (e) => {
+      const name = TREASURE[e.reward as TreasureSym]?.name ?? e.reward;
+      if (e.reward === 'gold' || e.reward === 'heal' || e.reward === 'symbol' || e.reward === 'unit') this.flashScreen(e.copies >= 3 ? '#f2c84b' : '#c9a227', `${name}${e.copies > 1 ? ` ×${e.copies}` : ''}: ${treasureText(e.reward as TreasureSym, e.copies)}`);
+      else if (e.reward === 'curse') this.say('Efendi: "Lanetini al. Ertesi sandık daha cömert olur."');
+    });
     bus.on('itemBought', (e) => this.say(`${game.reg.item(e.item).name} takıldı: ${game.reg.unit(game.unit(e.uid)?.def ?? 'archer').name}.`));
     bus.on('phaseChanged', (e) => { const lore = game.nightDef()?.lore; if (e.phase === 'day' && lore) this.say(lore); });
   }

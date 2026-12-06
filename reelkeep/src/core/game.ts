@@ -15,6 +15,7 @@ import { cascade, coinPay, countGrid, dropRunes, pointsToTiers, rollGrid, stamp,
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
+import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
 import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura } from './units';
@@ -68,6 +69,9 @@ export class Game {
       relics: [],
       relicChoices: [],
       oddChoice: null,
+      treasure: null,
+      crownPity: 0,
+      treasureBoost: false,
       oddsFound: [],
       edict: '',
       edictUsed: false,
@@ -240,6 +244,7 @@ export class Game {
     const blockedByChoice = ['spin', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild', 'buyItem', 'rerollItems'];
     if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce bir rölik seç.');
     if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail('Önce tuhaf birleşimden birini seç.');
+    if (s.treasure && blockedByChoice.includes(cmd.type)) return fail('Önce sandıktan bir ödül al.');
     switch (cmd.type) {
       case 'chooseRelic': {
         if (s.phase !== 'day') return fail('Rölik sadece gündüz seçilir.');
@@ -252,6 +257,29 @@ export class Game {
         s.kingHp += this.kingMax() - before.king;
         for (const u of s.units) u.hp = this.unitStats(u).maxHp;
         this.bus.emit({ type: 'relicGained', relic: id });
+        return OK;
+      }
+      case 'takeTreasure': {
+        const t = s.treasure;
+        if (!t || s.phase !== 'day') return fail('Açılacak sandık yok.');
+        if (s.relicChoices.length) return fail('Önce bir rölik seç.');
+        const sym = t.reels[cmd.index];
+        if (!sym) return fail('Böyle bir ödül yok.');
+        const n = Math.min(3, copies(t, cmd.index) + (s.treasureBoost ? 1 : 0));
+        s.treasure = null;
+        s.treasureBoost = false;
+        this.giveTreasure(sym, n);
+        this.bus.emit({ type: 'treasureTaken', reward: sym, copies: n });
+        return OK;
+      }
+      case 'rerollTreasure': {
+        const t = s.treasure;
+        if (!t || s.phase !== 'day') return fail('Açılacak sandık yok.');
+        const price = rerollPrice(t);
+        if (s.gold < price) return fail(`Yeniden çevirmek ${price} altın.`);
+        if (price) this.addGold(-price, 'treasure');
+        t.rerolls++;
+        this.rollTreasureReels(t, true);
         return OK;
       }
       case 'pickOdd': {
@@ -717,17 +745,73 @@ export class Game {
       u.alive = true;
       u.hp = this.unitStats(u).maxHp;
     }
+    // a won fort or boss night brings the golden chest (one crown guaranteed)
+    const def = this.nightDef();
+    const golden = !!def?.assault || !!def?.groups.some((g) => this.reg.enemy(g.enemy).boss);
     s.pending = [];
     s.enemies = [];
     s.night++;
     s.spinsToday = 0;
     if (s.night > this.totalNights() && !s.endless) return this.endRun('victory');
-    this.beginDay();
+    this.beginDay(won ? (golden ? 'golden' : 'plain') : false);
   }
 
-  private beginDay(): void {
+  /** Hazine Sandığı: fill the chest's reels (pity grows until a crown shows). */
+  private rollTreasureReels(t: Treasure, reroll: boolean): void {
     const s = this.state;
-    const b = this.balance;
+    t.reels = rollReels(this.rng, s.crownPity, t.golden);
+    s.crownPity = t.reels.includes('crown') ? 0 : s.crownPity + 1;
+    this.bus.emit({ type: 'treasureRolled', reels: [...t.reels], golden: t.golden, gem: gem(t), reroll });
+  }
+
+  private giveTreasure(sym: TreasureSym, n: number): void {
+    const s = this.state;
+    switch (sym) {
+      case 'gold': this.addGold(goldFor(n, this.rng.next()), 'treasure'); break;
+      case 'symbol': {
+        // more of a soldier already on the reel, so the chest feeds a build
+        const pool = this.unitPool();
+        const ids = Object.keys(pool);
+        const id = ids.length ? this.rng.weighted(pool) : this.rng.pick(this.reg.content.symbols.filter((x) => x.kind === 'unit')).id;
+        s.pool[id] = (s.pool[id] ?? 0) + n + 1;
+        break;
+      }
+      case 'unit': {
+        const pool = this.unitPool();
+        const pickDef = () => {
+          const ids = Object.keys(pool);
+          const symId = ids.length ? this.rng.weighted(pool) : this.rng.pick(this.reg.content.symbols.filter((x) => x.kind === 'unit')).id;
+          return this.reg.symbol(symId).unit!;
+        };
+        if (n >= 3) this.summon(pickDef(), 2, 'odd');
+        else for (let i = 0; i < n; i++) this.summon(pickDef(), 1, 'odd');
+        break;
+      }
+      case 'relic': this.offerRelics(n - 1); break;
+      case 'heal':
+        s.kingHp = Math.min(this.kingMax(), s.kingHp + 2 * n);
+        s.gateHp = this.gateMax();
+        break;
+      case 'curse':
+        s.treasureBoost = true;
+        s.curse += 2;
+        this.bus.emit({ type: 'curseChanged', curse: s.curse });
+        break;
+      case 'crown':
+        this.addGold(10, 'treasure');
+        this.offerRelics(2);
+        break;
+    }
+  }
+
+  private offerRelics(grade: number): void {
+    const s = this.state;
+    s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, this.balance.relicChoices, grade);
+    if (s.relicChoices.length) this.bus.emit({ type: 'relicsOffered', choices: [...s.relicChoices] });
+  }
+
+  private beginDay(chest: false | 'plain' | 'golden' = false): void {
+    const s = this.state;
     s.phase = 'day';
     s.dieThrown = false;
     s.streak = 0;
@@ -736,9 +820,11 @@ export class Game {
     s.itemOffers = rollItems(this.rng, this.reg);
     s.itemRerolls = 0;
     this.bus.emit({ type: 'itemsRolled', items: [...s.itemOffers] });
-    s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, b.relicChoices);
-    if (s.relicChoices.length) this.bus.emit({ type: 'relicsOffered', choices: [...s.relicChoices] });
     this.bus.emit({ type: 'phaseChanged', phase: 'day', night: s.night });
+    if (chest) {
+      s.treasure = { reels: [], golden: chest === 'golden', rerolls: 0 };
+      this.rollTreasureReels(s.treasure, false);
+    }
   }
 
   private useEdict(): void {

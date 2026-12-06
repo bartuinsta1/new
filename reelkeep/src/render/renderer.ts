@@ -13,7 +13,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -21,6 +21,10 @@ import { blotches, uiClock, diamond, divider, dots, flourishTitle, heart, hoverA
 
 import { FONT, font } from './draw';
 import { dealCard, easeBack, easeOut, shownFor, slideIn } from './motion';
+import { copies, gem, rerollPrice, TREASURE, TREASURE_ORDER, treasureText } from '../core/treasure';
+
+const RARITY_COLOR = { common: '#b9b3c9', rare: '#b07cf0', legendary: '#f2c84b' } as const;
+const RARITY_NAME = { common: 'SIRADAN', rare: 'NADİR', legendary: 'EFSANE' } as const;
 export { FONT };
 
 export interface UiState {
@@ -77,7 +81,9 @@ export class Renderer {
     const relicOn = this.game.state.relicChoices.length > 0 && this.game.state.phase === 'day';
     if (forgeOn) this.forge(ui); else shownFor('forge', false);
     if (relicOn) this.relicChoice(ui); else shownFor('relics', false);
-    const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !this.fx.reel.busy();
+    const chestOn = !!this.game.state.treasure && this.game.state.phase === 'day' && !relicOn;
+    if (chestOn) this.treasure(ui); else shownFor('chest', false);
+    const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !chestOn && !this.fx.reel.busy();
     if (oddOn) this.oddChoice(ui); else shownFor('odd', false);
     this.relicTooltip(ui);
     this.overlays(ui);
@@ -313,11 +319,11 @@ export class Renderer {
     const day = s.phase === 'day';
     const cost = this.game.spinCost();
     if (s.storm) this.button(BTN_SPIN, 'FIRTINA', day, ui, C.p!, 10, { icon: 'reel', sub: `${s.storm.left} bedava · Boşluk` });
-    else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
+    else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
     this.dieButton(ui);
     this.gambleButton(ui);
-    if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, 'HÜCUMA ÇIK', !s.relicChoices.length && !s.storm && !s.oddChoice, ui, C.r!, 9, { icon: 'moon', sub: 'kapıdakiler önde yürür · Enter' });
-    else if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length && !s.storm && !s.oddChoice, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
+    if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, 'HÜCUMA ÇIK', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: 'kapıdakiler önde yürür · Enter' });
+    else if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
     else {
       const edict = this.game.reg.edict(s.edict);
       this.button(BTN_NIGHT, s.edictUsed ? 'FERMAN OKUNDU' : `FERMAN: ${edict.name}`, s.phase === 'night' && !s.edictUsed, ui, C.g!, 8, { icon: 'scroll', sub: s.edictUsed ? 'yarın gece yine' : 'gecede bir kez · F' });
@@ -477,6 +483,73 @@ export class Renderer {
       dots(x, r.x + 14, r.x + r.w - 14, r.y + 46);
       this.wrap(text, r.x + r.w / 2, r.y + 57, r.w - 18, 8, U.creamDim, 6.5);
       prompt(x, { x: r.x + 38, y: r.y + r.h - 17, w: r.w - 76, h: 12 }, 'Seç', hov, `odd${j}`);
+      x.restore();
+    });
+  }
+
+  /** Hazine Sandığı: the chest (3D) sits above three spinning reward cards; take one. */
+  private treasure(ui: UiState) {
+    const x = this.ctx;
+    const s = this.game.state;
+    const t = s.treasure!;
+    const tt = shownFor('chest', true);
+    const spin = shownFor(`chestSpin:${t.rerolls}`, true);
+    if (t.rerolls > 0) shownFor(`chestSpin:${t.rerolls - 1}`, false);
+    x.save(); x.globalAlpha = easeOut(tt / 0.3) * 0.45; this.veil(); x.restore();
+    const rar = gem(t);
+    const rarColor = RARITY_COLOR[rar];
+    x.save(); slideIn(x, tt, 'top', 30);
+    flourishTitle(x, t.golden ? 'Altın Sandık · Bir Ödül Al' : 'Hazine Sandığı · Bir Ödül Al', W / 2, 20, 11);
+    shadowText(x, s.treasureBoost ? 'Lanet işledi: her ödül bir kopya fazla sayılır' : 'Aynısından 2 ya da 3 gelirse ödül büyür', W / 2, 31, s.treasureBoost ? '#c89cf0' : U.creamDim, font(6.5), 'center');
+    x.restore();
+    const settled = spin > 0.5 + 2 * 0.3;
+    // the gem: rarity of the best reward on the reels
+    if (settled) {
+      const pulse = 0.5 + 0.5 * Math.sin(ui.time * 5);
+      diamond(x, W / 2 - 104, 74, 6 + pulse, U.ink);
+      diamond(x, W / 2 - 104, 74, 4.5 + pulse * 0.6, rarColor);
+      shadowText(x, RARITY_NAME[rar], W / 2 - 94, 77, rarColor, font(7), 'left');
+    }
+    const price = rerollPrice(t);
+    const canReroll = settled && s.gold >= price;
+    this.button(BTN_TREASURE_REROLL, price ? `YENİDEN ÇEVİR · ${price} altın` : 'YENİDEN ÇEVİR · bedava', canReroll, ui, C.p!, 7, { sub: '' });
+    t.reels.forEach((sym, j) => {
+      const base = treasureCardRect(j);
+      x.save();
+      if (!dealCard(x, tt, 0.1 + j * 0.08, base.x + base.w / 2, base.y + base.h / 2)) return void x.restore();
+      const stop = 0.5 + j * 0.3;
+      const rolling = spin < stop;
+      const n = Math.min(3, copies(t, j) + (s.treasureBoost ? 1 : 0));
+      const hov = !rolling && settled && inRect(base, ui.hoverX, ui.hoverY);
+      const k = hoverAmt(`chest:${j}`, hov);
+      const r = { ...base, y: base.y - Math.round(k * 3) };
+      const frame = rolling ? U.line : sym === 'crown' || n >= 3 ? RARITY_COLOR.legendary : n === 2 ? RARITY_COLOR.rare : U.line;
+      x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(r.x + 3, r.y + 4, r.w, r.h);
+      x.fillStyle = U.ink; x.fillRect(r.x, r.y, r.w, r.h);
+      x.fillStyle = t.golden ? '#22180c' : U.night; x.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+      x.strokeStyle = k > 0.05 ? U.red : frame; x.lineWidth = 1 + k * 2 + (frame !== U.line ? 1 : 0);
+      x.strokeRect(r.x + 3.5, r.y + 3.5, r.w - 7, r.h - 7);
+      x.lineWidth = 1;
+      if (rolling) {
+        // the reel strip blurs past: three symbols sliding down
+        const off = (spin * 26) % 1;
+        x.save(); x.beginPath(); x.rect(r.x + 4, r.y + 4, r.w - 8, r.h - 8); x.clip();
+        for (let q = -1; q <= 1; q++) {
+          const id = TREASURE_ORDER[(Math.floor(spin * 26) + q + j * 3 + 70) % TREASURE_ORDER.length]!;
+          x.globalAlpha = 0.65;
+          drawSprite(x, TREASURE[id].sprite, r.x + r.w / 2 - 9, r.y + 20 + (q + off) * 24, 18, 18);
+        }
+        x.restore();
+      } else {
+        const land = Math.min(1, (spin - stop) / 0.18);
+        const bump = Math.round((1 - easeBack(land, 2)) * -6);
+        socket(x, r.x + r.w / 2, r.y + 17 + bump, 10, k);
+        drawSprite(x, TREASURE[sym].sprite, r.x + r.w / 2 - 7, r.y + 10 + bump, 14, 14);
+        if (n > 1) shadowText(x, `×${n}`, r.x + r.w - 9, r.y + 14, frame, font(8), 'right');
+        shadowText(x, TREASURE[sym].name, r.x + r.w / 2, r.y + 36, U.cream, font(8), 'center');
+        this.wrap(treasureText(sym, n), r.x + r.w / 2, r.y + 45, r.w - 14, 7, U.creamDim, 6.5);
+        if (settled && hov) prompt(x, { x: r.x + 30, y: r.y + r.h - 9, w: r.w - 60, h: 10 }, `Al · ${j + 1}`, hov, `chest${j}`);
+      }
       x.restore();
     });
   }
@@ -857,7 +930,7 @@ export class Renderer {
       }
     }
     // first-run hint: parchment prompt ribbon under the night title
-    if (ui.hint && !equipId && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && (s.phase === 'day' || s.phase === 'night')) {
+    if (ui.hint && !equipId && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && !s.treasure && (s.phase === 'day' || s.phase === 'night')) {
       x.font = font(7);
       const w = Math.ceil(x.measureText(ui.hint).width) + 30;
       const hx = Math.round(W / 2 - w / 2);

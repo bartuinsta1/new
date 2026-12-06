@@ -247,6 +247,14 @@ Her hükümdarın ilk zaferi ve ilk final zaferi ayrı başarım ve epilog kart�
 
 ## 6. Ödül: Hazine Çarkı → Lanet Fırtınası
 
+> **Yapıldı (ilk hali):** her kazanılan gecenin şafağında Hazine Sandığı süzülerek iner, zincirleri
+> kopar, 1×3 çark döner; oyuncu üç ödülden birini alır. Şafak rölik seçimi kalktı: rölikler artık
+> sandıktan gelir. Uygulanan ödüller: Altın, Yeni Sembol, Gönüllü (birim), Rölik, Şifa (bina taşı
+> köy fazına kadar onun yerinde), Lanet, Taç. Aynısından 2 = nadir, 3 = efsane sürüm. Röliklerin
+> sıradan / nadir / efsane sürümü var (4 yeni efsane rölik). Taç şansı birikir; boss ve Hücum
+> gecesinden sonra Altın Sandık (Taç garanti). İlk yeniden çevirme bedava, sonra 5 altın. Lanet
+> ödülü: bu gece +2 lanet, sonraki sandıkta her ödül bir kopya fazla sayılır. Bot ~%31 kazanıyor.
+
 > Çark v2 ile birlikte Hazine Çarkı ayrı bir mini çark olmak yerine **Fırtına**'ya dönüşür (0.
 > bölüm). Aşağıdaki ağırlıklar, Fırtına'nın bitişinde açılan ödül sandığının içeriği olarak
 > kullanılır.
@@ -336,7 +344,7 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
 0. ✅ **Çark v2:** 6×5 ızgara, düşme, Lanet Rünleri, Fırtına, kral zarı ve mühür uyarlaması; yeni
    çark gösterisi ve alt panel; öğretici güncellemesi. Tuhaf birleşimler ve Efendinin replikleri.
 1. ✅ **Güç matematiği:** etiketler, 6 yeni birim, 3★ birleşme, düşman eğrisi. Testler ve bot dengesi.
-2. **Hazine Çarkı:** gece sonu mini çark, rölik nadirliği, şans birikmesi.
+2. ✅ **Hazine Çarkı:** gece sonu sandık ve 1×3 çark, rölik nadirliği, şans birikmesi (Blender sandığı).
 3. **Köy:** ev canı, sızan düşmanın ev yakması, vergi, binalar.
 4. **Kuşatma senaryoları:** perde başında senaryo seçimi, önce hedefler ve kurallar, sonra köprü ve
    ikinci kapı düzenleri.
