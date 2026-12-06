@@ -210,6 +210,17 @@ Her perdenin başında **2 senaryodan biri** seçilir (tekrar oynanabilirlik ve 
 Kale düzeni değişikliği (köprü, ikinci kapı) en pahalı iş. Önce hedefler ve kurallar gelir, sonra
 düzenler.
 
+> **Yapıldı (ilk hali, düzen değişmeden):** her perdenin başında 2 senaryo kartı (hedef / kural /
+> ödül). Seçilmezse gece başlarken ilki alınır. I. perde hep Yağmacı Baskını'nı sunar. Köprü Başı
+> yerine **Dar Geçit** (düşmanlar aralıklı ama %15 dayanıklı; perde sonu nadir rölik), Arka Kapı
+> yerine **Veba Pazarı** (düşman %10 dayanıklı; eşyalar %40 ucuz). Hasat Konvoyu: kapı yarının
+> üstünde kalırsa +1 ev +6 altın, düşmanlar %10 hızlı. Hastalıklı Sis: menzil −25, şifa +%50. Çan
+> Kulesi: düşmanlar gece boyunca %40'a kadar hızlanır; sandık yeniden çevirme bedava, +20 altın.
+> Demir Yürüyüş: her düşmana ilk darbe yarım; sandık ödülleri bir kopya fazla. Yanan Köprü: her
+> savunma gecesi bir ev alev alır; vergi ×2. Son Nöbet: kral hasar almazsa altın sandık, alırsa
+> sandık yok. Zorla seçilen senaryoya göre bot %26-35 kazanıyor; genel ~%30. Köprü / ikinci kapı
+> düzenleri sonraya.
+
 ## 4. Amaç: Köyü koru, büyüt
 
 > **Yapıldı (ilk hali):** köy 3 evle başlar, her kazanılan gece +1 ev (en çok 14). Evin 2 canı var:
@@ -353,8 +364,8 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
 1. ✅ **Güç matematiği:** etiketler, 6 yeni birim, 3★ birleşme, düşman eğrisi. Testler ve bot dengesi.
 2. ✅ **Hazine Çarkı:** gece sonu sandık ve 1×3 çark, rölik nadirliği, şans birikmesi (Blender sandığı).
 3. ✅ **Köy:** ev canı, sızan düşmanın ev yakması, vergi, onarım, binalar (Blender köyü).
-4. **Kuşatma senaryoları:** perde başında senaryo seçimi, önce hedefler ve kurallar, sonra köprü ve
-   ikinci kapı düzenleri.
+4. ✅ **Kuşatma senaryoları:** perde başında senaryo seçimi, hedefler ve kurallar (köprü ve ikinci
+   kapı düzenleri sonraya).
 5. **Hükümdarlar:** seçim ekranı, 6 hükümdar, kilitler.
 6. **Final:** zincirler, Çarkın Efendisi perdesi, epilog, sonsuz mod.
 7. **Cila:** ses, son efektler, Steam (masaüstü sürüm, başarımlar, kayıt).

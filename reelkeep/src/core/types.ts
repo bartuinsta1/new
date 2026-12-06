@@ -327,7 +327,50 @@ export interface EdictDef {
   sprite: SpriteKey;
 }
 
+/** A siege scenario: chosen at the start of an act; a goal, a rule and a reward. */
+export interface ScenarioDef {
+  id: string;
+  act: number;
+  name: string;
+  goal: string;
+  rule: string;
+  reward: string;
+  sprite: SpriteKey;
+  /** relic-like effects while the scenario runs (e.g. fog shortens bows) */
+  effects?: RelicEffect[];
+  /** enemy hp multiplier */
+  enemyHp?: number;
+  /** enemy speed bonus (0.1 = +10%) */
+  enemySpeed?: number;
+  /** enemies quicken as the night goes on: + this share per second, up to speedRampMax */
+  speedRamp?: number;
+  speedRampMax?: number;
+  /** spawn gaps multiplied by this (single file) */
+  spread?: number;
+  /** each enemy's first wound is halved */
+  armor?: boolean;
+  /** a house catches fire at every defence dusk */
+  burnHouse?: boolean;
+  /** village tax multiplier */
+  taxMult?: number;
+  /** king unhurt tonight → golden chest; hurt → no chest */
+  vigil?: boolean;
+  /** a defence night won with the gate above half → +1 house and gold */
+  convoy?: number;
+  /** chest rerolls are free */
+  freeReroll?: boolean;
+  /** Pazar item price multiplier */
+  itemPrice?: number;
+  /** every chest reward counts one copy more */
+  chestBoost?: boolean;
+  /** paid when the act is done */
+  actGold?: number;
+  /** a relic pick when the act is done (grade as in rollRelicChoices) */
+  actRelic?: number;
+}
+
 export interface Content {
+  scenarios?: ScenarioDef[];
   symbols: SymbolDef[];
   units: UnitDef[];
   enemies: EnemyDef[];
@@ -367,6 +410,8 @@ export interface UnitInstance {
 
 export interface EnemyInstance {
   eid: number;
+  /** Demir Yürüyüş: the first wound already glanced off */
+  dented?: boolean;
   def: EnemyId;
   x: number;
   hp: number;
@@ -449,6 +494,14 @@ export interface RunState {
   buildings: RelicId[];
   /** Non-empty = the village grew: pick a building (blocks like relicChoices). */
   buildingChoices: RelicId[];
+  /** the siege scenario of the current act (null = none) */
+  scenario: string | null;
+  /** scenarios on offer at the start of an act; the first is taken if the night starts unchosen */
+  scenarioChoices: string[];
+  /** the act the scenario was chosen for */
+  scenarioAct: number;
+  /** king hp when the night began (Son Nöbet) */
+  nightKingHp: number;
   /** Hazine Sandığı waiting at dawn: take one of its three rewards (blocks like relicChoices). */
   treasure: Treasure | null;
   /** chests opened since the last crown (each makes the next crown likelier) */
@@ -506,6 +559,7 @@ export type Command =
   | { type: 'pickOdd'; index: number }
   | { type: 'takeTreasure'; index: number }
   | { type: 'chooseBuilding'; index: number }
+  | { type: 'chooseScenario'; index: number }
   | { type: 'repairHouse' }
   | { type: 'rerollTreasure' }
   | { type: 'continueEndless' };

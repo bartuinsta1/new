@@ -80,6 +80,11 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'houseRepaired': return 'relicPick';
     case 'buildingsOffered': return 'relic';
     case 'buildingBuilt': return 'relicPick';
+    case 'scenariosOffered': return 'relic';
+    case 'scenarioChosen': return 'relicPick';
+    case 'scenarioDone': return 'relicPick';
+    case 'convoyPassed': return 'relicPick';
+    case 'vigilKept': return 'relicPick';
     case 'edictUsed': return 'edict';
     case 'commandRejected': return 'error';
   }

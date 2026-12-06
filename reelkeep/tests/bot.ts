@@ -94,6 +94,7 @@ export function tendVillage(g: Game): void {
 }
 
 export function playDay(g: Game, reserve = 0, useForge = true): void {
+  chooseRelic(g);
   openChest(g);
   chooseRelic(g);
   tendVillage(g);

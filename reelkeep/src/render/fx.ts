@@ -133,6 +133,10 @@ export class Fx {
     bus.on('houseHit', (e) => this.say(e.hp === 0 ? 'Bir ev yanıp kül oldu!' : 'Sızan düşman bir evi ateşe verdi!'));
     bus.on('buildingBuilt', (e) => this.flashScreen('#c9a227', `Köye ${game.reg.relic(e.building).name} kuruldu.`));
     bus.on('houseRepaired', (e) => this.say(e.hp === 2 ? 'Ev onarıldı.' : 'Yanık ev yeniden çatıldı.'));
+    bus.on('scenarioChosen', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#c9a227', `Kuşatma: ${d.name}. ${d.rule}`); });
+    bus.on('scenarioDone', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#f2c84b', `${d.name} tamamlandı! ${d.reward}`); });
+    bus.on('convoyPassed', (e) => this.flashScreen('#9fd88a', `Konvoy köye ulaştı: +1 ev, +${e.gold} altın.`));
+    bus.on('vigilKept', (e) => this.say(e.kept ? 'Nöbet tutuldu: kral çizik almadı. Altın sandık!' : 'Kral yaralandı: bu sabah sandık yok.'));
     bus.on('itemBought', (e) => this.say(`${game.reg.item(e.item).name} takıldı: ${game.reg.unit(game.unit(e.uid)?.def ?? 'archer').name}.`));
     bus.on('phaseChanged', (e) => { const lore = game.nightDef()?.lore; if (e.phase === 'day' && lore) this.say(lore); });
   }

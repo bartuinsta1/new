@@ -12,6 +12,7 @@ import type { Registry } from './registry';
 import type { EnemyDef, EnemyInstance, RunState, UnitInstance, ZoneId } from './types';
 import type { Modifiers } from './relics';
 import { effectiveStats, wornDef, zoneAura } from './units';
+import { scenarioOf, scenarioSpeed } from './scenario';
 import { synergy } from './synergy';
 
 export const TICKS_PER_SECOND = 10;
@@ -43,6 +44,8 @@ const dist2 = (x1: number, z1: number, x2: number, z2: number) => Math.hypot(x1 
 export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifiers): CombatResult {
   const b = reg.content.balance;
   const syn = synergy(s.units, reg);
+  const sc = scenarioOf(s, reg);
+  const scSpeed = scenarioSpeed(sc, s.tick / TICKS_PER_SECOND);
   const hurtUnit = (u: UnitInstance, dmg: number) => {
     if (!u.alive) return;
     u.hp -= dmg;
@@ -132,6 +135,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
             const wall = living().find((w) => w !== e && (reg.enemy(w.def).shieldWall ?? 0) > 0 && w.x > e.x && w.x - e.x < 26 && Math.abs(w.z - e.z) < 0.45);
             if (wall) { dmg = Math.max(1, Math.round(dmg * (1 - reg.enemy(wall.def).shieldWall!))); blocked = true; }
           }
+          // Demir Yürüyüş: the first wound on each enemy glances off the plate
+          if (sc?.armor && !e.dented && dmg > 0) { dmg = Math.max(1, Math.ceil(dmg / 2)); e.dented = true; }
           const wasAlive = e.hp > 0;
           e.hp -= dmg;
           bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg, ...(blocked ? { blocked: true } : {}) });
@@ -243,7 +248,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     const berserk = 1 + (def.berserk ?? 0) * hurt;
     const rage = (e.frenzy ? 2 : 1) * berserk * (1 + rAtk);
     const slowed = e.slowUntil !== undefined && s.tick < e.slowUntil ? 1 - (e.slowBy ?? 0) : 1;
-    const speed = def.speed * (e.frenzy ? 1.5 : 1) * slowed * drums * (1 + rSpd) * (def.berserk ? 1 + 0.5 * def.berserk * hurt : 1);
+    const speed = def.speed * (e.frenzy ? 1.5 : 1) * slowed * drums * (1 + rSpd) * (def.berserk ? 1 + 0.5 * def.berserk * hurt : 1) * scSpeed;
 
     let stopX: number;
     let target: { kind: 'unit'; unit: UnitInstance } | { kind: 'gate' } | { kind: 'king' };

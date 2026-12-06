@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -375,6 +375,11 @@ canvas.addEventListener('click', (e) => {
     if (j >= 0) game.dispatch({ type: 'chooseBuilding', index: j });
     return;
   }
+  if (s.phase === 'day' && s.scenarioChoices.length && !s.treasure && !s.relicChoices.length && !s.buildingChoices.length && p.y < SCENE_H) {
+    const j = s.scenarioChoices.findIndex((_, k) => inRect(scenarioCardRect(k), p.x, p.y));
+    if (j >= 0) game.dispatch({ type: 'chooseScenario', index: j });
+    return;
+  }
   if (s.phase === 'day' && s.treasure && p.y < SCENE_H) {
     if (!chestSettled()) return;
     if (inRect(BTN_TREASURE_REROLL, p.x, p.y)) return void game.dispatch({ type: 'rerollTreasure' });
@@ -471,6 +476,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'z' || e.key === 'Z') game.dispatch({ type: 'throwDie' });
   else if ((e.key === 'k' || e.key === 'K') && !fx.reel.busy() && fx.gamble.age > 0.9) game.dispatch({ type: 'gamble' });
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
+  else if (['1', '2'].includes(e.key) && game.state.scenarioChoices.length && !game.state.treasure && !game.state.relicChoices.length && !game.state.buildingChoices.length) game.dispatch({ type: 'chooseScenario', index: Number(e.key) - 1 });
   else if (['1', '2', '3'].includes(e.key) && game.state.buildingChoices.length && !game.state.treasure) game.dispatch({ type: 'chooseBuilding', index: Number(e.key) - 1 });
   else if (['1', '2', '3'].includes(e.key) && game.state.treasure && chestSettled()) game.dispatch({ type: 'takeTreasure', index: Number(e.key) - 1 });
   else if ((e.key === 'r' || e.key === 'R') && game.state.treasure && chestSettled()) game.dispatch({ type: 'rerollTreasure' });
@@ -552,7 +558,7 @@ function frame(now: number) {
   fx.update(dt);
   if (world) {
     const st = game.state;
-    const modal = st.phase === 'day' && (ui.forgeOpen || st.relicChoices.length > 0 || (st.buildingChoices.length > 0 && !st.treasure) || (!!st.oddChoice && !fx.reel.busy()));
+    const modal = st.phase === 'day' && (ui.forgeOpen || st.relicChoices.length > 0 || (st.scenarioChoices.length > 0 && !st.treasure) || (st.buildingChoices.length > 0 && !st.treasure) || (!!st.oddChoice && !fx.reel.busy()));
     world.moodTarget = paused || st.phase === 'victory' || st.phase === 'defeat' ? 1 : modal ? 0.6 : st.treasure && st.phase === 'day' ? 0.25 : 0;
   }
   world?.render(dt, ui);

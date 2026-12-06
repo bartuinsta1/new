@@ -15,8 +15,9 @@ import { cascade, coinPay, countGrid, dropRunes, pointsToTiers, rollGrid, stamp,
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
+import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
-import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, Slot, UnitInstance } from './types';
+import type { Command, CommandResult, Content, NightDef, PendingSpawn, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura } from './units';
 
@@ -70,6 +71,10 @@ export class Game {
       relicChoices: [],
       oddChoice: null,
       treasure: null,
+      scenario: null,
+      scenarioChoices: [],
+      scenarioAct: 1,
+      nightKingHp: b.kingHp,
       houses: Array.from({ length: b.houseStart }, () => 2),
       buildings: [],
       buildingChoices: [],
@@ -96,6 +101,8 @@ export class Game {
     };
     this.state.offers = rollOffers(this.rng, this.reg);
     this.state.edict = this.rng.pick(content.edicts).id;
+    this.state.scenarioAct = this.nightDef()?.act ?? 1;
+    this.state.scenarioChoices = rollScenarios(this.reg, seed, this.state.scenarioAct);
     this.state.itemOffers = rollItems(this.rng, this.reg);
     // Hanedan: heirloom relic and treasury gold (rng-free, so the seed's rolls are unchanged)
     if (options.bonusGold) this.state.gold += options.bonusGold;
@@ -132,7 +139,12 @@ export class Game {
 
   /** All relic effects folded together. */
   mods(): Modifiers {
-    return modifiers([...this.state.relics, ...this.state.buildings], this.reg);
+    return modifiers([...this.state.relics, ...this.state.buildings], this.reg, this.scenario()?.effects);
+  }
+
+  /** The siege scenario of this act, if one runs. */
+  scenario(): ScenarioDef | undefined {
+    return scenarioOf(this.state, this.reg);
   }
 
   sealMax(): number {
@@ -158,7 +170,7 @@ export class Game {
   /** What an item costs today: dearer every act. */
   itemPrice(id: string): number {
     const act = this.nightDef()?.act ?? 3;
-    return Math.round(this.reg.item(id).price * (1 + this.balance.itemPriceAct * (act - 1)));
+    return Math.max(1, Math.round(this.reg.item(id).price * (1 + this.balance.itemPriceAct * (act - 1)) * (this.scenario()?.itemPrice ?? 1)));
   }
 
   /** Restocking the stall costs a little more each time in a day. */
@@ -269,11 +281,18 @@ export class Game {
         if (s.relicChoices.length) return fail('Önce bir rölik seç.');
         const sym = t.reels[cmd.index];
         if (!sym) return fail('Böyle bir ödül yok.');
-        const n = Math.min(3, copies(t, cmd.index) + (s.treasureBoost ? 1 : 0));
+        const n = Math.min(3, copies(t, cmd.index) + (s.treasureBoost ? 1 : 0) + (this.scenario()?.chestBoost ? 1 : 0));
         s.treasure = null;
         s.treasureBoost = false;
         this.giveTreasure(sym, n);
         this.bus.emit({ type: 'treasureTaken', reward: sym, copies: n });
+        return OK;
+      }
+      case 'chooseScenario': {
+        if (s.phase !== 'day') return fail('Senaryo gündüz seçilir.');
+        const id = s.scenarioChoices[cmd.index];
+        if (!id) return fail('Böyle bir senaryo yok.');
+        this.pickScenario(id);
         return OK;
       }
       case 'chooseBuilding': {
@@ -306,7 +325,7 @@ export class Game {
       case 'rerollTreasure': {
         const t = s.treasure;
         if (!t || s.phase !== 'day') return fail('Açılacak sandık yok.');
-        const price = rerollPrice(t);
+        const price = this.scenario()?.freeReroll ? 0 : rerollPrice(t);
         if (s.gold < price) return fail(`Yeniden çevirmek ${price} altın.`);
         if (price) this.addGold(-price, 'treasure');
         t.rerolls++;
@@ -684,12 +703,14 @@ export class Game {
     const s = this.state;
     const night = this.nightDef();
     if (!night) throw new Error(`No night ${s.night}`);
+    if (s.scenarioChoices.length) this.pickScenario(s.scenarioChoices[0]!);
+    const sc = this.scenario();
     const pending: PendingSpawn[] = [];
-    const hpMult = (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp;
+    const hpMult = (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp * (sc?.enemyHp ?? 1);
     const atkMult = (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk;
     for (const g of night.groups) {
       for (let i = 0; i < g.count; i++) {
-        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every) * TICKS_PER_SECOND), hpMult, atkMult });
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every * (sc?.spread ?? 1)) * TICKS_PER_SECOND), hpMult, atkMult });
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);
@@ -706,7 +727,14 @@ export class Game {
       u.hp = this.unitStats(u).maxHp;
     }
     s.assault = null;
+    s.nightKingHp = s.kingHp;
     if (night.assault) setupAssault(s, this.reg, night, hpMult, atkMult);
+    else if (sc?.burnHouse) {
+      // Yanan Köprü: the newest standing house catches fire at dusk
+      let h = s.houses.length - 1;
+      while (h >= 0 && s.houses[h]! <= 0) h--;
+      if (h >= 0) { s.houses[h]!--; this.bus.emit({ type: 'houseHit', index: h, hp: s.houses[h]!, eid: -1 }); }
+    }
     s.phase = 'night';
     this.bus.emit({ type: 'phaseChanged', phase: 'night', night: s.night });
     const fort = s.assault as RunState['assault'];
@@ -756,6 +784,7 @@ export class Game {
   private endNight(won = true): void {
     const s = this.state;
     const b = this.balance;
+    const gateAtDawn = s.gateHp; // before the morning repair (Hasat Konvoyu)
     const reward = won ? b.nightRewardBase + b.nightRewardPerNight * s.night : 0;
     // interest on gold kept through the night: saving is a real choice against spinning
     const interest = this.interest();
@@ -767,7 +796,7 @@ export class Game {
     if (this.synergy().halk >= 2) this.addGold(2, 'tax');
     // the village pays its tax and, after a won night, grows by a house
     const standing = s.houses.filter((hp) => hp > 0).length;
-    const tax = Math.floor(standing / b.taxHouses);
+    const tax = Math.floor(standing / b.taxHouses) * (this.scenario()?.taxMult ?? 1);
     if (won && tax) this.addGold(tax, 'village');
     let grew = false;
     if (won && s.houses.length < b.houseMax) {
@@ -788,13 +817,26 @@ export class Game {
     }
     // a won fort or boss night brings the golden chest (one crown guaranteed)
     const def = this.nightDef();
-    const golden = !!def?.assault || !!def?.groups.some((g) => this.reg.enemy(g.enemy).boss);
+    let golden = !!def?.assault || !!def?.groups.some((g) => this.reg.enemy(g.enemy).boss);
+    let chest = won;
+    const sc = this.scenario();
+    if (won && sc?.convoy && !def?.assault && gateAtDawn >= gmax * 0.5) {
+      // Hasat Konvoyu: the cart got through
+      this.addGold(sc.convoy, 'convoy');
+      if (s.houses.length < b.houseMax) { s.houses.push(2); this.bus.emit({ type: 'houseBuilt', index: s.houses.length - 1 }); }
+      this.bus.emit({ type: 'convoyPassed', gold: sc.convoy });
+    }
+    if (won && sc?.vigil && !def?.assault) {
+      const kept = s.kingHp >= s.nightKingHp;
+      if (kept) golden = true; else chest = false;
+      this.bus.emit({ type: 'vigilKept', kept });
+    }
     s.pending = [];
     s.enemies = [];
     s.night++;
     s.spinsToday = 0;
     if (s.night > this.totalNights() && !s.endless) return this.endRun('victory');
-    this.beginDay(won ? (golden ? 'golden' : 'plain') : false, grew);
+    this.beginDay(chest ? (golden ? 'golden' : 'plain') : false, grew);
   }
 
   /** Hazine Sandığı: fill the chest's reels (pity grows until a crown shows). */
@@ -845,6 +887,14 @@ export class Game {
     }
   }
 
+  private pickScenario(id: string): void {
+    const s = this.state;
+    s.scenario = id;
+    s.scenarioChoices = [];
+    s.scenarioAct = this.nightDef()?.act ?? s.scenarioAct;
+    this.bus.emit({ type: 'scenarioChosen', scenario: id });
+  }
+
   private offerRelics(grade: number): void {
     const s = this.state;
     s.relicChoices = rollRelicChoices(this.rng, this.reg, s.relics, this.balance.relicChoices, grade);
@@ -865,6 +915,20 @@ export class Game {
     if (chest) {
       s.treasure = { reels: [], golden: chest === 'golden', rerolls: 0 };
       this.rollTreasureReels(s.treasure, false);
+    }
+    const act = this.nightDef()?.act ?? s.scenarioAct;
+    if (act !== s.scenarioAct && !s.endless) {
+      // the act is done: pay the scenario's reward, then offer the next act's two
+      const done = this.scenario();
+      if (done) {
+        if (done.actGold) this.addGold(done.actGold, 'scenario');
+        if (done.actRelic !== undefined && !s.relicChoices.length) this.offerRelics(done.actRelic);
+        this.bus.emit({ type: 'scenarioDone', scenario: done.id, gold: done.actGold ?? 0 });
+      }
+      s.scenario = null;
+      s.scenarioAct = act;
+      s.scenarioChoices = rollScenarios(this.reg, s.seed, act);
+      if (s.scenarioChoices.length) this.bus.emit({ type: 'scenariosOffered', choices: [...s.scenarioChoices], act });
     }
     if (grew) {
       s.buildingChoices = rollBuildingChoices(this.rng, this.reg, s.buildings, 3);

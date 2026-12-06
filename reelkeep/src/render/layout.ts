@@ -37,6 +37,10 @@ export const oddCardRect = (j: number): Rect => ({ x: W / 2 - 150 + j * 156, y: 
 /** Hazine Sandığı: the three reward cards under the chest, and the reroll button. */
 export const treasureCardRect = (j: number): Rect => ({ x: 70 + j * 116, y: 96, w: 108, h: 60 });
 export const BTN_TREASURE_REROLL: Rect = { x: W / 2 + 48, y: 70, w: 112, h: 15 };
+/** Kuşatma senaryosu: two tall cards side by side, and the chip under the night title. */
+export const scenarioCardRect = (j: number): Rect => ({ x: W / 2 - 150 + j * 154, y: 40, w: 146, h: 116 });
+/** hover area of the night title ribbon, which also names the running scenario */
+export const SCENARIO_CHIP: Rect = { x: W / 2 - 90, y: 1, w: 180, h: 16 };
 export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 40, w: 140, h: 112 });
 /** Owned relics: a row under the edict ribbon, top right (fills right to left, 8 per row). */
 /** Village chip (top right, under the relic rows) and its mend button (under the building icons). */

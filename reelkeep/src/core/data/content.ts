@@ -2,7 +2,7 @@
 // Every id reference (symbol → unit, night → enemy, def → sprite) is checked
 // by `validateContent` and by tests/registry.test.ts.
 
-import type { Balance, Content, EdictDef, EnemyDef, ItemDef, NightDef, OddPairDef, RelicDef, SymbolDef, UnitDef } from '../types';
+import type { Balance, Content, EdictDef, EnemyDef, ItemDef, NightDef, OddPairDef, RelicDef, ScenarioDef, SymbolDef, UnitDef } from '../types';
 
 export const SYMBOLS: SymbolDef[] = [
   { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', price: 3, gildable: true, sprite: 'sym.shield' },
@@ -373,6 +373,19 @@ export const BUILDINGS: RelicDef[] = [
   { id: 'bld_watchtower', name: 'Gözcü Kulesi', desc: 'Kulede +1 yuva.', effects: [{ type: 'zoneCapacity', zone: 'tower', amount: 1 }], sprite: 'relic.flag', building: true },
 ];
 
+/** Siege scenarios: two are offered at the start of each act (act I always offers the plain raid). */
+export const SCENARIOS: ScenarioDef[] = [
+  { id: 'raid', act: 1, name: 'Yağmacı Baskını', goal: 'Perdeyi bitir, Yağmacı Baron’u devir.', rule: 'Ek kural yok.', reward: 'Perde sonunda +15 altın.', sprite: 'sym.sword', actGold: 15 },
+  { id: 'convoy', act: 1, name: 'Hasat Konvoyu', goal: 'Savunma gecesini kapı yarı canın üstündeyken bitir: konvoy geçer.', rule: 'Düşmanlar %10 hızlı.', reward: 'Geçen her konvoy: +1 ev, +6 altın.', sprite: 'sym.coin', enemySpeed: 0.1, convoy: 6 },
+  { id: 'narrows', act: 1, name: 'Dar Geçit', goal: 'Perdeyi bitir.', rule: 'Düşmanlar tek sıra, aralıklı gelir ama %15 dayanıklı.', reward: 'Perde sonunda nadir rölik seçimi.', sprite: 'sym.spear', spread: 1.4, enemyHp: 1.15, actRelic: 1 },
+  { id: 'fog', act: 2, name: 'Hastalıklı Sis', goal: 'Veba Anası’nı devir.', rule: 'Okçu ve mancınık menzili kısalır, şifacılar +%50.', reward: 'Perde sonunda nadir rölik seçimi.', sprite: 'sym.potion', effects: [{ type: 'roleStat', role: 'ranged', stat: 'range', amount: -25 }, { type: 'roleStat', role: 'splash', stat: 'range', amount: -25 }, { type: 'roleStat', role: 'healer', stat: 'atk', amount: 0.5 }], actRelic: 1 },
+  { id: 'bell', act: 2, name: 'Çan Kulesi', goal: 'Çan susmadan perdeyi bitir.', rule: 'Çan çaldıkça düşmanlar hızlanır (gece boyunca %40’a kadar).', reward: 'Sandığı yeniden çevirmek bedava; perde sonunda +20 altın.', sprite: 'relic.flag', speedRamp: 0.006, speedRampMax: 0.4, freeReroll: true, actGold: 20 },
+  { id: 'market', act: 2, name: 'Veba Pazarı', goal: 'Perdeyi bitir.', rule: 'Düşmanlar %10 dayanıklı.', reward: 'Pazar eşyaları %40 ucuz.', sprite: 'relic.scales', enemyHp: 1.1, itemPrice: 0.6 },
+  { id: 'iron', act: 3, name: 'Demir Yürüyüş', goal: 'Kara Şövalye’yi devir.', rule: 'Düşmanlar zırhlı: her düşmana ilk darbe yarım işler.', reward: 'Sandıktaki her ödül bir kopya fazla sayılır.', sprite: 'sym.shield', armor: true, chestBoost: true },
+  { id: 'fire', act: 3, name: 'Yanan Köprü', goal: 'Köyü ayakta tut.', rule: 'Her savunma gecesi bir ev alev alır.', reward: 'Köy vergisi iki katı.', sprite: 'relic.cauldron', burnHouse: true, taxMult: 2 },
+  { id: 'vigil', act: 3, name: 'Son Nöbet', goal: 'Kral hiç hasar almasın.', rule: 'Kral hasar alırsa o sabah sandık gelmez.', reward: 'Kral hasar almazsa sandık altın olur (taç garanti).', sprite: 'sym.crown', vigil: true },
+];
+
 export const EDICTS: EdictDef[] = [
   { id: 'rally', name: 'Seferberlik', desc: 'Tüm birimler tam iyileşir, 8 sn boyunca +%50 saldırı.', effect: { type: 'rally', atk: 0.5, seconds: 8 }, sprite: 'relic.flag' },
   { id: 'oil', name: 'Kaynar Yağ', desc: 'Kapının önündeki tüm düşmanlara 70 hasar.', effect: { type: 'oil', damage: 70, reach: 45 }, sprite: 'relic.cauldron' },
@@ -455,6 +468,7 @@ export const DEFAULT_CONTENT: Content = {
   nights: NIGHTS,
   relics: [...RELICS, ...BUILDINGS],
   oddPairs: ODD_PAIRS,
+  scenarios: SCENARIOS,
   edicts: EDICTS,
   items: ITEMS,
   balance: BALANCE,

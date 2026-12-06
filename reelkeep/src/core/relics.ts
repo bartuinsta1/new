@@ -4,7 +4,7 @@
 
 import type { Registry } from './registry';
 import type { Rng } from './rng';
-import type { RelicId, SymbolId, UnitRole, UnitStat, ZoneId } from './types';
+import type { RelicEffect, RelicId, SymbolId, UnitRole, UnitStat, ZoneId } from './types';
 
 type StatBonus = Partial<Record<UnitStat, number>>;
 
@@ -26,11 +26,11 @@ export const NO_MODS: Modifiers = {
   symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0,
 };
 
-export function modifiers(relics: readonly RelicId[], reg: Registry): Modifiers {
+export function modifiers(relics: readonly RelicId[], reg: Registry, extra: readonly RelicEffect[] = []): Modifiers {
   const m: Modifiers = { ...NO_MODS, symbolWeight: {}, zone: {}, role: {}, capacity: {} };
   const add = (bag: StatBonus, stat: UnitStat, n: number) => (bag[stat] = (bag[stat] ?? 0) + n);
-  for (const id of relics) {
-    for (const e of reg.relic(id).effects) {
+  for (const list of [...relics.map((id) => reg.relic(id).effects), extra]) {
+    for (const e of list) {
       switch (e.type) {
         case 'symbolWeight': m.symbolWeight[e.symbol] = Math.max(m.symbolWeight[e.symbol] ?? 1, e.weight); break;
         case 'zoneStat': add((m.zone[e.zone] ??= {}), e.stat, e.amount); break;

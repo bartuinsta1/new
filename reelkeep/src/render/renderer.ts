@@ -13,7 +13,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect,
 } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
@@ -97,7 +97,9 @@ export class Renderer {
     if (chestOn) this.treasure(ui); else shownFor('chest', false);
     const bldOn = this.game.state.buildingChoices.length > 0 && this.game.state.phase === 'day' && !relicOn && !chestOn;
     if (bldOn) this.relicChoice(ui, this.game.state.buildingChoices, 'Köy Büyüdü · Bir Bina Seç', 'buildings'); else shownFor('buildings', false);
-    const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn && !this.fx.reel.busy();
+    const scenOn = this.game.state.scenarioChoices.length > 0 && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn;
+    if (scenOn) this.scenarioChoice(ui); else shownFor('scenario', false);
+    const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn && !scenOn && !this.fx.reel.busy();
     if (oddOn) this.oddChoice(ui); else shownFor('odd', false);
     this.relicTooltip(ui);
     this.overlays(ui);
@@ -333,7 +335,7 @@ export class Renderer {
     const day = s.phase === 'day';
     const cost = this.game.spinCost();
     if (s.storm) this.button(BTN_SPIN, 'FIRTINA', day, ui, C.p!, 10, { icon: 'reel', sub: `${s.storm.left} bedava · Boşluk` });
-    else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
+    else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure && !s.buildingChoices.length, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
     this.dieButton(ui);
     this.gambleButton(ui);
     if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, 'HÜCUMA ÇIK', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: 'kapıdakiler önde yürür · Enter' });
@@ -413,6 +415,64 @@ export class Renderer {
 
   private button(r: Rect, text: string, enabled: boolean, ui: UiState, color: string, size = 8, opts?: ButtonOpts) {
     drawButton(this.ctx, r, text, enabled, ui, color, size, opts);
+  }
+
+  // ---------- Kuşatma senaryosu ----------
+
+  /** Start of an act: two scenarios, each a goal, a rule and a reward. */
+  private scenarioChoice(ui: UiState) {
+    const x = this.ctx;
+    const g = this.game;
+    const s = g.state;
+    const t = shownFor('scenario', true);
+    x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
+    x.save(); slideIn(x, t, 'top', 30);
+    const act = ['I', 'II', 'III', 'IV'][(s.scenarioAct ?? 1) - 1] ?? '';
+    flourishTitle(x, `${act}. Perde · Kuşatmayı Seç`, W / 2, 26, 11);
+    x.restore();
+    s.scenarioChoices.forEach((id, j) => {
+      const def = g.reg.content.scenarios!.find((d) => d.id === id)!;
+      const base = scenarioCardRect(j);
+      x.save();
+      if (!dealCard(x, t, 0.12 + j * 0.12, base.x + base.w / 2, base.y + base.h / 2)) return void x.restore();
+      const hov = inRect(base, ui.hoverX, ui.hoverY);
+      const k = hoverAmt(`scen:${j}`, hov);
+      const r = { ...base, y: base.y - Math.round(k * 3) };
+      x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(r.x + 3, r.y + 4, r.w, r.h);
+      x.fillStyle = U.ink; x.fillRect(r.x, r.y, r.w, r.h);
+      x.fillStyle = U.night; x.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+      x.strokeStyle = k > 0.05 ? U.red : U.line; x.lineWidth = 1 + k * 2;
+      x.strokeRect(r.x + 3.5, r.y + 3.5, r.w - 7, r.h - 7);
+      x.lineWidth = 1;
+      socket(x, r.x + 18, r.y + 17, 9, k);
+      drawSprite(x, def.sprite, r.x + 11, r.y + 10, 14, 14);
+      shadowText(x, def.name, r.x + 32, r.y + 20, U.cream, font(9));
+      let y = r.y + 34;
+      const line = (label: string, text: string, color: string) => {
+        shadowText(x, label, r.x + 9, y, color, font(6));
+        y += 8;
+        y = this.wrapLeft(text, r.x + 9, y, r.w - 18, 7.5, U.creamDim, 6.5) + 3;
+      };
+      line('HEDEF', def.goal, U.gold);
+      line('KURAL', def.rule, '#e8a08a');
+      line('ÖDÜL', def.reward, '#9fd88a');
+      prompt(x, { x: r.x + 38, y: r.y + r.h - 15, w: r.w - 76, h: 11 }, `Seç · ${j + 1}`, hov, `scen${j}`);
+      x.restore();
+    });
+  }
+
+  /** Left-aligned wrapped text; returns the y below the last line. */
+  private wrapLeft(text: string, x0: number, y: number, maxW: number, lineH: number, color: string, size: number): number {
+    const x = this.ctx;
+    x.font = font(size);
+    let line = '';
+    for (const w of text.split(' ')) {
+      const t = line ? `${line} ${w}` : w;
+      if (x.measureText(t).width > maxW && line) { shadowText(x, line, x0, y, color, font(size)); y += lineH; line = w; }
+      else line = t;
+    }
+    if (line) { shadowText(x, line, x0, y, color, font(size)); y += lineH; }
+    return y;
   }
 
   // ---------- Village ----------
@@ -604,6 +664,11 @@ export class Renderer {
 
   private relicTooltip(ui: UiState) {
     const s = this.game.state;
+    const sc = this.game.scenario();
+    if (sc && inRect(SCENARIO_CHIP, ui.hoverX, ui.hoverY)) {
+      this.plate({ title: sc.name, lines: [`Hedef: ${sc.goal}`, `Kural: ${sc.rule}`, `Ödül: ${sc.reward}`], color: 'gold' }, ui.hoverX, ui.hoverY);
+      return;
+    }
     const vr = villageRect(s.relics.length);
     if (inRect({ ...vr, h: vr.h + (s.buildings.length ? 12 : 0) }, ui.hoverX, ui.hoverY)) {
       const b = this.game.balance;
@@ -731,7 +796,8 @@ export class Renderer {
     // night title ribbon (top centre)
     const night = g.nightDef() ?? g.reg.content.nights[g.totalNights() - 1];
     const act = s.endless ? '∞' : ['I', 'II', 'III', 'IV'][(night?.act ?? 1) - 1] ?? '';
-    const title = `${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}`;
+    const sc = g.scenario();
+    const title = `${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}${sc ? `  ⚔ ${sc.name}` : ''}`;
     x.font = font(8);
     const tw = Math.max(110, x.measureText(title).width + 30);
     ribbon(x, { x: W / 2 - tw / 2, y: 1, w: tw, h: 16 });
@@ -986,7 +1052,7 @@ export class Renderer {
       }
     }
     // first-run hint: parchment prompt ribbon under the night title
-    if (ui.hint && !equipId && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && !s.treasure && !s.buildingChoices.length && (s.phase === 'day' || s.phase === 'night')) {
+    if (ui.hint && !equipId && !ui.forgeOpen && !s.relicChoices.length && !s.oddChoice && !s.treasure && !s.buildingChoices.length && !s.scenarioChoices.length && (s.phase === 'day' || s.phase === 'night')) {
       x.font = font(7);
       const w = Math.ceil(x.measureText(ui.hint).width) + 30;
       const hx = Math.round(W / 2 - w / 2);

@@ -72,6 +72,11 @@ export type GameEvent =
   | { type: 'houseRepaired'; index: number; hp: number }
   | { type: 'buildingsOffered'; choices: string[] }
   | { type: 'buildingBuilt'; building: string }
+  | { type: 'scenariosOffered'; choices: string[]; act: number }
+  | { type: 'scenarioChosen'; scenario: string }
+  | { type: 'scenarioDone'; scenario: string; gold: number }
+  | { type: 'convoyPassed'; gold: number }
+  | { type: 'vigilKept'; kept: boolean }
   | { type: 'edictUsed'; edict: EdictId }
   | { type: 'commandRejected'; command: string; error: string };
 
