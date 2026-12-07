@@ -35,7 +35,7 @@ Dikkat: coin evreni bugünkü hacme göre (hayatta kalma yanlılığı). Kırıl
 ## Plan (Gün 2–3)
 1. ✅ 5 yıllık veri indi; seçilen ayarlar görülmemiş 2022–24'te test edildi (yukarıda).
 2. Kayan pencereli (walk-forward) ayar seçimi — 5 yıllık veriyle.
-2b. Short'lara piyasa rejimi filtresi (örn. sadece BTC 50g ortalamanın altındayken) — 2022–24 çöküşü düzeliyor mu? Eğitimde seç, görülmemişte dene.
+2b. ✅ Short'lara piyasa rejimi filtresi (örn. sadece BTC 50g ortalamanın altındayken) — 2022–24 çöküşü düzeliyor mu? Eğitimde seç, görülmemişte dene.
 2c. Long portföyde aylık dalgalanmayı azaltma (risk bölüştürme, korku dibi ağırlığı).
 3. ✅ Pozisyon limitleri (tur 1).
 4. ✅ Maliyet duyarlılığı (tur 1; fonlama ayrıca bakılacak).
@@ -73,7 +73,22 @@ Ayarlar 2025–26 verisiyle seçilmişti; 2021-12 → 2024-12 dönemine hiç bak
 - **Sadece LONG portföyü** (kırılım + trend + korku dibi), en çok 20 açık: yıllık R → 2022: **−38**, 2023: +36, 2024: +62, 2025: +59, 2026 (11 ay): +20. Ortalama ay ≈ +2,3R ama **ortanca ay ≈ 0**: ayların yarısı zararlı, kazanç birkaç büyük aydan geliyor.
 - Sonuç: Bu tip (trend takipçisi) sistem "her ay sabit gelir" vermez; yılda bir-iki büyük ay + çok sayıda küçük zararlı ay üretir. Ortalama ayda 587 $ için ≈ 587/(2,3 × %0,5) ≈ **51.000 $ (~2,6 M TL)**; 2022 gibi bir yılda bu sermayenin ~%19'u kaybedilir.
 
+## Gün 2, tur 1 (7 Ara 03:31 TR) — short'lara rejim filtresi (`research/regime.py`)
+Ayar 2025–26'da seçildi, 2022–24'te (görülmemiş) denendi. ⚠️ Filtre fikri 2022–24 sonucunu gördükten sonra geldi → hafif veri gözetleme.
+
+| Strateji | Filtre | 2025–26 | 2022–24 | Sağlamlık |
+|---|---|---|---|---|
+| Sönen pompa SHORT | yok | +11,7R | **−49,3R** | 0/18 |
+| | **BTC 30g getiri < 0** | +12,6R (30 işlem) | **+6,6R** (7 işlem) | 16/18 |
+| Haftalık tersine SHORT | yok | +26,1R | **−13,4R** | 0/8 |
+| | **BTC 30g getiri < 0** | +13,3R (146) | **+5,6R** (203) | 5/7 |
+
+- En iyi filtre: **short sadece BTC son 30 günde eksideyken.** Short'lar küçük ama iki dönemde de artıya dönüyor; ayrıca 2022 gibi düşüş yıllarında long'ların kaybını dengeleme işi görüyor.
+- Sönen pompa için görülmemiş dönemde sadece 7 işlem var → az örnek.
+- Sonraki: v2 portföy = long'lar + filtreli short'lar, 5 yıl, en çok 20 açık.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
 - 6 Ara 22:40: yeni sinyal yok. Açık: MEME +0,31R, CKB +0,11R → anlık +1,26 $. (Elle açılan 5 işlem kapandı: +0,07 $.)
+- 7 Ara 03:31: yeni sinyal yok. Açık: MEME +0,28R, CKB +0,48R → anlık +2,28 $.
