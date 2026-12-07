@@ -339,7 +339,23 @@ export const FINAL_NIGHTS: NightDef[] = [
     { enemy: 'ogre', count: 2, start: 10, every: 6 },
     { enemy: 'drummer', count: 1, start: 12, every: 1 },
   ] },
-  { id: 'f3', name: 'Çarkın Efendisi', act: 4, hpMult: 12.4, lordLocks: 4, lore: 'Sözleşmenin sonu. Kral en öne geçti. Bu kez ölebilir.', groups: [
+  { id: 'f3', name: 'Hücum: Zincir Kalesi', act: 4, hpMult: 11.4, lordLocks: 3, lore: 'Zincirler bu kaleden dökülüyor. Kral ordusunu kapısına dikti.', assault: {
+    fortHp: 2100, treasury: 60, posts: [
+      { enemy: 'shieldwall', count: 3, post: 'gate' }, { enemy: 'golem', count: 1, post: 'gate' }, { enemy: 'troll', count: 1, post: 'gate' },
+      { enemy: 'crossbow', count: 5, post: 'wall' }, { enemy: 'witch', count: 1, post: 'wall' }, { enemy: 'mangonel', count: 1, post: 'wall' },
+    ] }, groups: [
+    { enemy: 'ghost', count: 4, start: 8, every: 6 },
+    { enemy: 'berserker', count: 3, start: 16, every: 7 },
+  ] },
+  { id: 'f4', name: 'Son Kehanet', act: 4, hpMult: 12.0, lordLocks: 4, lore: 'Her eski düşman bir kez daha geldi. Çark onları geri çevirdi.', groups: [
+    { enemy: 'raider', count: 8, start: 2, every: 1.4 },
+    { enemy: 'lancer', count: 4, start: 5, every: 3 },
+    { enemy: 'necro', count: 2, start: 7, every: 8 },
+    { enemy: 'assassin', count: 4, start: 9, every: 2.5 },
+    { enemy: 'ogre', count: 2, start: 11, every: 6 },
+    { enemy: 'black_knight', count: 1, start: 15, every: 1 },
+  ] },
+  { id: 'f5', name: 'Çarkın Efendisi', act: 4, hpMult: 12.4, lordLocks: 4, lore: 'Sözleşmenin sonu. Kral en öne geçti. Bu kez ölebilir.', groups: [
     { enemy: 'raider', count: 8, start: 2, every: 1.5 },
     { enemy: 'berserker', count: 4, start: 5, every: 3 },
     { enemy: 'ghost', count: 4, start: 8, every: 3 },

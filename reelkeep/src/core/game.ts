@@ -431,6 +431,7 @@ export class Game {
       }
       case 'continueEndless':
         if (s.phase !== 'victory') return fail('Sonsuz mod sadece zaferden sonra açılır.');
+        if (s.lordSlain) return fail('Efendi düştü: hikâye bitti.');
         s.endless = true;
         this.beginDay();
         return OK;

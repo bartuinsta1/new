@@ -10,10 +10,10 @@ const toNight = (g: Game, n: number) => {
 const shields = (n: number) => Array.from({ length: 30 }, (_, i) => (i < n ? 'shield' : ['coin', 'bow', 'spear', 'cross', 'potion'][i % 5]!));
 
 describe('final: Çarkın Efendisi', () => {
-  it('the final run has a fourth act of three nights', () => {
+  it('the final run has a fourth act of five nights', () => {
     const plain = new Game(1);
     const g = new Game(1, DEFAULT_CONTENT, { final: true });
-    expect(g.totalNights()).toBe(plain.totalNights() + 3);
+    expect(g.totalNights()).toBe(plain.totalNights() + 5);
     expect(g.nights().at(-1)!.groups.some((x) => x.enemy === 'reel_lord')).toBe(true);
   });
 
@@ -88,5 +88,21 @@ describe('final: Çarkın Efendisi', () => {
     g.dispatch({ type: 'spin' });
     g.dispatch({ type: 'spin' });
     expect(Game.replay(g.bugReport()).state.grid).toEqual(g.state.grid);
+  });
+
+  it('slaying the Lord ends the story and opens Kâbus with the chains bound again', () => {
+    const d = { ...newDynasty(), chains: PACT_CHAINS, final: true };
+    const f = new Game(9, DEFAULT_CONTENT, { final: true });
+    f.state.night = f.totalNights() + 1;
+    f.state.lordSlain = true;
+    const after = recordRun(d, f.state, f.totalNights(), 0, 'normal', 'berengar').dynasty;
+    expect(after.chains).toBe(0);
+    expect(after.final).toBe(false);
+    expect(after.cycle).toBe(1);
+    expect(after.difficulty).toBe('nightmare');
+    expect(loadDynasty(after, DEFAULT_CONTENT).difficulty).toBe('nightmare');
+    expect(loadDynasty({ ...after, cycle: 0 }, DEFAULT_CONTENT).difficulty).toBe('normal');
+    f.state.phase = 'victory';
+    expect(f.dispatch({ type: 'continueEndless' }).ok).toBe(false);
   });
 });

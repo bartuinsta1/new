@@ -1382,7 +1382,10 @@ export class Renderer {
     if (t < 0.55) return;
     if (ui.endNote) shadowText(x, ui.endNote, W / 2, 177, U.gold, font(8), 'center');
     if (ui.inherit) this.inheritRow(ui);
-    if (win) {
+    if (win && s.lordSlain) {
+      prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, 'Sonu Gör', ui.hoverY > 212, 'back');
+      shadowText(x, 'hikâye burada biter · Kâbus seni bekliyor', W / 2, 246, U.gold, font(7), 'center');
+    } else if (win) {
       prompt(x, BTN_ENDLESS, 'Sonsuz Moda Devam', inRect(BTN_ENDLESS, ui.hoverX, ui.hoverY), 'endless');
       shadowText(x, 'ya da hanedana dönmek için başka yere tıkla', W / 2, 246, U.creamDim, font(7), 'center');
     } else {

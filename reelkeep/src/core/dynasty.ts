@@ -28,6 +28,8 @@ export interface Dynasty {
   final: boolean;
   /** rulers who slew the Lord (each opens its own epilogue card) */
   slainBy: string[];
+  /** times the Lord fell: each fall ends the story and binds the pact again, harder (Kâbus) */
+  cycle: number;
 }
 
 export const PACT_CHAINS = 5;
@@ -37,13 +39,19 @@ export const DEFAULT_DIE: SymbolId[] = ['coin', 'coin', 'shield', 'spear', 'skul
 export const DIE_FACES = 6;
 
 /** What a new run starts with. Recorded in the bug report. */
-export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'nightmare';
 export const DIFFICULTIES: Record<Difficulty, { name: string; hp: number; atk: number; glory: number }> = {
   easy: { name: 'Kolay', hp: 0.8, atk: 0.8, glory: 0.5 },
   normal: { name: 'Normal', hp: 1, atk: 1, glory: 1 },
   hard: { name: 'Zor', hp: 1.2, atk: 1.2, glory: 1.5 },
+  nightmare: { name: 'Kâbus', hp: 1.45, atk: 1.35, glory: 2 },
 };
-export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
+export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
+
+/** Difficulties this dynasty may choose: Kâbus opens once the Lord has fallen. */
+export function difficultiesOpen(d: Pick<Dynasty, 'cycle'>): Difficulty[] {
+  return DIFFICULTY_ORDER.filter((k) => k !== 'nightmare' || d.cycle > 0);
+}
 
 export interface RunOptions {
   difficulty?: Difficulty;
@@ -74,7 +82,7 @@ export const DYNASTY_RULES = {
 };
 
 export function newDynasty(): Dynasty {
-  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar', chains: 0, final: false, slainBy: [] };
+  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar', chains: 0, final: false, slainBy: [], cycle: 0 };
 }
 
 /** Accept anything (old save, garbage) and return a valid dynasty. */
@@ -90,7 +98,8 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.wins = num(r.wins) ?? 0;
   d.bestNight = num(r.bestNight) ?? 0;
   d.treasury = Math.min(DYNASTY_RULES.treasuryMax, num(r.treasury) ?? 0);
-  d.difficulty = r.difficulty && r.difficulty in DIFFICULTIES ? r.difficulty : 'normal';
+  d.cycle = num(r.cycle) ?? 0;
+  d.difficulty = r.difficulty && r.difficulty in DIFFICULTIES && difficultiesOpen(d).includes(r.difficulty) ? r.difficulty : 'normal';
   const syms = new Set(content.symbols.map((x) => x.id));
   if (Array.isArray(r.die) && r.die.length === DIE_FACES && r.die.every((f) => typeof f === 'string' && syms.has(f))) d.die = [...r.die];
   d.chains = Math.min(PACT_CHAINS, num(r.chains) ?? 0);
@@ -139,8 +148,11 @@ export function recordRun(d: Dynasty, s: RunState, totalNights: number, already 
       vault: [...d.vault],
       die: [...d.die],
       // a won run breaks one chain of the pact; slaying the Lord is remembered per ruler
-      chains: first && won && !s.lordSlain ? Math.min(PACT_CHAINS, d.chains + 1) : d.chains,
+      // slaying the Lord ends the story: the pact binds again with all its chains, and Kâbus begins
+      chains: s.lordSlain && first ? 0 : first && won ? Math.min(PACT_CHAINS, d.chains + 1) : d.chains,
       final: s.lordSlain ? false : d.final,
+      cycle: s.lordSlain && first ? d.cycle + 1 : d.cycle,
+      difficulty: s.lordSlain && first ? 'nightmare' : d.difficulty,
       slainBy: s.lordSlain && ruler && !d.slainBy.includes(ruler) ? [...d.slainBy, ruler] : [...d.slainBy],
     },
   };

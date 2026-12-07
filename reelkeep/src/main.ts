@@ -10,7 +10,7 @@ import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
-import { DIFFICULTIES, DIFFICULTY_ORDER, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
+import { DIFFICULTIES, difficultiesOpen, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
 import { FORMATIONS, Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
@@ -150,7 +150,9 @@ function epilogue(before: Dynasty): Card[] {
     { motif: 'house', text: [`Köy sabaha uyandı: ${standing} ev ayakta.`, standing ? 'Halk gecenin bittiğine inanmakta zorlandı.' : 'Geriye yalnızca kale kaldı. Yine de sabah oldu.'] },
   ];
   if (r?.epilogue && !before.slainBy.includes(r.id)) cards.push({ motif: 'crown', text: [`${r.name}, ${r.title}`, r.epilogue] });
-  cards.push({ motif: 'heir', text: ['Zar artık kimseye devredilmiyor.', 'SON · sonsuz geceler hâlâ seni bekliyor.'] });
+  cards.push({ motif: 'heir', text: ['Zar artık kimseye devredilmiyor.', 'SON'] });
+  if (before.cycle === 0) cards.push({ motif: 'chain', text: ['Ama çark hiç unutmaz.', 'Zincirler yeniden bağlandı. KÂBUS başlıyor: düşmanlar daha güçlü, şan iki katı.'] });
+  else cards.push({ motif: 'chain', text: [`${before.cycle + 1}. kez düştü Efendi.`, 'Ve yine geri dönecek. Kâbus sürüyor.'] });
   return cards;
 }
 
@@ -351,8 +353,9 @@ function titleClick(px: number, py: number) {
     return buy(r, `${name} aile hazinesine girdi.`);
   }
   if (inRect(tm.difficulty, px, py)) {
-    const i = DIFFICULTY_ORDER.indexOf(d.difficulty);
-    title.dynasty = { ...d, difficulty: DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]! };
+    const open = difficultiesOpen(d);
+    const i = open.indexOf(d.difficulty);
+    title.dynasty = { ...d, difficulty: open[(i + 1) % open.length]! };
     saveDynasty();
     const df = DIFFICULTIES[title.dynasty.difficulty];
     return void (title.message = `${df.name}: düşman canı ×${df.hp}, şan ×${df.glory}`);

@@ -130,6 +130,12 @@ const ACT_PAL: ActPalette[] = [
     night: { top: '#1a0a0c', bottom: '#6a2a1e', fog: '#3a1a18', sun: '#ffa070', hemi: '#c8807a', under: '#2a1410', grass: '#d0b0a0' },
     fog: [300, 860], motes: 'ash',
   },
+  {
+    // act IV, the Lord's sky: a bruised violet with a sick gold rim, motes like loose gilt
+    day: { top: '#3a2458', bottom: '#d8a24a', fog: '#6a4a6a', sun: '#ffd98a', hemi: '#c8a8e8', under: '#3a2440', grass: '#d8c8e0' },
+    night: { top: '#0c0618', bottom: '#4a2a12', fog: '#1e1028', sun: '#e8c070', hemi: '#8a6ab0', under: '#140a1c', grass: '#b8a8c8' },
+    fog: [280, 820], motes: 'motes',
+  },
 ];
 
 /** Puppet heads are drawn a touch bigger than the body for a chibi read. */
@@ -2299,6 +2305,8 @@ export class World3D {
       let a = this.actors.get(id);
       if (!a) {
         a = this.makeActor(id, def.sprite, 1, !!def.boss || e.def === 'brute');
+        // the Lord of the Reel towers over everything on the field
+        if (e.def === 'reel_lord') a.scale *= 1.7;
         this.actors.set(id, a);
         this.act(a, 'pop');
       }
