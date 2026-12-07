@@ -157,6 +157,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   entry(x, tm.start, v.canResume ? (v.confirmNew ? 'Yeni Hükümdar · emin misin?' : 'Yeni Hükümdar') : 'Hükümdarlığa Başla', p, true, 'start', !v.canResume);
   entry(x, tm.difficulty, `Zorluk: ${DIFFICULTIES[d.difficulty].name}${d.cycle ? ` · ${d.cycle + 1}. devir` : ''}`, p, true, 'difficulty');
   entry(x, tm.unlock, locked ? `Rölik Aç · ${vc} şan` : 'Hazine dolu', p, !!locked && d.glory >= vc, 'unlock');
+  entry(x, tm.howto, 'Nasıl Oynanır · H', p, true, 'howto');
   entry(x, tm.treasury, tmax ? `Hazine ${d.treasury}/${DYNASTY_RULES.treasuryMax}` : `Hazine +${DYNASTY_RULES.treasuryGold} altın · ${tc} şan`, p, !tmax && d.glory >= tc, 'treasury');
 
   // ---- right: dynasty panel + vault

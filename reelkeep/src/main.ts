@@ -24,6 +24,7 @@ import { HintTracker } from './render/hints';
 import { Tutorial } from './render/tutorial';
 import { CHAIN_CARDS, Intro, type Card } from './render/intro';
 import { drawTitle, type TitleView } from './render/title';
+import { HowTo } from './render/howto';
 import { setUiClock } from './render/ui';
 import { drawWipe, inkWipe, notePress, shownFor, wiping } from './render/motion';
 import { World3D } from './render3d/world';
@@ -179,7 +180,15 @@ function abandonRunNow() {
   title.message = ui.endNote ? `Taht terk edildi. ${ui.endNote}` : '';
 }
 
-function startRun() { inkWipe(startRunNow); }
+const howto = new HowTo();
+function startRun() {
+  // a first-time player reads the book before the first run
+  if (!load(KEYS.howto, false)) {
+    howto.onClose = () => { save(KEYS.howto, true); howto.onClose = () => {}; startRun(); };
+    return void howto.show();
+  }
+  inkWipe(startRunNow);
+}
 function startRunNow() {
   save(KEYS.run, null);
   screen = 'game';
@@ -360,6 +369,7 @@ function titleClick(px: number, py: number) {
     const df = DIFFICULTIES[title.dynasty.difficulty];
     return void (title.message = `${df.name}: düşman canı ×${df.hp}, şan ×${df.glory}`);
   }
+  if (inRect(tm.howto, px, py)) return void howto.show();
   if (inRect(tm.treasury, px, py)) return buy(upgradeTreasury(d), 'Hazine büyüdü: her hükümdar daha zengin başlar.');
   if (tm.resume && inRect(tm.resume, px, py)) return resumeRun();
   if (inRect(tm.start, px, py)) {
@@ -388,6 +398,7 @@ function pauseClick(px: number, py: number) {
 canvas.addEventListener('click', (e) => {
   const p = toLogical(e);
   if (wiping()) return;
+  if (howto.click(p.x, p.y)) return;
   if (screen === 'intro') return void intro.skip();
   if (screen === 'title') return titleClick(p.x, p.y);
   if (paused) return pauseClick(p.x, p.y);
@@ -548,6 +559,8 @@ addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') return cycleVolume();
   if (e.key === 'F9' && screen === 'game') { e.preventDefault(); return exportBugReport(); }
   if (wiping()) return;
+  if (howto.key(e.key)) { e.preventDefault(); return; }
+  if ((e.key === 'h' || e.key === 'H') && screen !== 'intro') return void howto.show();
   if (screen === 'intro') return void intro.skip();
   if (screen === 'title') {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (title.canResume) resumeRun(); else startRun(); }
@@ -626,6 +639,7 @@ function frame(now: number) {
     world?.render(dt, ui);
     ctx.setTransform(k0, 0, 0, k0, 0, 0);
     drawTitle(ctx, DEFAULT_CONTENT, title, ui, !!world);
+    howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
     drawWipe(ctx);
     return void requestAnimationFrame(frame);
   }
@@ -646,7 +660,7 @@ function frame(now: number) {
   tutorial.update(dt, game, fx.reel.busy());
   // the camera pulls back a little more each night (eased, so dawn reveals it)
   sceneZoom.s += (zoomForNight(game.state.night) - sceneZoom.s) * Math.min(1, dt * 0.8);
-  if (game.state.phase === 'night' && !paused && !tutorial.modal) {
+  if (game.state.phase === 'night' && !paused && !howto.open && !tutorial.modal) {
     acc += dt * ui.speed * TICKS_PER_SECOND;
     const ticks = Math.floor(acc);
     if (ticks > 0) {
@@ -665,6 +679,7 @@ function frame(now: number) {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   renderer.draw(ui);
   if (!paused) tutorial.draw(ctx, game, ui.time);
+  howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
   drawWipe(ctx);
   requestAnimationFrame(frame);
 }

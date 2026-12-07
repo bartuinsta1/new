@@ -19,6 +19,7 @@ export const KEYS = {
   settings: 'reelkeep.settings',
   run: 'reelkeep.run.v1',
   tutorial: 'reelkeep.tutorial.v1',
+  howto: 'reelkeep.howto.v1',
 } as const;
 
 export function load<T>(key: string, fallback: T): T {

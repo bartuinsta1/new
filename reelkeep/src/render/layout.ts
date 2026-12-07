@@ -167,6 +167,7 @@ export function titleMenu(canResume: boolean) {
     difficulty: TITLE_ITEM(o + 1),
     unlock: TITLE_ITEM(o + 2),
     treasury: TITLE_ITEM(o + 3),
+    howto: TITLE_ITEM(o + 4),
   };
 }
 
