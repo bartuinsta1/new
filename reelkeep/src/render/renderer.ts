@@ -63,6 +63,7 @@ export interface UiState {
   absorb?: { from: number; into: number } | null;
   /** Emdir pressed: the next unit clicked is given up into the selected one */
   absorbPick?: boolean;
+  quality?: 'high' | 'low';
 }
 
 export class Renderer {
@@ -1285,6 +1286,7 @@ export class Renderer {
       resume: 'Devam Et',
       volume: ui.volume === 0 ? 'Ses: kapalı' : 'Ses',
       speed: `Gece Hızı ×${ui.speed}`,
+      quality: `Grafik: ${ui.quality === 'low' ? 'Düşük' : 'Yüksek'}`,
       title: 'Kaydet ve Ana Menü',
       abandon: ui.confirmAbandon ? 'Emin misin? Tekrar tıkla' : 'Tahtı Terk Et',
     };

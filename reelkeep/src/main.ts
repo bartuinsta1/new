@@ -69,6 +69,8 @@ const ui: UiState = { shopTab: 'items', equip: null, selected: null, hoverX: -1,
 // ---------- what the browser remembers ----------
 const settings = loadSettings();
 ui.speed = settings.speed;
+ui.quality = settings.quality;
+world?.setQuality(settings.quality === 'low');
 const hints = new HintTracker(new Set(load<string[]>(KEYS.hints, [])));
 const sfx = new Sfx(settings.volume);
 let tutorial = new Tutorial(true, () => {});
@@ -88,6 +90,7 @@ addEventListener('keydown', () => sfx.unlock());
 
 function saveSettings() {
   settings.speed = ui.speed;
+  settings.quality = ui.quality ?? 'high';
   settings.volume = sfx.volume;
   save(KEYS.settings, settings);
 }
@@ -387,6 +390,7 @@ function pauseClick(px: number, py: number) {
   if (item === 'resume') paused = false;
   else if (item === 'volume') cycleVolume();
   else if (item === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; saveSettings(); }
+  else if (item === 'quality') { ui.quality = ui.quality === 'low' ? 'high' : 'low'; world?.setQuality(ui.quality === 'low'); saveSettings(); }
   else if (item === 'title') toTitle();
   else if (item === 'abandon') {
     if (!ui.confirmAbandon) return void (ui.confirmAbandon = true);

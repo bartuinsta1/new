@@ -2123,7 +2123,25 @@ export class World3D {
 
   // ---------- per-frame ----------
 
+  /** Low quality: no sun shadows, no bloom, 1× canvas. */
+  low = false;
+  setQuality(low: boolean) {
+    if (low === this.low) return;
+    this.low = low;
+    this.renderer.shadowMap.enabled = !low;
+    this.sun.castShadow = !low;
+    this.bloom.intensity = low ? 0 : 1.1;
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (m) for (const mt of Array.isArray(m) ? m : [m]) mt.needsUpdate = true;
+    });
+    if (this.lastSize) this.resize(...this.lastSize);
+  }
+  private lastSize?: [number, number, number];
+
   resize(cssW: number, cssH: number, dpr: number) {
+    this.lastSize = [cssW, cssH, dpr];
+    if (this.low) dpr = 1;
     this.renderer.setPixelRatio(Math.min(dpr, 2));
     this.renderer.setSize(cssW, cssH, false);
     this.composer.setSize(cssW, cssH, false);

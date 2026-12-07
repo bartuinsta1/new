@@ -173,9 +173,9 @@ export function titleMenu(canResume: boolean) {
 
 // ---------- pause menu ----------
 export const BTN_PAUSE: Rect = { x: W - 16, y: 2, w: 14, h: 14 };
-export const PAUSE_ITEMS = ['resume', 'volume', 'speed', 'title', 'abandon'] as const;
+export const PAUSE_ITEMS = ['resume', 'volume', 'speed', 'quality', 'title', 'abandon'] as const;
 export type PauseItem = (typeof PAUSE_ITEMS)[number];
-export const pauseRect = (i: number): Rect => ({ x: 22, y: 92 + i * 24, w: 176, h: 19 });
+export const pauseRect = (i: number): Rect => ({ x: 22, y: 86 + i * 23, w: 176, h: 19 });
 
 // ---------- night preview (top left: enemies come from the left) ----------
 export function previewRect(i: number, _n: number): Rect {

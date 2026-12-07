@@ -6,6 +6,8 @@ import type { BugReport } from '../core/game';
 export interface Settings {
   volume: number; // 0, 0.5, 1
   speed: 1 | 2 | 4;
+  /** 'low' drops shadows, bloom and the hi-dpi canvas for weaker machines */
+  quality: 'high' | 'low';
 }
 
 export interface SavedRun {
@@ -44,5 +46,6 @@ export function loadSettings(): Settings {
   const oldMute = load<unknown>('reelkeep.muted', null);
   const volume = typeof s.volume === 'number' ? Math.min(1, Math.max(0, s.volume)) : oldMute === 1 ? 0 : 1;
   const speed = s.speed === 2 || s.speed === 4 ? s.speed : 1;
-  return { volume, speed };
+  const quality = s.quality === 'low' ? 'low' : 'high';
+  return { volume, speed, quality };
 }
