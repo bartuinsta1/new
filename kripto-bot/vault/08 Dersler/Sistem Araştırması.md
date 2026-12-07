@@ -87,8 +87,29 @@ Ayar 2025–26'da seçildi, 2022–24'te (görülmemiş) denendi. ⚠️ Filtre 
 - Sönen pompa için görülmemiş dönemde sadece 7 işlem var → az örnek.
 - Sonraki: v2 portföy = long'lar + filtreli short'lar, 5 yıl, en çok 20 açık.
 
+## Gün 2, tur 2 (7 Ara 09:31 TR) — v2 portföy, 5 yıl (`research/v2.py`)
+Long'lar (kırılım, trend, korku dibi) + BTC 30g<0 filtreli short'lar (sönen pompa, haftalık tersine). En çok 20 açık, 2022-01 → 2026-12 (60 ay).
+
+| Yıl | 2022 | 2023 | 2024 | 2025 | 2026 (11 ay) |
+|---|---|---|---|---|---|
+| R | **−24,9** | +41,1 | +50,5 | +69,4 | +29,7 |
+| Zararlı ay | 6/12 | 3/12 | 5/12 | 4/12 | 5/11 |
+
+- Aylık: ortanca **+1,7R**, ortalama **+2,8R**, en iyi +42R, en kötü −21,6R, zararlı ay **23/60**, en büyük düşüş 45R.
+- Kırılım LONG yine motor (+104R); filtreli short'lar 2022'yi −38R'den −25R'ye indirdi.
+- 12 aylık kayan toplamı eksi olan dönem: %13.
+
+| Sermaye (işlem başı %0,5 risk) | Ortalama ay | Ortanca ay | 10 aydan 1 kötü ay | En kötü ay | En büyük düşüş |
+|---|---|---|---|---|---|
+| 10.000 $ | 7.100 TL | 4.300 TL | −23.800 TL | −55.200 TL | −115.900 TL |
+| 25.000 $ | 17.700 TL | 10.700 TL | −59.600 TL | −138.000 TL | −289.700 TL |
+| 50.000 $ | 35.300 TL | 21.400 TL | −119.200 TL | −275.900 TL | −579.500 TL |
+
+**Ortalama ayda 30.000 TL ≈ 42.500 $ (~2,2 M TL) sermaye.** Ayların ~%38'i zararlı.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
 - 6 Ara 22:40: yeni sinyal yok. Açık: MEME +0,31R, CKB +0,11R → anlık +1,26 $. (Elle açılan 5 işlem kapandı: +0,07 $.)
 - 7 Ara 03:31: yeni sinyal yok. Açık: MEME +0,28R, CKB +0,48R → anlık +2,28 $.
+- 7 Ara 09:31: CKB short **stop** (−1,01R, −3,04 $; fiyat %15 sıçradı). Pazartesi sinyali: haftalık tersine SHORT → STRK, ALGO, ZEC, PEPE açıldı. MEME açık +0,19R. Defter: kapalı −3,04 $, açık +0,39 $.
