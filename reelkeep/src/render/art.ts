@@ -5,7 +5,7 @@
 // UI icons (reel symbols, hearts) are drawn here too, at high resolution.
 // Keys are the same sprite keys content.ts uses (unit.archer, sym.crown, ...).
 
-export const INK = '#1b1020';
+export const INK = '#1a1216';
 
 /** One drawable part. w/h in world units (≈ logical pixels), pivot in 0..1 from the left / bottom. */
 export interface PartTex { canvas: HTMLCanvasElement; w: number; h: number; px: number; py: number }
@@ -52,16 +52,17 @@ interface Look {
   blush?: boolean;
 }
 
-// ---- palette (warm storybook, slightly desaturated darks)
+// ---- palette: worn storybook print. Earthy and muted: dirty reds, charcoal,
+// parchment, olive, dusty steel; our blue team is a slate blue so it still reads.
 const P = {
-  skin: '#f1c9a5', skinS: '#d49a7a', pale: '#e6dccb', green: '#a8c47a',
-  steel: '#b8bccb', steelS: '#7d8297', dark: '#3b3346', black: '#2a2230',
-  blue: '#4f7fc0', blueS: '#36598f', cream: '#f4ead2', creamS: '#cbbf9f',
-  gold: '#f2c84b', goldS: '#c28f2a', red: '#d9453b', redS: '#9b2a2a',
-  wine: '#8e2f4a', brown: '#8a5a3a', brownS: '#5e3a26', wood: '#a8743e', woodS: '#6f4826',
-  moss: '#5f8a4a', mossS: '#3f6234', purple: '#7a4fa0', purpleS: '#523370',
-  plague: '#6f8a4a', plagueS: '#4a5f34', bone: '#efe6cf', boneS: '#bfb093',
-  hair: '#6a3f2a', ginger: '#c0622f',
+  skin: '#e4bf9e', skinS: '#b98a6c', pale: '#ddd2bd', green: '#9aac6e',
+  steel: '#a8a7b0', steelS: '#6c6a77', dark: '#383036', black: '#262024',
+  blue: '#506889', blueS: '#35455f', cream: '#e9dcc0', creamS: '#bcab88',
+  gold: '#d8aa48', goldS: '#9f7428', red: '#a83a32', redS: '#6c2420',
+  wine: '#7a2c3a', brown: '#7a5236', brownS: '#4f3424', wood: '#8f653c', woodS: '#5e4226',
+  moss: '#5f7246', mossS: '#3e4c2f', purple: '#634c7c', purpleS: '#413255',
+  plague: '#68763f', plagueS: '#47522c', bone: '#e6dcc4', boneS: '#b6a685',
+  hair: '#5a3a28', ginger: '#a85a2e',
 };
 
 const LOOKS: Record<string, Look> = {
@@ -202,7 +203,46 @@ function part(w: number, h: number, px: number, py: number, draw: (x: CanvasRend
   const [c, x] = canvas(w * RES, h * RES);
   x.scale(c.width / space, c.height / (space * h / w));
   draw(x);
+  wear(c);
   return { canvas: c, w, h, px, py };
+}
+
+let wearSeed = 1;
+/**
+ * Worn print: ink specks, pale flecks where the paint rubbed off, and a few
+ * fine scratches, only on painted pixels. Stable per part (seeded in order).
+ */
+function wear(c: HTMLCanvasElement) {
+  const x = c.getContext('2d')!;
+  let s = (wearSeed++ * 7919) % 2147483647 || 1;
+  const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalCompositeOperation = 'source-atop';
+  // mottled paint: soft darker and paler patches
+  for (let i = 0; i < Math.round((c.width * c.height) / 900); i++) {
+    const r = 5 + R() * 12;
+    x.fillStyle = R() < 0.6 ? 'rgba(26,18,22,0.10)' : 'rgba(240,228,204,0.08)';
+    x.beginPath(); x.ellipse(R() * c.width, R() * c.height, r, r * (0.5 + R() * 0.5), R() * 3, 0, Math.PI * 2); x.fill();
+  }
+  // specks
+  const n = Math.round((c.width * c.height) / 45);
+  for (let i = 0; i < n; i++) {
+    const r = R() < 0.7 ? 1.3 : 2.4;
+    x.fillStyle = R() < 0.62 ? 'rgba(26,18,22,0.30)' : 'rgba(240,228,204,0.22)';
+    x.fillRect(R() * c.width, R() * c.height, r, r);
+  }
+  x.strokeStyle = 'rgba(26,18,22,0.22)';
+  x.lineWidth = 1.1;
+  for (let i = 0; i < Math.round(c.width / 25); i++) {
+    const x0 = R() * c.width, y0 = R() * c.height, a = R() * Math.PI, l = 5 + R() * 12;
+    x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + Math.cos(a) * l, y0 + Math.sin(a) * l); x.stroke();
+  }
+  // a faint darker belly: light comes from above
+  const g = x.createLinearGradient(0, 0, 0, c.height);
+  g.addColorStop(0, 'rgba(26,18,22,0)'); g.addColorStop(1, 'rgba(26,18,22,0.22)');
+  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  x.restore();
 }
 
 // ---------- heads ----------

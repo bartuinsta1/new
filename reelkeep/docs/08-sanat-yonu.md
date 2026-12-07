@@ -154,3 +154,12 @@ Hepsi WebAudio ile anlık sentezlenir, dosya yok (`src/audio`).
 - Ortam (`ambience.ts`): sürekli rüzgâr; gündüz kuşlar; gece cırcır böcekleri ve uzaktan baykuş.
 - Müzik: D ve A üzerinde bir dron, D dorian dizisinde gezinen ud tıngırtıları, gece ve hücumda çerçeve davulu.
   Tempo ve yoğunluk ruh haline göre: başlık, gündüz, gece, hücum, sessiz.
+
+## Karakter stili: yıpranmış baskı (v31)
+
+Kullanıcının getirdiği referans sayfalardan yalnızca hava alındı: soluk, toprak tonlu palet ve yıpranmış doku.
+Hayvan tarikatçı kadrosu alınmadı (Cult of the Lamb'e fazla yakın); karakterlerimiz ve tasarımları aynı.
+
+- Palet (`art.ts` → `P`): kirli kırmızı, kömür siyahı, parşömen kremi, zeytin yeşili, tozlu çelik; mavi takım arduvaz mavisi.
+- Doku (`wear`): her parçaya, yalnızca boyalı piksellere, benekli lekeler, mürekkep ve sıyrık noktaları, ince çizikler
+  ve alta doğru hafif kararma. Parça başına sabit tohumlu, kare kare titremez.
