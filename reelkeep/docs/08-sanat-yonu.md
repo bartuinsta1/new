@@ -135,3 +135,22 @@ Karakterler tek kare çizimler değil, parçalı kuklalar: hareketin hepsi kodda
 oyuna girmesi için her parça ayrı ve saydam arka planlı gelmeli (kafa, göz kırpan kafa, sevinç/korku/aşk
 yüzleri, gövde, silah, sol el, sırt, ayak). En-boy oranı ve kırmızı eklem noktasının yeri korunmalı.
 Gelen PNG'ler `art.ts` → `rigFor` içinde aynı parçaların yerine geçer, hareket kodu değişmez.
+
+## Işık, gölge ve grunge (v30)
+
+- Güneş soldan alçak gelir ve gerçek gölge düşürür (`PCFSoftShadowMap`, 2048). Sarmaşıklar, mazgallar ve kuleler
+  duvarlara gölge atar. Kuklalar gölge düşürmez, leke gölgeleri kalır. Sahne gölgesi nadiren değiştiği için
+  gölge haritası saniyede iki kez yenilenir.
+- Grunge (`GRUNGE_FRAG`): ekran sabiti eski baskı dokusu; kâğıt lifi, soluk çay lekeleri, kenarlarda mum yanığı.
+- Birinci perdenin gecesi daha az doygun, ay ışığı griye yakın.
+
+## Ses (v30)
+
+Hepsi WebAudio ile anlık sentezlenir, dosya yok (`src/audio`).
+
+- Miksaj: sıkıştırıcı ve üretilmiş kısa bir taş salon yankısı; her efektin yankı payı ayrı.
+- Efektler: çelik çınlaması (yüksek geçiren gürültü ve uyumsuz kısmi sesler), süpürülen ok vınlaması,
+  alçak geçiren gürleme patlamalar, tahta zar takırtısı; zar, katla ve seri artık sessiz değil.
+- Ortam (`ambience.ts`): sürekli rüzgâr; gündüz kuşlar; gece cırcır böcekleri ve uzaktan baykuş.
+- Müzik: D ve A üzerinde bir dron, D dorian dizisinde gezinen ud tıngırtıları, gece ve hücumda çerçeve davulu.
+  Tempo ve yoğunluk ruh haline göre: başlık, gündüz, gece, hücum, sessiz.

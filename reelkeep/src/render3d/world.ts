@@ -117,7 +117,7 @@ interface ActPalette { day: Record<PalKey, string>; night: Record<PalKey, string
 const ACT_PAL: ActPalette[] = [
   {
     day: { top: '#5a4a8a', bottom: '#f0a878', fog: '#8a6a8a', sun: '#ffe2b8', hemi: '#d9c8ff', under: '#5a3a4a', grass: '#ffffff' },
-    night: { top: '#0f0c22', bottom: '#3a2a5a', fog: '#1e1a3a', sun: '#8fa6ff', hemi: '#6a78c8', under: '#1a1428', grass: '#ffffff' },
+    night: { top: '#0f0c22', bottom: '#3a2a5a', fog: '#1e1a3a', sun: '#aab6e6', hemi: '#7a82b0', under: '#1a1428', grass: '#ffffff' },
     fog: [330, 900], motes: 'motes',
   },
   {
@@ -206,6 +206,40 @@ function partMesh(p: PartTex): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMater
   g.translate((0.5 - p.px) * p.w, (0.5 - p.py) * p.h, 0);
   return new THREE.Mesh(g, puppetMat(tex(p.canvas)));
 }
+
+// ---------------- grunge ----------------
+
+/**
+ * Old storybook print over the whole diorama: paper fibre, a few faint tea
+ * stains, and edges that darken and warm like a page held too near a candle.
+ * Static in screen space, so it reads as the page, not as weather.
+ */
+const GRUNGE_FRAG = `
+uniform float amount;
+uniform float aspect;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec2 q = vec2(uv.x * aspect, uv.y);
+  // paper fibre: stretched fine noise
+  float fibre = vnoise(q * vec2(420.0, 160.0)) * 0.6 + vnoise(q * vec2(90.0, 300.0)) * 0.4;
+  // tea stains: low blotches with a darker rim
+  float st = fbm(q * 2.2 + 3.0);
+  float stain = smoothstep(0.58, 0.66, st) * (1.0 - smoothstep(0.66, 0.8, st) * 0.5);
+  // burnt edges: distance to the nearest edge, frayed by noise
+  vec2 e = min(uv, 1.0 - uv) * vec2(aspect, 1.0);
+  float edge = min(e.x, e.y) + (fbm(q * 6.0) - 0.5) * 0.05;
+  float burn = 1.0 - smoothstep(0.0, 0.14, edge);
+  vec3 c = inputColor.rgb;
+  c *= 1.0 - amount * (0.07 * (fibre - 0.5) + 0.10 * stain);
+  c = mix(c, c * vec3(0.55, 0.40, 0.30), amount * burn * 0.75);
+  outputColor = vec4(max(c, vec3(0.0)), inputColor.a);
+}`;
 
 // ---------------- painted textures ----------------
 
@@ -413,6 +447,8 @@ export interface WorldUi {
 export class World3D {
   readonly renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
+  private grunge: Effect;
+  private shadowTimer = 0;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, ASPECT, 1, 2000);
   private camBase = new THREE.Vector3();
@@ -500,6 +536,10 @@ export class World3D {
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
     this.renderer.setClearColor('#1b1428');
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // only scenery casts, and it rarely changes (houses burn, forts swap, the castle grows): refresh twice a second
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene.fog = new THREE.Fog('#4a3a63', 330, 900);
 
@@ -515,7 +555,8 @@ export class World3D {
     // saturation can push a vivid orange's blue below zero; soft-light grain then takes a root of it and the pixel turns black
     const floor = new Effect('floor', 'void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { outputColor = max(inputColor, vec4(0.0)); }');
     this.composer.addPass(new EffectPass(this.camera, this.bloom, hue, bc, floor, vignette));
-    this.composer.addPass(new EffectPass(this.camera, this.chroma, noise));
+    this.grunge = new Effect('grunge', GRUNGE_FRAG, { uniforms: new Map<string, THREE.Uniform>([['amount', new THREE.Uniform(1)], ['aspect', new THREE.Uniform(16 / 9)]]) });
+    this.composer.addPass(new EffectPass(this.camera, this.chroma, this.grunge, noise));
 
     this.debris = new Debris();
     this.vfx = new Vfx(this.scene);
@@ -594,8 +635,19 @@ export class World3D {
   private buildWorld() {
     const s = this.scene;
     s.add(this.hemi);
-    this.sun.position.set(-120, 260, 200);
-    s.add(this.sun);
+    // low from the left and a little in front: ivy, merlons and towers throw shadows across the walls
+    const mid = this.at(W / 2, GROUND_Y, 0).x;
+    this.sun.target.position.set(mid, 0, -110);
+    this.sun.position.set(mid - 300, 210, -50);
+    s.add(this.sun, this.sun.target);
+    this.sun.castShadow = true;
+    const sc = this.sun.shadow;
+    sc.mapSize.set(2048, 2048);
+    Object.assign(sc.camera, { left: -460, right: 460, top: 330, bottom: -330, near: 20, far: 900 });
+    sc.camera.updateProjectionMatrix();
+    sc.bias = -0.0006;
+    sc.normalBias = 0.6;
+    sc.radius = 3;
 
     // sky dome (a big gradient card far behind everything)
     this.sky = new THREE.ShaderMaterial({
@@ -654,6 +706,7 @@ export class World3D {
     this.buildProps();
     this.village = buildVillage(s, { toon: (c) => toon(c), inked, ground: (sx, z) => this.at(sx, GROUND_Y, z).setY(this.groundY) });
     this.growth.push(...this.village.items);
+    this.castShadows();
     loadRuins(toonRamp()).then((k) => this.applyRuins(k), (err) => console.warn('ruins kit failed to load; keeping the plain castle', err));
   }
 
@@ -734,6 +787,25 @@ export class World3D {
     this.applyForts(kit);
     this.buildChest(kit);
     this.applyVillage(kit);
+    this.castShadows();
+  }
+
+  /**
+   * Solid lit meshes cast and receive the sun's shadow. Ink shells (back faces),
+   * see-through cards and the paper puppets stay out: the puppets keep their blob shadows.
+   */
+  private castShadows() {
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.Material[];
+      const lit = mats.every((mt) => (mt instanceof THREE.MeshToonMaterial || mt instanceof THREE.MeshStandardMaterial || mt instanceof THREE.MeshLambertMaterial || mt instanceof THREE.MeshPhongMaterial) && mt.side !== THREE.BackSide && !mt.transparent);
+      if (!lit) return;
+      const g = m.geometry as THREE.BufferGeometry;
+      const flat = g.type === 'PlaneGeometry';
+      m.castShadow = !flat;
+      m.receiveShadow = true;
+    });
   }
 
   /** The Blender houses replace the plain ones; which look shows follows each house's hp. */
@@ -1913,6 +1985,7 @@ export class World3D {
     this.renderer.setPixelRatio(Math.min(dpr, 2));
     this.renderer.setSize(cssW, cssH, false);
     this.composer.setSize(cssW, cssH, false);
+    this.grunge.uniforms.get('aspect')!.value = cssW / Math.max(1, cssH);
     this.pMat.uniforms.scale!.value = (cssH * Math.min(dpr, 2)) / SCENE_H / 3.2;
     this.pGlowMat.uniforms.scale!.value = this.pMat.uniforms.scale!.value;
   }
@@ -1941,6 +2014,8 @@ export class World3D {
     this.updateGrowth();
     this.debris.step(dt, this.scene);
     this.updateEnvironment(dt, s.phase === 'night');
+    this.shadowTimer -= dt;
+    if (this.shadowTimer <= 0) { this.shadowTimer = 0.5; this.renderer.shadowMap.needsUpdate = true; }
     this.updateParticles(dt);
     this.vfx.update(dt, s.phase !== 'night');
 

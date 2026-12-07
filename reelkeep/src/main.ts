@@ -593,6 +593,12 @@ function frame(now: number) {
   ui.time += dt;
   title.time = ui.time;
   setUiClock(ui.time);
+  {
+    // ambience + music follow where we are and what the night is doing
+    const st = game?.state;
+    const mood = screen !== 'game' || !st ? 'title' : st.phase === 'night' ? (st.assault ? 'assault' : 'night') : st.phase === 'day' ? 'day' : 'quiet';
+    sfx.tick(mood, game?.nightDef()?.act ?? 1);
+  }
   const k0 = canvas.width / W;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);

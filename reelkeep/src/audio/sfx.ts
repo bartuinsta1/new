@@ -4,10 +4,13 @@
 
 import type { Game } from '../core/game';
 import { COOLDOWN, cueFor, RECIPES, type CueId } from './cues';
+import { Ambience, hallImpulse, type Mood } from './ambience';
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private verb: ConvolverNode | null = null;
+  private amb: Ambience | null = null;
   private noise: AudioBuffer | null = null;
   private last = new Map<CueId, number>();
   private vol = 1;
@@ -31,13 +34,37 @@ export class Sfx {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
-    this.master = this.ctx.createGain();
+    this.wire(this.ctx);
+  }
+
+  /**
+   * Mixer: everything → master → a gentle compressor → out; a send bus feeds
+   * a short generated hall so hits and chimes sit in the same stone room.
+   * Public so a test or a render can wire an OfflineAudioContext.
+   */
+  wire(ac: BaseAudioContext) {
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
+    comp.connect(ac.destination);
+    this.master = ac.createGain();
     this.master.gain.value = 0.8 * this.vol;
-    this.master.connect(this.ctx.destination);
-    const len = this.ctx.sampleRate * 0.5;
-    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    this.master.connect(comp);
+    this.verb = ac.createConvolver();
+    this.verb.buffer = hallImpulse(ac, 1.7);
+    const wet = ac.createGain(); wet.gain.value = 0.9;
+    this.verb.connect(wet).connect(this.master);
+    const len = ac.sampleRate * 2;
+    this.noise = ac.createBuffer(1, len, ac.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1; // audio only, not game logic
+    this.amb = new Ambience(ac, this.master, this.verb, this.noise);
+  }
+
+  /** Per frame: the ambience and music follow the game's mood. */
+  tick(mode: Mood, act = 1) {
+    const ac = this.ctx;
+    if (!ac || ac.state !== 'running' || !this.amb) return;
+    this.amb.update(mode, act);
   }
 
   /** Listen to a game's events (replaces the previous game). */
@@ -53,7 +80,12 @@ export class Sfx {
   play(cue: CueId) {
     const ac = this.ctx;
     if (!ac || !this.master || this.vol <= 0 || ac.state !== 'running') return;
-    const now = ac.currentTime;
+    this.playAt(ac, cue, ac.currentTime);
+  }
+
+  /** Synthesize one cue starting at `now` on any context (live or offline). */
+  playAt(ac: BaseAudioContext, cue: CueId, now: number) {
+    if (!this.master) return;
     const cd = COOLDOWN[cue] ?? 0.03;
     if (now - (this.last.get(cue) ?? -1) < cd) return;
     this.last.set(cue, now);
@@ -62,21 +94,27 @@ export class Sfx {
       const g = ac.createGain();
       const v = n.v ?? 0.08;
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(v, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(v, t0 + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.d);
-      g.connect(this.master);
+      let out: AudioNode = g;
+      if (n.pan) { const p = ac.createStereoPanner(); p.pan.value = n.pan; g.connect(p); out = p; }
+      out.connect(this.master);
+      if (this.verb) { const send = ac.createGain(); send.gain.value = n.rev ?? 0.15; out.connect(send).connect(this.verb); }
       if (n.wave === 'noise') {
         const src = ac.createBufferSource();
         src.buffer = this.noise;
+        src.loop = true;
         const f = ac.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.value = n.f;
+        f.type = n.filt ?? 'bandpass';
+        f.Q.value = n.q ?? (f.type === 'bandpass' ? 0.9 : 0.7);
+        f.frequency.setValueAtTime(n.f, t0);
+        if (n.to) f.frequency.exponentialRampToValueAtTime(n.to, t0 + n.d);
         src.connect(f).connect(g);
-        src.start(t0);
+        src.start(t0, Math.random() * 1.5);
         src.stop(t0 + n.d + 0.02);
       } else {
         const o = ac.createOscillator();
-        o.type = n.wave ?? 'square';
+        o.type = (n.wave ?? 'square') as OscillatorType;
         o.frequency.setValueAtTime(n.f, t0);
         if (n.to) o.frequency.exponentialRampToValueAtTime(n.to, t0 + n.d);
         o.connect(g);
