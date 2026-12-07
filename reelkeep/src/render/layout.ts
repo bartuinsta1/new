@@ -205,5 +205,9 @@ export function fromSceneSpace(px: number, py: number): { x: number; y: number }
 }
 
 // Emdirme prompt: unit → unit, two ways to give one up plus "just select"
-export const ABSORB_PANEL: Rect = { x: W / 2 - 124, y: 36, w: 248, h: 96 };
-export const absorbBtnRect = (k: number): Rect => ({ x: W / 2 - 118 + k * 80, y: 108, w: 76, h: 18 });
+export const ABSORB_PANEL: Rect = { x: W / 2 - 166, y: 36, w: 332, h: 96 };
+export const absorbBtnRect = (k: number): Rect => ({ x: W / 2 - 158 + k * 80, y: 108, w: 76, h: 18 });
+/** "Emdir" button over the selected unit's plate (or key E): then click the unit to give up */
+export const BTN_ABSORB: Rect = { x: 140, y: 93, w: 60, h: 14 };
+/** Edict ribbon (top right): by day a click changes the edict for gold */
+export const EDICT_RIBBON: Rect = { x: W - 140, y: 1, w: 120, h: 16 };

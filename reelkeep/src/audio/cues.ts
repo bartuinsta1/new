@@ -114,6 +114,7 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'convoyPassed': return 'relicPick';
     case 'vigilKept': return 'relicPick';
     case 'edictUsed': return 'edict';
+    case 'edictChanged': return 'place';
     case 'commandRejected': return 'error';
   }
 }

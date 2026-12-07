@@ -109,6 +109,15 @@ export interface TraitDef extends GearPatch {
   roles?: UnitRole[];
 }
 
+/** Kaynaşma sınıfı: two units of different roles fused (Emdirme 'fuse'); keyed by the role pair. */
+export interface ComboDef extends GearPatch {
+  id: string;
+  name: string;
+  tag: string;
+  roles: [UnitRole, UnitRole];
+  desc: string;
+}
+
 /** Sınıf: what a unit becomes at level 5 (two choices per role). */
 export interface ClassDef extends GearPatch {
   id: string;
@@ -481,6 +490,7 @@ export interface Content {
   /** the fourth act of the final run (Çarkın Efendisi) */
   finalNights?: NightDef[];
   classes?: ClassDef[];
+  combos?: ComboDef[];
   balance: Balance;
 }
 
@@ -508,6 +518,8 @@ export interface UnitInstance {
   traits?: { id: string; lv: number }[];
   /** chosen class at level 5 */
   cls?: string;
+  /** fused class from Emdirme of a unit with another role */
+  combo?: string;
   /** already rose again tonight (Kutsal 6) */
   revived?: boolean;
   /** Hücum: where it stands on the march */
@@ -646,6 +658,8 @@ export interface RunState {
   oddsFound: string[];
   edict: EdictId;
   edictUsed: boolean;
+  /** times the edict was changed this run (each change costs more) */
+  edictChanges?: number;
   /** Kader Zarı: the ruler's six-faced die, one symbol per face (inherited through the dynasty). */
   die: SymbolId[];
   /** The die is thrown at most once per day. */
@@ -679,6 +693,8 @@ export interface RunState {
   fortSpoils?: number;
 }
 
+export type AbsorbMode = 'trait' | 'level' | 'fuse';
+
 export type Formation = 'wall' | 'storm' | 'siege';
 
 // ---------- commands (the only way to change state) ----------
@@ -696,6 +712,7 @@ export type Command =
   | { type: 'forgeGild'; symbol: SymbolId }
   | { type: 'chooseRelic'; index: number }
   | { type: 'edict' }
+  | { type: 'changeEdict' }
   | { type: 'throwDie' }
   | { type: 'gamble' }
   | { type: 'pickOdd'; index: number }
@@ -705,7 +722,7 @@ export type Command =
   | { type: 'repairHouse' }
   | { type: 'rerollTreasure' }
   | { type: 'continueEndless' }
-  | { type: 'absorb'; from: number; into: number; mode: 'trait' | 'level' }
+  | { type: 'absorb'; from: number; into: number; mode: AbsorbMode }
   | { type: 'promote'; index: number }
   | { type: 'nudge'; col: number }
   | { type: 'buyGear'; id: string }

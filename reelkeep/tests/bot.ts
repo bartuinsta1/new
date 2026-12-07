@@ -107,7 +107,7 @@ export function feed(g: Game): void {
       .filter((x) => x.slot !== 'bench' && (x.lvl ?? 1) < 5)
       .sort((a, b) => b.tier - a.tier || (b.lvl ?? 1) - (a.lvl ?? 1))[0];
     if (!target) return;
-    if (!g.dispatch({ type: 'absorb', from: u.uid, into: target.uid, mode: 'trait' }).ok) g.dispatch({ type: 'absorb', from: u.uid, into: target.uid, mode: 'level' });
+    if (!g.dispatch({ type: 'absorb', from: u.uid, into: target.uid, mode: 'fuse' }).ok && !g.dispatch({ type: 'absorb', from: u.uid, into: target.uid, mode: 'trait' }).ok) g.dispatch({ type: 'absorb', from: u.uid, into: target.uid, mode: 'level' });
     promote(g);
   }
 }

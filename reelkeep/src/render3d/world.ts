@@ -496,6 +496,14 @@ export class World3D {
   private gateKick = 0;
   /** Hücum: the region lord's fort at the far end of the road */
   private fort?: THREE.Group;
+  /** our castle, village and their lights: packed away on Hücum nights */
+  private home = new THREE.Group();
+  /** Hücum: the war camp and our banner where the army waits */
+  private camp?: THREE.Group;
+  /** which side the scene shows, and the dip to dark that swaps it (0..1..0) */
+  private atCamp = false;
+  private travel = 0;
+  private travelDir = 0;
   /** Blender forts by look ('raider' | 'plague' | 'black'), children of `fort` */
   private fortThemes: Record<string, THREE.Group> = {};
   private fortLook = 'raider';
@@ -701,10 +709,13 @@ export class World3D {
     road.position.set((roadL + roadR) / 2, this.groundY + 0.05, ENEMY_Z - 1);
     s.add(road);
 
+    this.home.name = 'home';
+    s.add(this.home);
     this.buildCastle();
     this.buildFort();
+    this.buildCamp();
     this.buildProps();
-    this.village = buildVillage(s, { toon: (c) => toon(c), inked, ground: (sx, z) => this.at(sx, GROUND_Y, z).setY(this.groundY) });
+    this.village = buildVillage(this.home, { toon: (c) => toon(c), inked, ground: (sx, z) => this.at(sx, GROUND_Y, z).setY(this.groundY) });
     this.growth.push(...this.village.items);
     this.castShadows();
     loadRuins(toonRamp()).then((k) => this.applyRuins(k), (err) => console.warn('ruins kit failed to load; keeping the plain castle', err));
@@ -721,7 +732,7 @@ export class World3D {
     for (const o of this.procCastle) o.visible = false;
     const g = new THREE.Group();
     g.name = 'ruins';
-    this.scene.add(g);
+    this.home.add(g);
     const put = (name: string, at: THREE.Vector3, o: { s?: number; sy?: number; ry?: number; parent?: THREE.Object3D } = {}) => {
       const p = kit.piece(name);
       const k = KIT_SCALE * (o.s ?? 1);
@@ -824,14 +835,14 @@ export class World3D {
         p.position.copy(ground(sx, z));
         p.rotation.y = ((i * 37) % 10) / 20 - 0.25;
         p.visible = false;
-        this.scene.add(p);
+        this.home.add(p);
         return p;
       });
       this.kitHouses.push(looks);
       for (const [fx, fy, fs] of [[-0.45, 2.1, 22], [0.4, 2.35, 16]] as const) {
         const f = this.vfx.flame(fs * sc);
         f.sp.visible = false;
-        this.scene.add(f.sp);
+        this.home.add(f.sp);
         this.houseFlames.push({ owner: looks[1]!, at: new THREE.Vector3(fx, fy, 0.35), f });
       }
     });
@@ -840,7 +851,7 @@ export class World3D {
       const p = kit.piece(def.id);
       p.scale.setScalar(KIT_SCALE * 0.7);
       p.visible = false;
-      this.scene.add(p);
+      this.home.add(p);
       this.kitBuildings.set(def.id, p);
     }
     this.villageSpots = SPOTS.map(([sx, z]) => ground(sx, z));
@@ -1104,6 +1115,131 @@ export class World3D {
     });
   }
 
+  /**
+   * Hücum nights happen at the lord's door, not ours: the castle and village are packed away
+   * and the army waits in a war camp under our banner, with the enemy fort alone on the left.
+   */
+  private buildCamp() {
+    const g = new THREE.Group();
+    g.name = 'camp';
+    const ground = (sx: number, z: number) => this.at(sx, GROUND_Y, z).setY(this.groundY);
+    const canvasCol = ['#d8c7a2', '#c9b08a', '#b89a74'];
+    const tent = (sx: number, z: number, sc: number, k: number) => {
+      const t = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.ConeGeometry(14 * sc, 22 * sc, 4, 1, true), toon(canvasCol[k % 3]!, { side: THREE.DoubleSide }));
+      body.rotation.y = Math.PI / 4;
+      body.position.y = 11 * sc;
+      t.add(inked(body, 0.5));
+      const flap = new THREE.Mesh(new THREE.PlaneGeometry(7 * sc, 13 * sc), toon('#3a2a24'));
+      flap.position.set(0, 6.5 * sc, 9.6 * sc);
+      t.add(flap);
+      const stripe = new THREE.Mesh(new THREE.ConeGeometry(14.2 * sc, 5 * sc, 4, 1, true), toon('#9b2a2a', { side: THREE.DoubleSide }));
+      stripe.rotation.y = Math.PI / 4;
+      stripe.position.y = 19.5 * sc;
+      t.add(stripe);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 8 * sc, 5), toon('#3b2a20'));
+      pole.position.y = 24 * sc;
+      t.add(pole);
+      t.position.copy(ground(sx, z));
+      t.rotation.y = ((k * 53) % 10) / 20 - 0.25;
+      g.add(t);
+    };
+    tent(258, -62, 1.2, 0);
+    tent(300, -44, 1.35, 1);
+    tent(338, -70, 1.5, 2);
+    tent(222, -80, 1.0, 1);
+    tent(352, -30, 1.1, 0);
+    // our banner: a tall pole by the road where the army forms up
+    const bannerTex = paint(64, 160, (x) => {
+      x.fillStyle = '#9b2a2a'; x.beginPath(); x.moveTo(4, 0); x.lineTo(60, 0); x.lineTo(60, 150); x.lineTo(32, 128); x.lineTo(4, 150); x.closePath(); x.fill();
+      x.lineWidth = 5; x.strokeStyle = '#1b1020'; x.stroke();
+      x.fillStyle = '#c94a3a'; x.fillRect(8, 4, 10, 130);
+      x.fillStyle = '#f2c84b'; x.beginPath(); x.arc(32, 50, 13, 0, 7); x.fill(); x.stroke();
+      x.fillStyle = '#1b1020'; x.fillRect(29, 40, 6, 20); x.fillRect(24, 46, 16, 5);
+      x.fillStyle = '#f2c84b'; x.fillRect(4, 0, 56, 8);
+    });
+    const bp = ground(312, -14);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 70, 7), toon('#4a3020'));
+    pole.position.set(bp.x, bp.y + 35, bp.z);
+    g.add(inked(pole, 0.3));
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 6), toon('#f2c84b'));
+    cap.position.set(bp.x, bp.y + 71, bp.z);
+    g.add(inked(cap, 0.3));
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 18, 5), toon('#4a3020'));
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(bp.x + 8, bp.y + 66, bp.z);
+    g.add(bar);
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(16, 40, 6, 10), puppetMat(bannerTex));
+    cloth.geometry.translate(0, -20, 0);
+    cloth.position.set(bp.x + 9, bp.y + 66, bp.z + 0.3);
+    cloth.name = 'campBanner';
+    g.add(cloth);
+    this.banners.push(cloth);
+    // campfire with a warm light
+    const fp = ground(282, -16);
+    for (let i = 0; i < 6; i++) {
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 0), toon('#6a6070'));
+      const a = (i / 6) * Math.PI * 2;
+      st.position.set(fp.x + Math.cos(a) * 5, fp.y + 0.8, fp.z + Math.sin(a) * 5);
+      g.add(st);
+    }
+    for (const r of [0.5, -0.6]) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 9, 6), toon('#5a3a22'));
+      log.rotation.set(Math.PI / 2, 0, r);
+      log.position.set(fp.x, fp.y + 1, fp.z);
+      g.add(log);
+    }
+    const fire = this.vfx.flame(16);
+    fire.sp.position.set(fp.x, fp.y + 5, fp.z);
+    g.add(fire.sp);
+    this.campFire = fire;
+    const light = new THREE.PointLight('#ffa050', 1100, 160, 1.6);
+    light.position.set(fp.x, fp.y + 14, fp.z + 6);
+    g.add(light);
+    // crates, a weapon rack and a cart: a camp, not a home
+    for (const [sx, z, sc] of [[240, -36, 1], [247, -40, 0.8], [330, -12, 0.9]] as const) {
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(6 * sc, 6 * sc, 6 * sc), toon('#8a5a32'));
+      cr.position.copy(ground(sx, z)).setY(this.groundY + 3 * sc);
+      cr.rotation.y = sx * 0.1;
+      g.add(inked(cr, 0.3));
+    }
+    const rp = ground(212, -46);
+    for (let i = 0; i < 4; i++) {
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 20, 4), toon('#5e4a36'));
+      sp.position.set(rp.x - 6 + i * 4, rp.y + 10, rp.z);
+      sp.rotation.z = 0.12;
+      g.add(sp);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3, 4), toon('#c8c8d0'));
+      tip.position.set(rp.x - 6 + i * 4 - 1.2, rp.y + 21, rp.z);
+      g.add(tip);
+    }
+    g.visible = false;
+    this.camp = g;
+    this.scene.add(g);
+  }
+  private campFire?: Flame;
+
+  /** Swap home and camp behind a quick dip to dark when a Hücum begins or ends. */
+  private updateCamp(dt: number) {
+    const s = this.game.state;
+    const want = !!s.assault || this.fortFall >= 0;
+    if (want !== this.atCamp && this.travelDir === 0) this.travelDir = 1;
+    if (this.travelDir > 0) {
+      this.travel = Math.min(1, this.travel + dt * 3);
+      if (this.travel >= 1) {
+        this.atCamp = want;
+        this.home.visible = !want;
+        if (this.camp) this.camp.visible = want;
+        this.renderer.shadowMap.needsUpdate = true;
+        this.travelDir = -1;
+      }
+    } else if (this.travelDir < 0) {
+      this.travel = Math.max(0, this.travel - dt * 2);
+      if (this.travel <= 0) this.travelDir = 0;
+    }
+    if (this.campFire && this.atCamp) this.vfx.flicker(this.campFire, this.now);
+  }
+
   /** The fort the army storms on Hücum nights: a timber palisade facing the camera, two watchtowers and a gatehouse on the road. */
   private buildFort() {
     const g = new THREE.Group();
@@ -1205,7 +1341,7 @@ export class World3D {
   }
 
   private buildCastle() {
-    const s = this.scene;
+    const s = this.home;
     const stone = stoneTex();
     // curtain wall: front face at z=-4, top where wall units stand
     const wl = this.at(246, GROUND_Y, -4).x, wr = this.at(336, GROUND_Y, -4).x;
@@ -2004,6 +2140,7 @@ export class World3D {
 
     this.syncActors(dt);
     this.updateFort(dt);
+    this.updateCamp(dt);
     this.updateChest(dt);
     this.updateVillage();
     this.updateLordWheel(dt);
@@ -2036,7 +2173,7 @@ export class World3D {
     this.chroma.offset.set(0.004 * this.chromaKick, 0.002 * this.chromaKick);
     this.mood += (this.moodTarget - this.mood) * Math.min(1, dt * 7);
     this.hue.saturation = 0.12 - 1.05 * this.mood;
-    this.bc.brightness = -0.28 * this.mood;
+    this.bc.brightness = -0.28 * this.mood - 0.9 * this.travel * this.travel;
     this.bc.contrast = 0.08 - 0.05 * this.mood;
     this.composer.render(dt);
   }

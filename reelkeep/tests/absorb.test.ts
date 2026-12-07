@@ -109,4 +109,34 @@ describe('Emdirme (absorb), İz and Sınıf', () => {
     expect(left[0]!.traits).toHaveLength(2); // level 3: two slots, filled from the merged copies
     expect(left[0]!.traits!.map((t) => t.id)).toContain('keen');
   });
+
+  it("'fuse' of two roles makes their combo class; same role or twice is refused", () => {
+    const g = fresh();
+    g.state.units.push(unit(1, 'spearman'), unit(2, 'archer'), unit(3, 'archer'), unit(4, 'spearman'));
+    expect(g.dispatch({ type: 'absorb', from: 3, into: 2, mode: 'fuse' }).ok).toBe(false);
+    expect(g.dispatch({ type: 'absorb', from: 1, into: 2, mode: 'fuse' }).ok).toBe(true);
+    const a = g.unit(2)!;
+    expect(a.combo).toBe('pikethrower');
+    expect(gearOf(reg, a)?.pierce).toBe(1);
+    expect(g.dispatch({ type: 'absorb', from: 4, into: 2, mode: 'fuse' }).ok).toBe(false);
+  });
+
+  it('every role pair has exactly one combo', () => {
+    const roles = ['melee', 'ranged', 'splash', 'healer', 'support'];
+    for (let i = 0; i < roles.length; i++) for (let j = i + 1; j < roles.length; j++) {
+      const n = DEFAULT_CONTENT.combos!.filter((c) => c.roles.includes(roles[i] as never) && c.roles.includes(roles[j] as never)).length;
+      expect(n).toBe(1);
+    }
+  });
+
+  it('the edict can be changed by day for rising gold', () => {
+    const g = fresh();
+    g.state.gold = 20;
+    const before = g.state.edict;
+    expect(g.dispatch({ type: 'changeEdict' }).ok).toBe(true);
+    expect(g.state.edict).not.toBe(before);
+    expect(g.state.gold).toBe(18);
+    expect(g.dispatch({ type: 'changeEdict' }).ok).toBe(true);
+    expect(g.state.gold).toBe(14);
+  });
 });

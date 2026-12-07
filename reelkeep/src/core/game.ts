@@ -18,9 +18,9 @@ import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, typ
 import { Rng } from './rng';
 import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
-import type { Command, CommandResult, Content, Formation, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
+import type { AbsorbMode, Command, CommandResult, Content, Formation, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
-import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf } from './units';
+import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf, comboFor } from './units';
 
 export const SAVE_VERSION = 1;
 
@@ -434,6 +434,18 @@ export class Game {
         s.endless = true;
         this.beginDay();
         return OK;
+      case 'changeEdict': {
+        if (s.phase !== 'day') return fail('Ferman gündüz değiştirilir.');
+        const price = this.edictChangePrice();
+        if (s.gold < price) return fail(`Fermanı değiştirmek ${price} altın.`);
+        const others = this.reg.content.edicts.filter((d) => d.id !== s.edict);
+        if (!others.length) return fail('Başka ferman yok.');
+        if (price) this.addGold(-price, 'edict');
+        s.edict = this.rng.pick(others).id;
+        s.edictChanges = (s.edictChanges ?? 0) + 1;
+        this.bus.emit({ type: 'edictChanged', edict: s.edict, price });
+        return OK;
+      }
       case 'edict':
         if (s.phase !== 'night') return fail('Ferman sadece gece okunur.');
         if (s.edictUsed) return fail('Bu gecenin fermanı okundu.');
@@ -966,14 +978,10 @@ export class Game {
   }
 
   /**
-   * Emdirme: `from` is given up into `into`. 'trait' passes on its first İz and one level,
-   * 'level' passes on two levels. A starred victim counts that many times.
-   */
-  /**
    * What an Emdirme would do, without doing it: the level reached and the İz passed on,
    * or why it cannot happen. The UI shows this on its two buttons.
    */
-  absorbPlan(fromId: number, intoId: number, mode: 'trait' | 'level'): { error: string } | { lvl: number; xp: number; trait?: { id: string; lv: number } } {
+  absorbPlan(fromId: number, intoId: number, mode: AbsorbMode): { error: string } | { lvl: number; xp: number; trait?: { id: string; lv: number }; combo?: string } {
     const s = this.state;
     if (s.phase !== 'day') return { error: 'Emdirme sadece gündüz yapılır.' };
     if (fromId === intoId) return { error: 'Birim kendini ememez.' };
@@ -982,6 +990,13 @@ export class Game {
     const cur = into.lvl ?? 1;
     const xp = xpOf(into) + (mode === 'level' ? 2 : 1) * from.tier;
     const lvl = levelFor(xp);
+    if (mode === 'fuse') {
+      const ra = this.reg.unit(into.def).role, rb = this.reg.unit(from.def).role;
+      if (ra === rb) return { error: 'Kaynaşma için farklı türde iki birim gerekir.' };
+      if (into.combo) return { error: 'Bu birim zaten kaynaşmış.' };
+      const c = comboFor(this.reg, ra, rb);
+      return c ? { lvl, xp, combo: c.id } : { error: 'Bu ikili kaynaşmaz.' };
+    }
     if (mode === 'level') return cur >= MAX_LVL ? { error: 'Zaten en yüksek seviyede.' } : { lvl, xp };
     const t = [...(from.traits ?? [])].sort((a, b) => b.lv - a.lv)[0];
     if (!t) return { error: 'Bu birimin izi yok.' };
@@ -995,9 +1010,10 @@ export class Game {
 
   /**
    * Emdirme: `from` is given up into `into`. 'trait' passes on its best İz and one level,
-   * 'level' passes on two levels. A starred victim counts that many times.
+   * 'level' passes on two levels, 'fuse' (different roles) makes a fused class and one level.
+   * A starred victim counts that many times.
    */
-  private absorb(fromId: number, intoId: number, mode: 'trait' | 'level'): CommandResult {
+  private absorb(fromId: number, intoId: number, mode: AbsorbMode): CommandResult {
     const s = this.state;
     const plan = this.absorbPlan(fromId, intoId, mode);
     if ('error' in plan) return fail(plan.error);
@@ -1010,10 +1026,11 @@ export class Game {
       if (have) have.lv = plan.trait.lv;
       else list.push({ ...plan.trait });
     }
+    if (plan.combo) into.combo = plan.combo;
     s.units = s.units.filter((u) => u !== from);
     if (!into.item && from.item) into.item = from.item;
     into.hp = this.unitStats(into).maxHp;
-    this.bus.emit({ type: 'unitAbsorbed', uid: into.uid, from: fromId, mode, lvl: plan.lvl, ...(plan.trait ? { trait: plan.trait.id, traitLv: plan.trait.lv } : {}) });
+    this.bus.emit({ type: 'unitAbsorbed', uid: into.uid, from: fromId, mode, lvl: plan.lvl, ...(plan.trait ? { trait: plan.trait.id, traitLv: plan.trait.lv } : {}), ...(plan.combo ? { combo: plan.combo } : {}) });
     this.offerPromotion();
     return OK;
   }
@@ -1311,6 +1328,11 @@ export class Game {
       s.buildingChoices = rollBuildingChoices(this.rng, this.reg, s.buildings, 3);
       if (s.buildingChoices.length) this.bus.emit({ type: 'buildingsOffered', choices: [...s.buildingChoices] });
     }
+  }
+
+  /** Changing the edict: 2 gold, then 2 more each time this run. */
+  edictChangePrice(): number {
+    return 2 + 2 * (this.state.edictChanges ?? 0);
   }
 
   private useEdict(): void {

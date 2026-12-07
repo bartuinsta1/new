@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
   formationRect,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
@@ -415,15 +415,17 @@ canvas.addEventListener('click', (e) => {
   }
   if (s.phase === 'day' && ui.absorb) {
     const a = ui.absorb;
-    const k = [0, 1, 2].find((i) => inRect(absorbBtnRect(i), p.x, p.y));
-    if (k === 0 || k === 1) {
-      if (game.dispatch({ type: 'absorb', from: a.from, into: a.into, mode: k === 0 ? 'trait' : 'level' }).ok) { ui.absorb = null; ui.selected = a.into; }
+    const k = [0, 1, 2, 3].find((i) => inRect(absorbBtnRect(i), p.x, p.y));
+    if (k !== undefined && k < 3) {
+      if (game.dispatch({ type: 'absorb', from: a.from, into: a.into, mode: (['trait', 'level', 'fuse'] as const)[k]! }).ok) { ui.absorb = null; ui.selected = a.into; }
       return;
     }
     ui.absorb = null;
-    if (k === 2) ui.selected = a.into;
+    ui.selected = a.into;
     return;
   }
+  if (s.phase === 'day' && inRect(EDICT_RIBBON, p.x, p.y)) return void game.dispatch({ type: 'changeEdict' });
+  if (s.phase === 'day' && ui.selected !== null && !ui.forgeOpen && inRect(BTN_ABSORB, p.x, p.y)) return void (ui.absorbPick = !ui.absorbPick);
   if (s.phase === 'day' && s.relicChoices.length && inRect(BTN_KOR_REROLL, p.x, p.y)) return void game.dispatch({ type: 'korReroll' });
   if (s.phase === 'day' && game.nightDef()?.assault && !s.scenarioChoices.length && !s.relicChoices.length && !s.treasure) {
     const fi = FORMATIONS.findIndex((_, k) => inRect(formationRect(k), p.x, p.y));
@@ -489,10 +491,11 @@ canvas.addEventListener('click', (e) => {
     if (target) ui.selected = target.uid;
     return;
   }
-  if (target?.uid === ui.selected) return void (ui.selected = null);
-  // unit onto unit by day: offer Emdirme (with "just select" as the third choice)
+  if (target?.uid === ui.selected) return void (ui.selected = null, ui.absorbPick = false);
+  // Emdir mode (button or E): the clicked unit is given up into the selected one
   const modal = s.relicChoices.length || s.treasure || s.buildingChoices.length || s.scenarioChoices.length || s.oddChoice || s.promotion;
-  if (target && s.phase === 'day' && !modal) return void (ui.absorb = { from: ui.selected, into: target.uid });
+  if (target && ui.absorbPick && s.phase === 'day' && !modal) { ui.absorbPick = false; return void (ui.absorb = { from: target.uid, into: ui.selected }); }
+  ui.absorbPick = false;
   if (target) return void (ui.selected = target.uid);
   if (game.dispatch({ type: 'place', uid: ui.selected, slot: hit.slot }).ok) ui.selected = null;
 });
@@ -555,11 +558,12 @@ addEventListener('keydown', (e) => {
   if ((game.state.phase === 'victory' || game.state.phase === 'defeat') && (e.key === 'Enter' || e.key === 'Escape')) return toTitle();
   if (e.key === ' ') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
   else if (e.key === 'Enter') game.dispatch({ type: 'startNight' });
-  else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: 'edict' });
+  else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: game.state.phase === 'day' ? 'changeEdict' : 'edict' });
+  else if ((e.key === 'e' || e.key === 'E') && game.state.phase === 'day' && ui.selected !== null) ui.absorbPick = !ui.absorbPick;
   else if (e.key === 'z' || e.key === 'Z') game.dispatch({ type: 'throwDie' });
   else if ((e.key === 'k' || e.key === 'K') && !fx.reel.busy() && fx.gamble.age > 0.9) game.dispatch({ type: 'gamble' });
   else if (['1', '2'].includes(e.key) && game.state.promotion && !game.state.relicChoices.length && !game.state.treasure) game.dispatch({ type: 'promote', index: Number(e.key) - 1 });
-  else if (e.key === 'Escape' && ui.absorb) ui.absorb = null;
+  else if (e.key === 'Escape' && (ui.absorb || ui.absorbPick)) { ui.absorb = null; ui.absorbPick = false; }
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
   else if (['1', '2'].includes(e.key) && game.state.scenarioChoices.length && !game.state.treasure && !game.state.relicChoices.length && !game.state.buildingChoices.length) game.dispatch({ type: 'chooseScenario', index: Number(e.key) - 1 });
   else if (['1', '2', '3'].includes(e.key) && game.state.buildingChoices.length && !game.state.treasure) game.dispatch({ type: 'chooseBuilding', index: Number(e.key) - 1 });

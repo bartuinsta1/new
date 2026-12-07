@@ -3,7 +3,7 @@
 import type { Registry } from './registry';
 import { withSynergy, type Synergy } from './synergy';
 import { NO_MODS, type Modifiers } from './relics';
-import type { Balance, ClassDef, GearPatch, RunState, Slot, TraitDef, UnitDef, UnitInstance } from './types';
+import type { Balance, ClassDef, ComboDef, GearPatch, RunState, Slot, TraitDef, UnitDef, UnitInstance, UnitRole } from './types';
 
 /** Emdirme: the highest level; reaching it offers a class. */
 export const MAX_LVL = 5;
@@ -32,12 +32,22 @@ export function traitDef(reg: Registry, id: string): TraitDef | undefined {
   return reg.content.traits?.find((t) => t.id === id);
 }
 
+export function comboDef(reg: Registry, id: string | undefined): ComboDef | undefined {
+  return id ? reg.content.combos?.find((c) => c.id === id) : undefined;
+}
+
+/** The fused class two roles make (order does not matter). */
+export function comboFor(reg: Registry, a: UnitRole, b: UnitRole): ComboDef | undefined {
+  if (a === b) return undefined;
+  return reg.content.combos?.find((c) => (c.roles[0] === a && c.roles[1] === b) || (c.roles[0] === b && c.roles[1] === a));
+}
+
 export function classDef(reg: Registry, id: string | undefined): ClassDef | undefined {
   return id ? reg.content.classes?.find((c) => c.id === id) : undefined;
 }
 
 /** Item, İz and class folded into one patch: what combat reads for lifesteal, thorns, ward, bounty… */
-export function gearOf(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'traits' | 'cls'>): GearPatch | undefined {
+export function gearOf(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'traits' | 'cls' | 'combo'>): GearPatch | undefined {
   const role = reg.unit(u.def).role;
   const parts: { p: GearPatch; k: number }[] = [];
   if (u.item) {
@@ -50,6 +60,8 @@ export function gearOf(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'tr
   }
   const c = classDef(reg, u.cls);
   if (c) parts.push({ p: c, k: 1 });
+  const cb = comboDef(reg, u.combo);
+  if (cb) parts.push({ p: cb, k: 1 });
   if (!parts.length) return undefined;
   const g: GearPatch = {};
   const add = (key: 'hp' | 'atk' | 'range' | 'haste' | 'slow' | 'knockback' | 'pierce' | 'lifesteal' | 'thorns' | 'bounty', v: number | undefined, k: number) => {
@@ -79,7 +91,7 @@ export interface EffectiveStats {
 export const KILL_GROW_CAP = 10;
 
 /** A unit's def as worn: its Pazar item folded in (base hp/atk scaled, range and quirks added). */
-export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'lvl' | 'traits' | 'cls'>, syn?: Synergy): UnitDef {
+export function wornDef(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'lvl' | 'traits' | 'cls' | 'combo'>, syn?: Synergy): UnitDef {
   const def = syn ? withSynergy(reg.unit(u.def), syn) : reg.unit(u.def);
   const lv = 1 + LVL_BONUS * (Math.min(MAX_LVL, u.lvl ?? 1) - 1);
   const it = gearOf(reg, u);

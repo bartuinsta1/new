@@ -2,7 +2,7 @@
 // Every id reference (symbol → unit, night → enemy, def → sprite) is checked
 // by `validateContent` and by tests/registry.test.ts.
 
-import type { ArmyGearDef, Balance, ClassDef, Content, EdictDef, EnemyDef, ItemDef, NightDef, OddPairDef, RelicDef, RulerDef, ScenarioDef, SymbolDef, TraitDef, UnitDef } from '../types';
+import type { ArmyGearDef, Balance, ClassDef, ComboDef, Content, EdictDef, EnemyDef, ItemDef, NightDef, OddPairDef, RelicDef, RulerDef, ScenarioDef, SymbolDef, TraitDef, UnitDef } from '../types';
 
 export const SYMBOLS: SymbolDef[] = [
   { id: 'shield', name: 'Kalkan', kind: 'unit', unit: 'shieldbearer', price: 3, gildable: true, sprite: 'sym.shield' },
@@ -379,6 +379,20 @@ export const CLASSES: ClassDef[] = [
   { id: 'herald', name: 'Borazan', tag: 'Yaygın', role: 'support', desc: 'Aura tüm bölgelere yayılır.', auraAll: true },
 ];
 
+/** Kaynaşma: Emdirme of a unit with another role fuses them into one of these (one per role pair). */
+export const COMBOS: ComboDef[] = [
+  { id: 'pikethrower', name: 'Kargıcı', tag: 'Yakın+Uzak', roles: ['melee', 'ranged'], desc: '+%20 saldırı, vuruşu 1 düşman daha deler.', atk: 0.2, pierce: 1 },
+  { id: 'templar', name: 'Ak Şövalye', tag: 'Yakın+Şifa', roles: ['melee', 'healer'], desc: '+%30 can, vurduğunun %25\'i kadar iyileşir, kutsal.', hp: 0.3, lifesteal: 0.25, holy: true },
+  { id: 'crusher', name: 'Balyozcu', tag: 'Yakın+Alan', roles: ['melee', 'splash'], desc: '+%25 saldırı, düşmanı geri savurur.', atk: 0.25, knockback: 10 },
+  { id: 'standardbearer', name: 'Bayraklı Er', tag: 'Yakın+Sancak', roles: ['melee', 'support'], desc: '+%40 can, vurana %15 geri döner, ilk darbeyi savar.', hp: 0.4, thorns: 0.15, ward: true },
+  { id: 'blessedbow', name: 'Kutlu Okçu', tag: 'Uzak+Şifa', roles: ['ranged', 'healer'], desc: '+%15 saldırı, kutsal, vurduğunun %15\'i kadar iyileşir.', atk: 0.15, holy: true, lifesteal: 0.15 },
+  { id: 'firearcher', name: 'Kor Okçusu', tag: 'Uzak+Alan', roles: ['ranged', 'splash'], desc: '+%15 saldırı, vuruş %25 yavaşlatır, 1 düşman daha deler.', atk: 0.15, slow: 0.25, pierce: 1 },
+  { id: 'scout', name: 'Gözcü', tag: 'Uzak+Sancak', roles: ['ranged', 'support'], desc: '+30 menzil, %15 hızlı, öldürdüğünden +1 altın.', range: 30, haste: 0.15, bounty: 1 },
+  { id: 'alchemist', name: 'Simyacı', tag: 'Alan+Şifa', roles: ['splash', 'healer'], desc: 'Vuruş %30 yavaşlatır, vurduğunun %20\'si kadar iyileşir, +%20 can.', slow: 0.3, lifesteal: 0.2, hp: 0.2 },
+  { id: 'siegemaster', name: 'Kuşatma Ustası', tag: 'Alan+Sancak', roles: ['splash', 'support'], desc: '+%30 saldırı, +15 menzil, geri savurur.', atk: 0.3, range: 15, knockback: 6 },
+  { id: 'abbot', name: 'Başrahip', tag: 'Şifa+Sancak', roles: ['healer', 'support'], desc: '+%30 güç, +%25 can, ilk darbeyi savar.', atk: 0.3, hp: 0.25, ward: true },
+];
+
 /** Kor tezgâhı: army gear. Each level adds its effects again. */
 const ALL_ROLES = ['melee', 'ranged', 'splash', 'healer', 'support'] as const;
 export const ARMY_GEAR: ArmyGearDef[] = [
@@ -445,7 +459,7 @@ export const RELICS: RelicDef[] = [
 
 /** Village buildings: chosen when the village grows; folded into the modifiers like relics. */
 export const BUILDINGS: RelicDef[] = [
-  { id: 'bld_forge', name: 'Demirhane', desc: 'Yakın dövüşçüler +%20 saldırı.', effects: [{ type: 'roleStat', role: 'melee', stat: 'atk', amount: 0.2 }], sprite: 'sym.sword', building: true },
+  { id: 'bld_forge', name: 'Demirci', desc: 'Tüm birimler +%12 saldırı, yakın dövüşçüler +%15 can.', effects: [...ALL_ROLES.map((role) => ({ type: 'roleStat' as const, role, stat: 'atk' as const, amount: 0.12 })), { type: 'roleStat', role: 'melee', stat: 'hp', amount: 0.15 }], sprite: 'sym.sword', building: true },
   { id: 'bld_church', name: 'Kilise', desc: 'İyileştirme +%40, kral +3 can.', effects: [{ type: 'roleStat', role: 'healer', stat: 'atk', amount: 0.4 }, { type: 'kingHp', amount: 3 }], sprite: 'sym.cross', building: true },
   { id: 'bld_stable', name: 'Ahır', desc: 'Kapıdakiler +%25 can.', effects: [{ type: 'zoneStat', zone: 'gate', stat: 'hp', amount: 0.25 }], sprite: 'sym.shield', building: true },
   { id: 'bld_archery', name: 'Ok Atölyesi', desc: 'Surdakiler +%20 saldırı, kuledekiler +15 menzil.', effects: [{ type: 'zoneStat', zone: 'wall', stat: 'atk', amount: 0.2 }, { type: 'zoneStat', zone: 'tower', stat: 'range', amount: 15 }], sprite: 'sym.bow', building: true },
@@ -619,5 +633,6 @@ export const DEFAULT_CONTENT: Content = {
   finalNights: FINAL_NIGHTS,
   traits: TRAITS,
   classes: CLASSES,
+  combos: COMBOS,
   balance: BALANCE,
 };

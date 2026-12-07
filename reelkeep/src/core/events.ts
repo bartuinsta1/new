@@ -34,7 +34,7 @@ export type GameEvent =
   | { type: 'unitSummoned'; uid: number; def: UnitId; tier: number; source: 'grid' | 'odd' }
   | { type: 'unitAutoSold'; def: UnitId; tier: number; gold: number }
   | { type: 'unitMerged'; uid: number; def: UnitId; tier: number; consumed: number[] }
-  | { type: 'unitAbsorbed'; uid: number; from: number; mode: 'trait' | 'level'; lvl: number; trait?: string; traitLv?: number }
+  | { type: 'unitAbsorbed'; uid: number; from: number; mode: 'trait' | 'level' | 'fuse'; lvl: number; trait?: string; traitLv?: number; combo?: string }
   | { type: 'promotionOffered'; uid: number; options: string[] }
   | { type: 'unitPromoted'; uid: number; cls: string }
   | { type: 'unitPlaced'; uid: number; from: Slot; to: Slot }
@@ -96,6 +96,7 @@ export type GameEvent =
   | { type: 'convoyPassed'; gold: number }
   | { type: 'vigilKept'; kept: boolean }
   | { type: 'edictUsed'; edict: EdictId }
+  | { type: 'edictChanged'; edict: EdictId; price: number }
   | { type: 'commandRejected'; command: string; error: string };
 
 export type EventType = GameEvent['type'];

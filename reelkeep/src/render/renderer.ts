@@ -3,7 +3,7 @@
 
 import { FINAL_CHAINS, FORMATIONS, type Game } from '../core/game';
 import { FORMATION_DEFS } from '../core/assault';
-import type { UnitInstance, ZoneId } from '../core/types';
+import type { AbsorbMode, UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { weakestFace } from '../core/dynasty';
 import { TAGS, TAG_ORDER, TAG_STEPS, levelOf, tagCounts } from '../core/synergy';
@@ -14,7 +14,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { FloatText, Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, gearCardRect, BTN_KOR_REROLL, formationRect,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, gearCardRect, BTN_KOR_REROLL, formationRect,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect, nudgeColAt } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 import { blotches, hpBar, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
@@ -61,6 +61,8 @@ export interface UiState {
   inherit?: { offers: string[]; done: string | null; die: string[] };
   /** Emdirme prompt: give `from` up into `into` */
   absorb?: { from: number; into: number } | null;
+  /** Emdir pressed: the next unit clicked is given up into the selected one */
+  absorbPick?: boolean;
 }
 
 export class Renderer {
@@ -490,13 +492,17 @@ export class Renderer {
     flourishTitle(x, 'Emdir', W / 2, r.y + 14, 10);
     x.textAlign = 'center';
     shadowText(x, `${fn} gider, ${inn} güçlenir (Sv.${into.lvl ?? 1}).`, W / 2, r.y + 30, U.cream, font(7));
+    const fz = g.absorbPlan(a.from, a.into, 'fuse');
+    const cd = 'combo' in fz && fz.combo ? g.reg.content.combos?.find((c) => c.id === fz.combo) : undefined;
     const tr = [...(from.traits ?? [])].sort((p, q) => q.lv - p.lv)[0];
     const td = tr ? g.reg.content.traits?.find((d) => d.id === tr.id) : undefined;
     shadowText(x, td ? `Kurbanın izi: ${td.name}${tr!.lv > 1 ? ' II' : ''} · ${td.desc}` : 'Kurbanın izi yok.', W / 2, r.y + 42, U.creamDim, font(6.5));
-    const opts: { label: string; sub: string; mode?: 'trait' | 'level' }[] = [
+    shadowText(x, cd ? `Kaynaşırsa: ${cd.name} · ${cd.desc}` : 'Kaynaşma: farklı türde iki birim yeni bir sınıf doğurur.', W / 2, r.y + 53, cd ? U.gold : U.mute, font(6.5));
+    const opts: { label: string; sub: string; mode?: AbsorbMode }[] = [
       { label: 'İZİNİ AL', sub: '', mode: 'trait' },
       { label: 'GÜCÜNÜ AL', sub: '', mode: 'level' },
-      { label: 'SADECE SEÇ', sub: 'emdirmeden' },
+      { label: 'KAYNAŞ', sub: '', mode: 'fuse' },
+      { label: 'VAZGEÇ', sub: 'Esc' },
     ];
     opts.forEach((o, k) => {
       const b = absorbBtnRect(k);
@@ -504,9 +510,10 @@ export class Renderer {
       if (o.mode) {
         const p = g.absorbPlan(a.from, a.into, o.mode);
         if ('error' in p) { ok = false; o.sub = p.error; }
+        else if (p.combo) o.sub = `→ ${g.reg.content.combos?.find((d) => d.id === p.combo)?.name ?? ''}`;
         else o.sub = `Sv.${into.lvl ?? 1} → Sv.${p.lvl}${p.trait ? ` · ${g.reg.content.traits?.find((d) => d.id === p.trait!.id)?.name ?? ''}${p.trait.lv > 1 ? ' II' : ''}` : ''}`;
       }
-      this.button(b, o.label, ok, ui, o.mode === 'trait' ? C.p! : o.mode ? C.r! : C.n!, 7);
+      this.button(b, o.label, ok, ui, o.mode === 'trait' ? C.p! : o.mode === 'fuse' ? C.g! : o.mode ? C.r! : C.n!, 7);
       shadowText(x, o.sub, b.x + b.w / 2, b.y - 3, ok ? U.creamDim : U.redHi, font(5.5));
     });
     x.textAlign = 'left';
@@ -929,9 +936,13 @@ export class Renderer {
 
     // edict ribbon + pause (top right), relics underneath
     const ed = g.reg.edict(s.edict);
-    ribbon(x, { x: W - 140, y: 1, w: 120, h: 16 });
+    const er = EDICT_RIBBON;
+    const dayEd = s.phase === 'day';
+    ribbon(x, er);
+    if (dayEd && inRect(er, ui.hoverX, ui.hoverY)) { x.fillStyle = 'rgba(255,230,160,0.12)'; x.fillRect(er.x + 3, er.y + 2, er.w - 6, er.h - 4); }
     drawSprite(x, ed.sprite, W - 132, 4, 10, 10);
     shadowText(x, `Ferman: ${ed.name}`, W - 119, 12, s.edictUsed ? U.mute : U.gold, font(7));
+    if (dayEd) shadowText(x, `↻ değiştir ${g.edictChangePrice()}a · F`, er.x + er.w - 4, er.y + er.h + 7, g.state.gold >= g.edictChangePrice() ? U.creamDim : U.mute, font(5.5), 'right');
     const pb = BTN_PAUSE;
     slot(x, pb, 0);
     x.fillStyle = U.cream; x.fillRect(pb.x + 4, pb.y + 4, 2, 6); x.fillRect(pb.x + 8, pb.y + 4, 2, 6);
@@ -1156,6 +1167,7 @@ export class Renderer {
     }
     // selected unit: item-info plate, bottom left of the scene
     if (ui.selected !== null && s.phase === 'day' && !ui.forgeOpen && !s.relicChoices.length && !ui.absorb && !s.promotion) {
+      const g0 = this.game;
       const u = this.game.unit(ui.selected);
       if (u) {
         const def = this.game.reg.unit(u.def);
@@ -1174,7 +1186,17 @@ export class Renderer {
         dots(x, r.x + 44, r.x + r.w - 10, r.y + 19);
         shadowText(x, `Can ${st.maxHp} · ${def.role === 'healer' ? 'İyileştirme' : 'Saldırı'} ${st.atk} · Menzil ${st.range}`, r.x + 44, r.y + 30, U.cream, font(7));
         shadowText(x, zones ? `Güçlü olduğu yer: ${zones}` : 'Lanetli: her gece krala 1 hasar', r.x + 44, r.y + 40, def.upkeepKingDamage ? U.redHi : U.creamDim, font(7));
+        const cb = u.combo ? g0.reg.content.combos?.find((c) => c.id === u.combo) : undefined;
+        if (cb) shadowText(x, `✦ ${cb.name}`, r.x + r.w - 6, r.y + 15, U.gold, font(7), 'right');
+        this.button(BTN_ABSORB, ui.absorbPick ? 'KİMİ?' : 'EMDİR · E', true, ui, ui.absorbPick ? C.g! : C.p!, 6.5);
       }
+    }
+    if (ui.absorbPick && ui.selected !== null && s.phase === 'day') {
+      const text = 'Emdir: gücü alınacak birime tıkla (o gider) · Esc iptal';
+      x.font = font(7);
+      const w = Math.ceil(x.measureText(text).width) + 24;
+      ribbon(x, { x: Math.round(W / 2 - w / 2), y: 20, w, h: 13 }, U.gold, 'rgba(42,29,31,0.35)');
+      x.textAlign = 'center'; x.fillStyle = '#2a1d1f'; x.fillText(text, W / 2, 29.5); x.textAlign = 'left';
     }
     // equipping: the bought item waits for its wearer
     const g = this.game;

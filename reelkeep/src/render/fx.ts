@@ -79,6 +79,9 @@ export class Fx {
         this.burst(p.x + 6, p.y + 6, ['#b07cf0', '#c89cf0', '#f2d45c'], 16);
         this.text(p.x + 7, p.y - 4, `Sv.${e.lvl}`, '#c89cf0', 1.3);
       }
+      const cb = e.combo ? game.reg.content.combos?.find((d) => d.id === e.combo) : undefined;
+      const who = game.unit(e.uid);
+      if (cb && who) return void this.flashScreen('#f2c84b', `Kaynaştı: ${game.reg.unit(who.def).name} artık ${cb.name}! ${cb.desc}`);
       const t = e.trait ? game.reg.content.traits?.find((d) => d.id === e.trait) : undefined;
       this.say(t ? `Emdirildi: ${t.name}${(e.traitLv ?? 1) > 1 ? ' II' : ''} izi geçti, Sv.${e.lvl}.` : `Emdirildi: Sv.${e.lvl}.`);
     });
@@ -166,7 +169,26 @@ export class Fx {
       else if (e.reward === 'curse') this.say('Efendi: "Lanetini al. Ertesi sandık daha cömert olur."');
     });
     bus.on('houseHit', (e) => this.say(e.hp === 0 ? 'Bir ev yanıp kül oldu!' : 'Sızan düşman bir evi ateşe verdi!'));
-    bus.on('buildingBuilt', (e) => this.flashScreen('#c9a227', `Köye ${game.reg.relic(e.building).name} kuruldu.`));
+    bus.on('buildingBuilt', (e) => {
+      const b = game.reg.relic(e.building);
+      this.flashScreen('#c9a227', `Köye ${b.name} kuruldu: ${b.desc}`);
+      // every unit the building lifts shows what it got
+      game.state.units.forEach((u, i) => {
+        const role = game.reg.unit(u.def).role;
+        let atk = 0, hp = 0, range = 0;
+        for (const ef of b.effects) {
+          const hit = (ef.type === 'roleStat' && ef.role === role) || (ef.type === 'zoneStat' && ef.zone === u.slot);
+          if (!hit) continue;
+          if (ef.stat === 'atk') atk += ef.amount; else if (ef.stat === 'hp') hp += ef.amount; else range += ef.amount;
+        }
+        const tag = [atk ? `+%${Math.round(atk * 100)} güç` : '', hp ? `+%${Math.round(hp * 100)} can` : '', range ? `+${range} menzil` : ''].filter(Boolean).join(' ');
+        const p = this.unitPos(u.uid);
+        if (!tag || !p) return;
+        this.pop.set(u.uid, 0);
+        this.burst(p.x + 6, p.y + 6, ['#f2c84b', '#ffe9a8', '#c9a227'], 10);
+        this.text(p.x + 7, p.y - 4, tag, '#f2c84b', 1.8, 0.25 + i * 0.06);
+      });
+    });
     bus.on('houseRepaired', (e) => this.say(e.hp === 2 ? 'Ev onarıldı.' : 'Yanık ev yeniden çatıldı.'));
     bus.on('scenarioChosen', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#c9a227', `Kuşatma: ${d.name}. ${d.rule}`); });
     bus.on('scenarioDone', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#f2c84b', `${d.name} tamamlandı! ${d.reward}`); });

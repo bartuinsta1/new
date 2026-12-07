@@ -39,7 +39,7 @@ export const HOUSES: [number, number, number, number][] = [
   [290, -260, 1.5, 13], [560, -140, 1.0, 14],
 ]
 
-export function buildVillage(scene: THREE.Scene, d: VillageDeps): Village {
+export function buildVillage(scene: THREE.Object3D, d: VillageDeps): Village {
   const v: Village = { items: [], houses: [], windows: [], chimneys: [] };
   let seed = 77;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
