@@ -267,6 +267,14 @@ export class Renderer {
     x.globalAlpha = 1;
     if (!this.world3d || u.slot === 'bench') for (let t = 0; t < u.tier; t++) diamond(x, px + 1 + t * 5, py - 2, 2, U.gold, U.ink, 0.5);
     if (u.item) { const ib = u.slot === 'bench' ? [px + 14, py + 18] : [px + 8, py - 9]; x.fillStyle = 'rgba(16,12,18,0.7)'; x.beginPath(); x.arc(ib[0]! + 4, ib[1]! + 4, 5, 0, 7); x.fill(); drawSprite(x, this.game.reg.item(u.item).sprite, ib[0]!, ib[1]!, 8, 8); }
+    if (u.combo && !(this.game.state.assault && u.x !== undefined)) {
+      // fused class: a small gold star over the soldier
+      const sx = px - 2, sy = py - 8, pulse = 2.6 + Math.sin(ui.time * 3 + u.uid) * 0.4;
+      x.fillStyle = 'rgba(16,12,18,0.7)'; x.beginPath(); x.arc(sx, sy, 4.2, 0, 7); x.fill();
+      x.fillStyle = U.gold; x.beginPath();
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? pulse * 0.4 : pulse; x.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+      x.closePath(); x.fill();
+    }
     if (this.game.state.assault && u.x !== undefined) {
       // marching: the bar follows the soldier down the road
       if (u.alive && u.hp < st.maxHp) this.hp(`u${u.uid}`, toScreenX(u.x) - 7, GROUND_Y - 30, 14, u.hp, st.maxHp, C.M!);
