@@ -124,3 +124,14 @@ lobdan oluşan, kalın mürekkep çerçeveli, üstü aydınlık altı gölgeli b
 - Adım fazı geçen zamandan değil, kat edilen mesafeden ilerler: ayak kayması ve hız değişince faz sıçraması olmaz.
 - Simülasyon adım adım ilerler; kukla bu adımlar arasında yumuşakça kayar, yürüme/durma geçişi harmanlanır.
 - Duran birimler de stillerine göre bekler: büyücüler süzülür, ağırlar ağır nefes alır, koşucu parmak ucunda yaylanır.
+
+## Karakterleri yeniden çizdirme
+
+`npm run dev` → `/posesheet.html`: her karakter, oyunun kendi hareket eğrileriyle (`puppet.ts`) bekleme,
+yürüme, saldırı, darbe, sevinç, belirme ve düşme karelerinde; sağda da onu oluşturan parçalar.
+`?only=unit`, `?only=enemy` ya da `?only=<anahtar>` süzer, `?scale=N` büyütür.
+
+Karakterler tek kare çizimler değil, parçalı kuklalar: hareketin hepsi koddan gelir. Yeni çizimin
+oyuna girmesi için her parça ayrı ve saydam arka planlı gelmeli (kafa, göz kırpan kafa, sevinç/korku/aşk
+yüzleri, gövde, silah, sol el, sırt, ayak). En-boy oranı ve kırmızı eklem noktasının yeri korunmalı.
+Gelen PNG'ler `art.ts` → `rigFor` içinde aynı parçaların yerine geçer, hareket kodu değişmez.
