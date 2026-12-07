@@ -1,7 +1,8 @@
 // Draws the current RunState. Reads state + layout + sprite manifest; never
 // changes game state. Swap art by editing sprites.ts; swap layout in layout.ts.
 
-import { FINAL_CHAINS, type Game } from '../core/game';
+import { FINAL_CHAINS, FORMATIONS, type Game } from '../core/game';
+import { FORMATION_DEFS } from '../core/assault';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
 import { weakestFace } from '../core/dynasty';
@@ -13,7 +14,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, gearCardRect, BTN_KOR_REROLL,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, gearCardRect, BTN_KOR_REROLL, formationRect,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect, nudgeColAt } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 import { blotches, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
@@ -347,7 +348,7 @@ export class Renderer {
     else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure && !s.buildingChoices.length, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
     this.dieButton(ui);
     this.gambleButton(ui);
-    if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, 'HÜCUMA ÇIK', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: 'kapıdakiler önde yürür · Enter' });
+    if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, 'HÜCUMA ÇIK', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: `${FORMATION_DEFS[s.formation ?? 'wall'].name} · Enter` });
     else if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
     else {
       const edict = this.game.reg.edict(s.edict);
@@ -940,6 +941,7 @@ export class Renderer {
     });
 
     this.villageChip(ui);
+    this.formationRow(ui);
 
     // objectives: who comes tonight (day) / how many are left (night)
     const rows = this.preview();
@@ -1038,6 +1040,24 @@ export class Renderer {
     return { x: toScreenX(e.x) - spr.width * sc, y: GROUND_Y - spr.height * sc, w: spr.width * sc, h: spr.height * sc };
   }
 
+  /** Hücum day: pick how the army marches (Kalkan Duvarı / Yıldırım / Kuşatma). */
+  private formationRow(ui: UiState) {
+    const g = this.game, s = g.state, x = this.ctx;
+    if (s.phase !== 'day' || !g.nightDef()?.assault || s.scenarioChoices.length || s.relicChoices.length || s.treasure) return;
+    const cur = s.formation ?? 'wall';
+    FORMATIONS.forEach((id, i) => {
+      const r = formationRect(i);
+      const on = id === cur;
+      const hov = inRect(r, ui.hoverX, ui.hoverY);
+      x.fillStyle = on ? 'rgba(60,42,12,0.9)' : hov ? 'rgba(30,22,26,0.88)' : 'rgba(16,12,18,0.72)';
+      x.beginPath(); x.roundRect(r.x, r.y, r.w, r.h, 2); x.fill();
+      x.strokeStyle = on ? U.gold : hov ? U.creamDim : 'rgba(120,100,90,0.5)'; x.lineWidth = 1;
+      x.beginPath(); x.roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 2); x.stroke();
+      diamond(x, r.x + 6, r.y + r.h / 2, 2.4, on ? U.gold : U.mute, U.ink, 0.5);
+      shadowText(x, FORMATION_DEFS[id].name, r.x + r.w / 2 + 3, r.y + 8.5, on ? U.cream : U.creamDim, font(6), 'center');
+    });
+  }
+
   // ---------- tooltips ----------
 
   private hoverInfo(ui: UiState): Info | null {
@@ -1047,6 +1067,11 @@ export class Renderer {
     const rows = this.preview();
     const pi = rows.findIndex((_, i) => inRect(previewRect(i, rows.length), hx, hy));
     if (pi >= 0) return enemyInfo(g, rows[pi]!.enemy);
+    const fi = FORMATIONS.findIndex((_, i) => inRect(formationRect(i), hx, hy));
+    if (fi >= 0 && s.phase === 'day' && g.nightDef()?.assault) {
+      const d = FORMATION_DEFS[FORMATIONS[fi]!];
+      return { title: d.name, lines: [d.text, (s.formation ?? 'wall') === FORMATIONS[fi] ? 'Ordu bu düzende yürüyecek.' : 'Tıkla: ordu bu düzende yürüsün.'], color: 'gold' };
+    }
     const syn = this.synergyRows();
     const si = syn.findIndex((_, i) => inRect(synergyRect(i), hx, hy));
     if (si >= 0) {
@@ -1186,17 +1211,28 @@ export class Renderer {
       x.font = font(6); x.textAlign = 'center'; x.fillStyle = U.cream; x.fillText('?', hx + 12, 29 + bob);
       x.font = font(7); x.textAlign = 'left'; x.fillStyle = '#2a1d1f'; x.fillText(ui.hint, hx + 19, 29.5 + bob);
     }
-    // toast
+    // toast: over the scene, or (while a chest, a shop or a choice fills the scene) in the deck's middle
     if (this.fx.toast.age < 2.5 && this.fx.toast.text) {
       const a = Math.min(1, 2.5 - this.fx.toast.age, this.fx.toast.age * 8);
       x.globalAlpha = a;
-      const ty = s.phase !== 'day' ? 62 : ui.forgeOpen ? 140 - 122 : s.relicChoices.length ? 2 : 62;
-      x.font = font(8);
-      const w = Math.max(140, x.measureText(this.fx.toast.text).width + 40);
-      ribbon(x, { x: W / 2 - w / 2, y: ty, w, h: 17 });
-      diamond(x, W / 2 - w / 2 + 12, ty + 8.5, 2.4, U.red);
-      diamond(x, W / 2 + w / 2 - 12, ty + 8.5, 2.4, U.red);
-      shadowText(x, this.fx.toast.text, W / 2, ty + 12, U.cream, font(8), 'center');
+      const modal = s.phase === 'day' && (ui.forgeOpen || !!s.relicChoices.length || !!s.treasure || !!s.scenarioChoices.length
+        || !!s.buildingChoices.length || !!s.oddChoice || !!s.promotion);
+      if (modal) {
+        const r = { x: 180, y: 192, w: 144, h: 44 };
+        panel(x, r);
+        diamond(x, r.x + r.w / 2, r.y + 1, 2.6, U.red, U.ink, 0.6);
+        x.font = font(8);
+        const lines = Math.min(3, Math.ceil(x.measureText(this.fx.toast.text).width / (r.w - 20)));
+        drawWrap(x, this.fx.toast.text, r.x + r.w / 2, r.y + 25 - (lines - 1) * 5, r.w - 14, 10, U.cream, 8);
+      } else {
+        const ty = 62;
+        x.font = font(8);
+        const w = Math.max(140, x.measureText(this.fx.toast.text).width + 40);
+        ribbon(x, { x: W / 2 - w / 2, y: ty, w, h: 17 });
+        diamond(x, W / 2 - w / 2 + 12, ty + 8.5, 2.4, U.red);
+        diamond(x, W / 2 + w / 2 - 12, ty + 8.5, 2.4, U.red);
+        shadowText(x, this.fx.toast.text, W / 2, ty + 12, U.cream, font(8), 'center');
+      }
       x.globalAlpha = 1;
     }
     this.tooltip(ui);

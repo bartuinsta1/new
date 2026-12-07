@@ -139,9 +139,9 @@ parlar, gerisi kararır, oyuncu istenen hamleyi yapmadan geçilmez.
    röliğiyle gelir. Ayrıntı: `docs/10-v2-tasarim.md` bölüm 5.
 7. ~~Final: Çarkın Efendisi, zincirler, son, sonsuz mod~~ (v27). Ayrıntı: `docs/10-v2-tasarim.md` bölüm 1.
 8. Küçük eksikler:
-   - Hücum ödülü ve dalga sırası.
-   - Kara Karakol'un karanlığı.
-   - Sandıkla üst üste binen bildirimler.
-   - Baca dumanı.
+   - ~~Hücum ödülü ve dalga sırası.~~ (v28)
+   - ~~Kara Karakol'un karanlığı.~~ (v28)
+   - ~~Sandıkla üst üste binen bildirimler.~~ (v28)
+   - ~~Baca dumanı.~~ (v28)
 9. Tiny Swords'tan ilhamla arayüz ve savaş efektleri (kendi tarzımızda yeniden çizilmiş).
 10. Işık, grunge ve gölge geçişi; ses.

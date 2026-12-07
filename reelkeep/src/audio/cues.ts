@@ -31,6 +31,8 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'piggyChanged': return null;
     case 'lordAwakes': return 'bossHorn';
     case 'lordLocked': return null;
+    case 'formationSet': return 'place';
+    case 'fortSpoils': return null;
     case 'lordChainBroken': return 'gateBroken';
     case 'dieStolen': return 'curse';
     case 'lordSpun': return 'jackpot';

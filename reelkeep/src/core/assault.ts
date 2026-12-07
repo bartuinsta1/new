@@ -12,7 +12,7 @@ import type { EventBus } from './events';
 import type { Registry } from './registry';
 import type { Modifiers } from './relics';
 import { synergy } from './synergy';
-import type { EnemyInstance, NightDef, RunState, UnitInstance } from './types';
+import type { EnemyInstance, Formation, NightDef, RunState, UnitInstance } from './types';
 import { effectiveStats, gearOf, wornDef, zoneAura } from './units';
 
 const DT = 1 / TICKS_PER_SECOND;
@@ -25,6 +25,13 @@ const SALLY = 60;
 export const MARCH_FROM = 176;
 export const ASSAULT_SECONDS = 100;
 const MARCH_SPEED = 11;
+
+/** The day's march order: what each formation trades. */
+export const FORMATION_DEFS: Record<Formation, { name: string; text: string; march: number; atk: number; taken: number; fort: number }> = {
+  wall: { name: 'Kalkan Duvarı', text: 'Kalkanlar önde, oklar arkada. Dengeli yürüyüş.', march: 1, atk: 1, taken: 1, fort: 1 },
+  storm: { name: 'Yıldırım Hücumu', text: 'Koşarak gider, sert vurur (+%20); ama darbeler de sert gelir (+%25).', march: 1.6, atk: 1.2, taken: 1.25, fort: 1 },
+  siege: { name: 'Kuşatma Düzeni', text: 'Yavaş yürür, kapıya %60 fazla vurur; muhafızlara %20 az.', march: 0.75, atk: 0.8, taken: 1, fort: 1.6 },
+};
 
 const dist2 = (x1: number, z1: number, x2: number, z2: number) => Math.hypot(x1 - x2, (z1 - z2) * LANE_W);
 
@@ -61,12 +68,13 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
   const b = reg.content.balance;
   const a = s.assault!;
   const syn = synergy(s.units, reg);
+  const f = FORMATION_DEFS[s.formation ?? 'wall'];
   s.tick++;
   a.ticksLeft--;
 
   const hurtUnit = (u: UnitInstance, dmg: number) => {
     if (!u.alive) return;
-    u.hp -= dmg;
+    u.hp -= dmg * f.taken;
     if (u.hp <= 0 && syn.kutsal >= 3 && !u.revived && (reg.unit(u.def).tags ?? []).includes('kutsal')) {
       u.revived = true;
       u.hp = Math.round(effectiveStats(wornDef(reg, u, syn), u.tier, u.slot, b, m, u, s.curse).maxHp / 2);
@@ -114,14 +122,14 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     if (!targets.length && !fortInReach && def.role !== 'support') {
       const blocked = living().some((e) => e.x <= u.x! && u.x! - e.x < (isMelee ? reach - 1 : 4));
       const limit = isMelee ? FORT_X + reach - 2 : front + 10;
-      if (!blocked && u.x! > limit) u.x = Math.max(limit, u.x! - MARCH_SPEED * DT * (def.id === 'rider' ? 1.5 : 1));
+      if (!blocked && u.x! > limit) u.x = Math.max(limit, u.x! - MARCH_SPEED * f.march * DT * (def.id === 'rider' ? 1.5 : 1));
     }
     if (def.role === 'support') { u.x = Math.max(front + 8, Math.min(u.x!, front + 14)); continue; }
     if (u.cd > 0) u.cd--;
     if (u.cd > 0) continue;
     let acted = false;
     if (def.role === 'healer') {
-      if (u.x! > front + 18) u.x = Math.max(front + 18, u.x! - MARCH_SPEED * DT);
+      if (u.x! > front + 18) u.x = Math.max(front + 18, u.x! - MARCH_SPEED * f.march * DT);
       const t = army().map((o) => ({ o, max: effectiveStats(wornDef(reg, o, syn), o.tier, o.slot, b, m, o, s.curse).maxHp }))
         .filter(({ o, max }) => o.hp < max || o.poison).sort((p, q) => p.o.hp / p.max - q.o.hp / q.max)[0];
       if (t) {
@@ -136,7 +144,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
         : def.pierce ? targets.slice(0, def.pierce) : [target];
       for (const e of hits) {
         const edef = reg.enemy(e.def);
-        let dmg = Math.max(1, atk - (edef.armor ?? 0));
+        let dmg = Math.max(1, Math.round(atk * f.atk) - (edef.armor ?? 0));
         if (edef.phantom && def.role === 'ranged' && !def.holy) dmg = 0;
         const was = e.hp > 0;
         e.hp -= dmg;
@@ -149,7 +157,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
       acted = true;
     } else if (fortInReach) {
       // stone and fire break gates best
-      const dmg = Math.round(atk * (def.role === 'splash' ? 1.6 : 1));
+      const dmg = Math.round(atk * f.fort * (def.role === 'splash' ? 1.6 : 1));
       a.fortHp = Math.max(0, a.fortHp - dmg);
       bus.emit({ type: 'fortHit', uid: u.uid, damage: dmg, fortHp: a.fortHp });
       acted = true;

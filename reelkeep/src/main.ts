@@ -11,12 +11,13 @@ import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
 import { DIFFICULTIES, DIFFICULTY_ORDER, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
-import { Game, type BugReport } from './core/game';
+import { FORMATIONS, Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
   relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
+  formationRect,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
@@ -424,6 +425,10 @@ canvas.addEventListener('click', (e) => {
     return;
   }
   if (s.phase === 'day' && s.relicChoices.length && inRect(BTN_KOR_REROLL, p.x, p.y)) return void game.dispatch({ type: 'korReroll' });
+  if (s.phase === 'day' && game.nightDef()?.assault && !s.scenarioChoices.length && !s.relicChoices.length && !s.treasure) {
+    const fi = FORMATIONS.findIndex((_, k) => inRect(formationRect(k), p.x, p.y));
+    if (fi >= 0) return void game.dispatch({ type: 'formation', id: FORMATIONS[fi]! });
+  }
   if (s.phase === 'day' && s.relicChoices.length && p.y < SCENE_H) {
     const j = s.relicChoices.findIndex((_, k) => inRect(relicCardRect(k), p.x, p.y));
     if (j >= 0) game.dispatch({ type: 'chooseRelic', index: j });

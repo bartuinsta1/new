@@ -153,6 +153,7 @@ export class Fx {
     });
     bus.on('commandRejected', (e) => this.say(e.error));
     bus.on('assaultStarted', () => this.flashScreen('#c9a227', `${game.nightDef()?.name ?? 'Hücum'}!`));
+    bus.on('fortSpoils', () => this.say('Lordun hazine odası açıldı: bir rölik seç.'));
     bus.on('fortFallen', (e) => this.flashScreen('#f2d45c', `Karakol düştü! Hazine +${e.treasury} altın`));
     bus.on('assaultFailed', (e) => this.flashScreen('#c94a3a', e.captured.length ? `Geri çekildik. ${e.captured.length} asker esir düştü.` : 'Geri çekildik.'));
     bus.on('treasureTaken', (e) => {

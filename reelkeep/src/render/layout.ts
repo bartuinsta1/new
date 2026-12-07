@@ -25,6 +25,8 @@ export const inheritRect = (j: number): Rect => ({ x: W / 2 + 34 + j * 30, y: 18
 export const BTN_DIE: Rect = { x: 438, y: 168, w: 34, h: 30 };
 /** Double-or-nothing plate: floats just above the reel after a paying spin. */
 export const BTN_GAMBLE: Rect = { x: 6, y: 139, w: 96, h: 19 };
+/** Hücum day: the three march orders, top centre of the scene. */
+export const formationRect = (i: number): Rect => ({ x: W / 2 - 108 + i * 73, y: 36, w: 70, h: 12 });
 export const BTN_NIGHT: Rect = { x: 336, y: 202, w: 136, h: 30 };
 export const BTN_SPEED: Rect = { x: 336, y: 236, w: 44, h: 26 };
 export const BTN_SELL: Rect = { x: 382, y: 236, w: 44, h: 26 };

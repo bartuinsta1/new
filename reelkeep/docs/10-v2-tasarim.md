@@ -147,7 +147,15 @@ geceleriyle geçer; perdenin ortasında ordu bölge efendisinin kalesine **Hücu
 - **Kaybedersen:** düşen askerler esir düşer (kalıcı gider), kral 4 can kaybeder ama son canına
   inmez: "Çark izin vermedi." Kral yine ölemedi.
 - **Ölçüm:** bot hücumların ~%95 / %85 / %77'sini kazanıyor; koşu kazanma oranı ~%30.
-- **Sonra:** hazineden rölik, dalga sırası kurma, köye ganimet.
+- **Kale hazinesi (v28):** kale düşünce ertesi şafak lordun hazine odasından bir rölik seçilir
+  (perde I sıradan, II nadir, III efsane derecesi); sandıktan önce gelir.
+- **Yürüyüş düzeni (v28):** Hücum gününde sahnenin üstünde üç düzen seçilir, seçim sonraki
+  kalelere de taşınır:
+  - *Kalkan Duvarı:* eski dengeli yürüyüş.
+  - *Yıldırım Hücumu:* 1.6× hızlı yürür, +%20 vurur, +%25 hasar alır.
+  - *Kuşatma Düzeni:* 0.75× yürür, kapıya +%60, muhafızlara −%20 vurur.
+  - Bot ölçümü (100 koşu): kale düşürme %86 / %84 / %88, koşu kazanma %40 / %39 / %44.
+- **Sonra:** köye ganimet.
 
 Eski fikir notu:
 
@@ -399,6 +407,6 @@ gelmeli. Boss gecesi zayıf kurulumları elemeli. Bunu bot oyunlarıyla ölçeri
 5. **Hükümdarlar:** seçim ekranı, 6 hükümdar, kilitler.
 6. **Final:** zincirler, Çarkın Efendisi perdesi, epilog, sonsuz mod.
 7. **Cila:** ses, son efektler, Steam (masaüstü sürüm, başarımlar, kayıt).
-8. ✅ **Sefer / Hücum** (0c): ilk hali yapıldı; rölik ödülü ve dalga sırası sonra.
+8. ✅ **Sefer / Hücum** (0c): yapıldı; kale hazinesinden rölik ve yürüyüş düzeni v28'de eklendi.
 
 ✅ Ara adım (0b): Savaş 2.0, 31 düşman, Pazar ve adil zorluk.

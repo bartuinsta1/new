@@ -45,4 +45,39 @@ describe('Hücum', () => {
     expect(g.state.kingHp).toBe(1);
     expect(g.state.phase).toBe('day');
   });
+
+  it('a fallen fort opens its strongroom: a relic choice at dawn, before the chest', () => {
+    const g = new Game(2, contentWith({ startGold: 300, startingPool: { shield: 3, bow: 3 } }, { nights: fort(80) }));
+    army(g);
+    let spoils = -1;
+    g.bus.on('fortSpoils', (e) => { spoils = e.grade; });
+    g.dispatch({ type: 'startNight' });
+    run(g);
+    expect(spoils).toBe(0);
+    expect(g.state.relicChoices.length).toBeGreaterThan(0);
+    expect(g.state.fortSpoils).toBeUndefined();
+    expect(g.dispatch({ type: 'takeTreasure', index: 0 }).ok).toBe(false);
+    expect(g.dispatch({ type: 'chooseRelic', index: 0 }).ok).toBe(true);
+    expect(g.dispatch({ type: 'takeTreasure', index: 0 }).ok).toBe(true);
+  });
+
+  it('the march order is chosen by day and changes how the army fights', () => {
+    const play = (f?: 'wall' | 'storm' | 'siege') => {
+      const g = new Game(2, contentWith({ startGold: 300, startingPool: { shield: 3, bow: 3 } }, { nights: fort(1e7) }));
+      army(g);
+      if (f) expect(g.dispatch({ type: 'formation', id: f }).ok).toBe(true);
+      let hit = 0, ticks = 0;
+      g.bus.on('fortHit', (e) => { hit += e.damage; });
+      g.dispatch({ type: 'startNight' });
+      for (; ticks < 3000 && g.state.phase === 'night' && !hit; ticks++) g.dispatch({ type: 'advance', ticks: 1 });
+      return { g, ticks };
+    };
+    const wall = play(), storm = play('storm');
+    expect(storm.g.state.formation).toBe('storm');
+    expect(storm.ticks).toBeLessThan(wall.ticks); // they run
+    const g = new Game(1, contentWith({ startGold: 300 }, { nights: fort(80) }));
+    expect(g.dispatch({ type: 'formation', id: 'nope' as never }).ok).toBe(false);
+    g.dispatch({ type: 'startNight' });
+    expect(g.dispatch({ type: 'formation', id: 'siege' }).ok).toBe(false); // not at night
+  });
 });

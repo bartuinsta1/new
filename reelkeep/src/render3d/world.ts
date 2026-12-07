@@ -766,6 +766,8 @@ export class World3D {
   }
 
   private villageSpots: THREE.Vector3[] = [];
+  /** Kit house chimney tops (model space, found in the meshes; house_c has none). */
+  private static CHIMNEY: Record<string, THREE.Vector3 | undefined> = { a: new THREE.Vector3(0.55, 2.95, -0.3), b: new THREE.Vector3(-0.5, 3.25, -0.3) };
 
   /** Houses follow their hp (a new one pops in); buildings stand where they were built, in build order. */
   private updateVillage() {
@@ -845,7 +847,7 @@ export class World3D {
         put('black_banner', cx - 3.0 * M, wallZ, { y: 3.5 * M });
       }
       // the fort's own material: an emissive floor keeps its dark timber/stone readable at night
-      const fill = pre === 'plague' ? '#2c3a2a' : pre === 'black' ? '#3a2a36' : '#4a3020';
+      const fill = pre === 'plague' ? '#2c3a2a' : pre === 'black' ? '#34343f' : '#4a3020';
       const mats = new Map<THREE.Material, THREE.MeshToonMaterial>();
       g.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -864,6 +866,15 @@ export class World3D {
       lamp.intensity = 0;
       this.scene.add(lamp);
       this.fortLamps[pre] = lamp;
+      if (pre === 'black') {
+        // the iron fort drowns in its own red glow: a cold moon fill picks out its stone and spikes
+        const moon = new THREE.PointLight('#a8b8ff', 650, 190, 1.6);
+        moon.position.set(cx - 2.5 * M, 110, ENEMY_Z + 90);
+        moon.userData.base = moon.intensity;
+        moon.intensity = 0;
+        this.scene.add(moon);
+        this.fortLamps['black_moon'] = moon;
+      }
       f.add(g);
       this.fortThemes[pre] = g;
     }
@@ -1084,7 +1095,7 @@ export class World3D {
     const coming = s.phase === 'day' && !!this.game.nightDef()?.assault;
     const show = !!s.assault || coming || this.fortFall >= 0;
     f.visible = show;
-    for (const [k, l] of Object.entries(this.fortLamps)) l.intensity = show && k === this.fortLook ? (l.userData.base as number) : 0;
+    for (const [k, l] of Object.entries(this.fortLamps)) l.intensity = show && k.split('_')[0] === this.fortLook ? (l.userData.base as number) : 0;
     if (!show) return;
     if (this.fortFall < 0) this.fortLook = ['raider', 'plague', 'black'][Math.min(2, Math.max(0, (this.game.nightDef()?.act ?? 1) - 1))]!;
     for (const [k, g] of Object.entries(this.fortThemes)) g.visible = k === this.fortLook;
@@ -2298,10 +2309,18 @@ export class World3D {
     });
     this.smokeTimer -= dt;
     if (this.smokeTimer <= 0 && this.village) {
-      this.smokeTimer = 0.35;
-      const live = this.village.chimneys.filter((c) => c.owner.visible && c.owner.scale.y > 0.5);
-      const c = live[Math.floor(Math.random() * live.length)];
-      if (c) this.burst(c.owner.localToWorld(c.at.clone()), ['#b8b0b8', '#8a8090', '#d8d0d8'], 1, { speed: 3, grav: -9, size: 3.2, life: 2.6, drag: 0.6 });
+      this.smokeTimer = 0.5;
+      const live: { at: THREE.Vector3; owner: THREE.Object3D; dark?: boolean }[] = this.village.chimneys.filter((c) => c.owner.visible && c.owner.scale.y > 0.5);
+      // Blender houses: intact ones smoke from the chimney, scorched ones smoulder from the roof
+      this.kitHouses.forEach((looks, i) => {
+        const at = World3D.CHIMNEY[['a', 'b', 'c'][i % 3]!];
+        if (looks[2]!.visible && at) live.push({ at, owner: looks[2]! });
+        else if (looks[1]!.visible) live.push({ at: new THREE.Vector3(0, 2.2, 0), owner: looks[1]!, dark: true });
+      });
+      for (const c of live) {
+        if (Math.random() < 0.3) continue;
+        this.burst(c.owner.localToWorld(c.at.clone()), c.dark ? ['#3a3238', '#2a2428', '#4a4048'] : ['#b0a8b4', '#8a8094', '#d0c8d4'], 1, { speed: 3, grav: -10, size: c.dark ? 30 : 24, life: 3.4, drag: 0.6 });
+      }
     }
     // candle flames: always lit, brighter after dusk, each flickering on its own
     this.kit?.glows.forEach((m, i) => m.color.copy((m.userData.base as THREE.Color | undefined) ?? WARM_GLOW).multiplyScalar((0.55 + 0.45 * k) * (0.85 + 0.15 * Math.sin(this.now * (9 + (i % 3)) + i * 1.7))));

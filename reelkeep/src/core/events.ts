@@ -2,7 +2,7 @@
 // and tests listen. Listeners never change game state — they only react.
 
 import type { Rune, Tumble } from './reel';
-import type { EdictId, EnemyId, Phase, RelicId, Slot, SymbolId, UnitId } from './types';
+import type { EdictId, EnemyId, Formation, Phase, RelicId, Slot, SymbolId, UnitId } from './types';
 
 export type GameEvent =
   | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean; fate?: SymbolId; sealed: number[]; runes: Rune[]; tumbles: Tumble[]; storm: boolean }
@@ -55,6 +55,8 @@ export type GameEvent =
   | { type: 'assaultStarted'; fortHp: number }
   | { type: 'fortHit'; uid: number; damage: number; fortHp: number }
   | { type: 'fortFallen'; treasury: number }
+  | { type: 'fortSpoils'; grade: number }
+  | { type: 'formationSet'; formation: Formation }
   | { type: 'assaultFailed'; captured: number[]; kingDamage: number }
   | { type: 'kingDefied' }
   | { type: 'enemyExploded'; eid: number; x: number; z: number; radius: number }

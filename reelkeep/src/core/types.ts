@@ -673,7 +673,13 @@ export interface RunState {
   stats: RunStats;
   /** Hücum in progress: the fort's gate and the time left */
   assault?: { fortHp: number; fortMax: number; ticksLeft: number } | null;
+  /** How the army marches on a Hücum (chosen by day; kept between forts). */
+  formation?: Formation;
+  /** A fallen fort's treasury holds a relic: offered at the next dawn (grade). */
+  fortSpoils?: number;
 }
+
+export type Formation = 'wall' | 'storm' | 'siege';
 
 // ---------- commands (the only way to change state) ----------
 
@@ -704,6 +710,7 @@ export type Command =
   | { type: 'nudge'; col: number }
   | { type: 'buyGear'; id: string }
   | { type: 'sellGear'; id: string }
-  | { type: 'korReroll' };
+  | { type: 'korReroll' }
+  | { type: 'formation'; id: Formation };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };

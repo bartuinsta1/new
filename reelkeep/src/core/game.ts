@@ -18,7 +18,7 @@ import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, typ
 import { Rng } from './rng';
 import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
-import type { Command, CommandResult, Content, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
+import type { Command, CommandResult, Content, Formation, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf } from './units';
 
@@ -484,6 +484,13 @@ export class Game {
         delete s.armyGear[cmd.id];
         this.addKor(refund, 'sell');
         this.bus.emit({ type: 'gearSold', id: cmd.id, refund });
+        return OK;
+      }
+      case 'formation': {
+        if (s.phase !== 'day') return fail('Düzen gündüz kurulur.');
+        if (!FORMATIONS.includes(cmd.id)) return fail('Böyle bir düzen yok.');
+        s.formation = cmd.id;
+        this.bus.emit({ type: 'formationSet', formation: cmd.id });
         return OK;
       }
       case 'korReroll': {
@@ -1110,6 +1117,8 @@ export class Game {
       this.bus.emit({ type: 'fortFallen', treasury: night.assault!.treasury });
       this.addGold(night.assault!.treasury, 'treasury');
       this.addKor(this.balance.korAssault, 'assault');
+      // the lord's own strongroom: a relic, finer the deeper the campaign
+      s.fortSpoils = Math.max(0, Math.min(2, (night.act ?? 1) - 1));
     } else {
       // the king charges in to die gloriously; the Reel will not allow it
       const captured = s.units.filter((u) => u.slot !== 'bench' && !u.alive).map((u) => u.uid);
@@ -1271,6 +1280,11 @@ export class Game {
       s.treasure = { reels: [], golden: chest === 'golden', rerolls: 0 };
       this.rollTreasureReels(s.treasure, false);
     }
+    if (s.fortSpoils !== undefined) {
+      if (!s.relicChoices.length) this.offerRelics(s.fortSpoils);
+      if (s.relicChoices.length) this.bus.emit({ type: 'fortSpoils', grade: s.fortSpoils });
+      s.fortSpoils = undefined;
+    }
     if (this.nightDef()?.lordLocks && s.lordChains === undefined) {
       s.lordChains = FINAL_CHAINS;
       this.bus.emit({ type: 'lordAwakes', chains: FINAL_CHAINS });
@@ -1352,6 +1366,7 @@ const STORM_RETRIGGERS = 2;
 const GAMBLE_MAX = 3;
 /** The Lord of the Reel's chains, and the win size that breaks one. */
 export const FINAL_CHAINS = 5;
+export const FORMATIONS: Formation[] = ['wall', 'storm', 'siege'];
 export const FINAL_BREAK_AT = 10;
 function fail(error: string): CommandResult {
   return { ok: false, error };
