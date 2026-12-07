@@ -116,6 +116,12 @@ Her 6 ayda bir, önceki 18 ayın en iyi ayarı seçilip sonraki 6 ayda kullanıl
 
 Yorum: Sistemin kazancının neredeyse tamamı **alt coin boğa dönemlerinde (özellikle 2024) kırılım long'larından** geliyor. Diğer zamanlarda yatay/eksi. Bu bir "aylık maaş" sistemi değil, **boğa piyasası yakalayıcısı**. Ayların yarısı zararlı; son 2 yılda walk-forward toplamı eksi.
 
+## Gün 2, tur 4 (7 Ara 21:31 TR) — kırılıma "genişlik" filtresi (`research/breadth.py`)
+Fikir: kırılım long'u sadece coinlerin çoğu 50g ortalamasının üstündeyken çalıştır. Eşik 2022–24'te seçilecekti, 2025–26'da denenecekti.
+- Sonuç: **işe yaramadı.** Hiçbir eşik filtresizden belirgin iyi değil (seçim döneminde filtresiz +55,7R en iyilerden; 2025–26'da filtresiz +80,5R en iyi). Yüksek eşikler zararlı ay sayısını biraz azaltıyor (18/35 → 12/35) ama kazancı da kesiyor.
+- Neden: kırılım zaten kendi kendini filtreliyor — düşüş piyasasında az sinyal üretiyor.
+- Şu anki genişlik **%12** (coinlerin sadece %12'si 50g ortalamasının üstünde) → piyasa zayıf, kırılım sinyali beklenmez.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
@@ -123,3 +129,4 @@ Yorum: Sistemin kazancının neredeyse tamamı **alt coin boğa dönemlerinde (�
 - 7 Ara 03:31: yeni sinyal yok. Açık: MEME +0,28R, CKB +0,48R → anlık +2,28 $.
 - 7 Ara 09:31: CKB short **stop** (−1,01R, −3,04 $; fiyat %15 sıçradı). Pazartesi sinyali: haftalık tersine SHORT → STRK, ALGO, ZEC, PEPE açıldı. MEME açık +0,19R. Defter: kapalı −3,04 $, açık +0,39 $.
 - 7 Ara 15:31: STRK short **stop** (−3,04 $). Açık: MEME +0,60R, ALGO +0,40R, ZEC −0,12R, PEPE −0,11R. Defter: kapalı **−6,08 $**, açık +2,32 $. (Düzeltme: açık pozisyonlu coin hacim filtresinden düşse de izleniyor.)
+- 7 Ara 21:31: yeni: STRK short (sönen pompa, 0,05489). Açık 5 işlem anlık **+4,90 $** (MEME +0,78R, ALGO +0,64R, ZEC +0,30R, PEPE −0,07R). Kapalı −6,08 $ → net **−1,18 $**.
