@@ -34,7 +34,7 @@ Dikkat: coin evreni bugünkü hacme göre (hayatta kalma yanlılığı). Kırıl
 
 ## Plan (Gün 2–3)
 1. ✅ 5 yıllık veri indi; seçilen ayarlar görülmemiş 2022–24'te test edildi (yukarıda).
-2. Kayan pencereli (walk-forward) ayar seçimi — 5 yıllık veriyle.
+2. ✅ Kayan pencereli (walk-forward) ayar seçimi — 5 yıllık veriyle.
 2b. ✅ Short'lara piyasa rejimi filtresi (örn. sadece BTC 50g ortalamanın altındayken) — 2022–24 çöküşü düzeliyor mu? Eğitimde seç, görülmemişte dene.
 2c. Long portföyde aylık dalgalanmayı azaltma (risk bölüştürme, korku dibi ağırlığı).
 3. ✅ Pozisyon limitleri (tur 1).
@@ -107,9 +107,19 @@ Long'lar (kırılım, trend, korku dibi) + BTC 30g<0 filtreli short'lar (sönen 
 
 **Ortalama ayda 30.000 TL ≈ 42.500 $ (~2,2 M TL) sermaye.** Ayların ~%38'i zararlı.
 
+## Gün 2, tur 3 (7 Ara 15:31 TR) — walk-forward, 5 yıl (`research/walkforward.py`)
+Her 6 ayda bir, önceki 18 ayın en iyi ayarı seçilip sonraki 6 ayda kullanıldı → her işlem gerçekten görülmemiş veride. Limitsiz (pozisyon tavanı yok). 2023-06 → 2026-12, 43 ay.
+
+- Toplam: 1.351 işlem. Aile bazında: kırılım **+228,7R**, korku dibi +38,7R, trend +10R, haftalık tersine* +8,4R, sönen pompa* +3,3R (çoğu pencerede eğitimde kârlı ayar yok → çalışmadı).
+- Yıllık: 2023 **+80,6R**, 2024 **+228,9R**, 2025 **−2,6R**, 2026 **−17,9R**.
+- Aylık: ortanca **+0,1R**, ortalama +6,7R, en kötü −32,7R, zararlı ay **21/43**.
+
+Yorum: Sistemin kazancının neredeyse tamamı **alt coin boğa dönemlerinde (özellikle 2024) kırılım long'larından** geliyor. Diğer zamanlarda yatay/eksi. Bu bir "aylık maaş" sistemi değil, **boğa piyasası yakalayıcısı**. Ayların yarısı zararlı; son 2 yılda walk-forward toplamı eksi.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
 - 6 Ara 22:40: yeni sinyal yok. Açık: MEME +0,31R, CKB +0,11R → anlık +1,26 $. (Elle açılan 5 işlem kapandı: +0,07 $.)
 - 7 Ara 03:31: yeni sinyal yok. Açık: MEME +0,28R, CKB +0,48R → anlık +2,28 $.
 - 7 Ara 09:31: CKB short **stop** (−1,01R, −3,04 $; fiyat %15 sıçradı). Pazartesi sinyali: haftalık tersine SHORT → STRK, ALGO, ZEC, PEPE açıldı. MEME açık +0,19R. Defter: kapalı −3,04 $, açık +0,39 $.
+- 7 Ara 15:31: STRK short **stop** (−3,04 $). Açık: MEME +0,60R, ALGO +0,40R, ZEC −0,12R, PEPE −0,11R. Defter: kapalı **−6,08 $**, açık +2,32 $. (Düzeltme: açık pozisyonlu coin hacim filtresinden düşse de izleniyor.)

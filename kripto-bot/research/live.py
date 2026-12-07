@@ -46,7 +46,11 @@ def refresh():
                 and not (b.endswith("B") and (len(b) >= 4 or b == "MUB") and b != "BNB"))   # NVDAB, SOXLB… hisse token'ları
     tk = [x for x in _get(f"{API}/ticker/24hr") if x["symbol"].endswith("USDT") and ok(x["symbol"][:-4])
           and float(x["quoteVolume"]) > 5e6]
-    universe = sorted({x["symbol"] for x in tk} | {"BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"})
+    held = set()
+    if os.path.exists(LEDGER):
+        led = pd.read_csv(LEDGER)
+        held = set(led.loc[led.durum == "açık", "sym"])          # açık pozisyonu olan coin hacmi düşse de izlenir
+    universe = sorted({x["symbol"] for x in tk} | {"BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"} | held)
     for f in os.listdir(LIVE):
         if f[:-4] not in universe:
             os.remove(os.path.join(LIVE, f))
@@ -105,7 +109,7 @@ def scan_and_update(lookback_hours=6):
     pos = {int(v): k for k, v in enumerate(lab.IDX)}
     for k, row in led[led.durum == "açık"].iterrows():
         i = pos.get(int(row.giriş_ts))
-        if i is None:
+        if i is None or row.sym not in lab.COL:
             continue
         tr = lab.Trade(i, row.sym, 1 if row.yön == "long" else -1, float(row.sl),
                        None if pd.isna(row.tp) else float(row.tp), int(row.hz),
