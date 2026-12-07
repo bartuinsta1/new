@@ -62,4 +62,17 @@ Bu dosya her özellik bitince güncellenir. Oturum ne zaman biterse bitsin, son 
 
 ## Kontroller (özet)
 
-Boşluk: çevir · Enter: gece · F: ferman · D: demirci · 1/2/3: rölik seç · S: sat · Esc/P: duraklat · M: ses · F9: bug kaydı · (masaüstü) F11: tam ekran
+Boşluk: çevir · Enter: gece · F: ferman (gece okur, gündüz değiştirir) · E: emdir · Z: zar · K: kumar · H: nasıl oynanır · 1/2/3: seçim · S: sat · Esc/P: duraklat · M: ses · F9: bug kaydı · (masaüstü) F11: tam ekran
+
+## v32 (Aralık 2026)
+
+- **Ferman değiştirme:** gündüz ferman şeridine tıkla ya da F'ye bas. İlki 2 altın, her seferinde 2 altın daha.
+- **Emdirme ayrı tuşta:** askeri seç, EMDİR (E), sonra gücünü vereceği askere tıkla. Asker üstüne sürüklemek artık sadece seçer.
+- **Kaynaşma sınıfları:** farklı türde iki asker KAYNAŞ ile yeni bir sınıf olur. Her ikili için bir tane, 10 sınıf: Kargıcı, Ak Şövalye, Balyozcu, Bayraklı Er, Kutlu Okçu, Kor Okçusu, Gözcü, Simyacı, Kuşatma Ustası, Başrahip.
+- **Demirci binası:** tüm orduya +%12 saldırı, yakın dövüşçülere +%15 can. Kurulunca her askerin üstünde ne kazandığı yazar.
+- **Hücum geceleri ordugâhta geçer:** kale ve köy toplanır. Solda düşman kalesi, sağda çadırlar, kamp ateşi ve bizim sancak.
+- **Final perdesi:** 5 gece, içinde Zincir Kalesi'ne bir hücum var. Kendi gökyüzü var, Efendi 1,7 kat büyük.
+- **Hikâyenin sonu:** Efendi düşünce oyun biter (sonsuz mod yok), sonsöz gelir, ardından **Kâbus** (zor mod) başlar. Ayrıntı: `13-final-ve-tempo.md` (~5–6 saat).
+- **Nasıl Oynanır:** resimli 8 sayfa. İlk seferden önce bir kez açılır; sonra menüden ya da H ile.
+- **Karakterler:** daha büyük kafa, iri nokta gözler, belirgin yanak, kalın çizgi, temiz palet.
+- **Sesler:** kullanıcı finalde kendi müzik ve efektlerini ekleyecek. Şimdiki sentez sesler geçici.
