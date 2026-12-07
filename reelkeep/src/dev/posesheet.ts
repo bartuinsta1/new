@@ -9,7 +9,7 @@ import { MOODS, RIG_KEYS, rigFor, type PartTex, type Rig } from '../render/art';
 import { ACTION_DUR, attackStyle, GAIT, pose, type ActionKind, type Pose, type PuppetState, type RigKind } from '../render3d/puppet';
 import { ENEMIES, UNITS } from '../core/data/content';
 
-const HEAD_BIG = 1.16; // world.ts
+const HEAD_BIG = 1.3; // world.ts
 const q = new URLSearchParams(location.search);
 const only = q.get('only');
 const S = Number(q.get('scale') ?? 4);

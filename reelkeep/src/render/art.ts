@@ -55,14 +55,14 @@ interface Look {
 // ---- palette: worn storybook print. Earthy and muted: dirty reds, charcoal,
 // parchment, olive, dusty steel; our blue team is a slate blue so it still reads.
 const P = {
-  skin: '#e4bf9e', skinS: '#b98a6c', pale: '#ddd2bd', green: '#9aac6e',
-  steel: '#a8a7b0', steelS: '#6c6a77', dark: '#383036', black: '#262024',
-  blue: '#506889', blueS: '#35455f', cream: '#e9dcc0', creamS: '#bcab88',
-  gold: '#d8aa48', goldS: '#9f7428', red: '#a83a32', redS: '#6c2420',
-  wine: '#7a2c3a', brown: '#7a5236', brownS: '#4f3424', wood: '#8f653c', woodS: '#5e4226',
-  moss: '#5f7246', mossS: '#3e4c2f', purple: '#634c7c', purpleS: '#413255',
-  plague: '#68763f', plagueS: '#47522c', bone: '#e6dcc4', boneS: '#b6a685',
-  hair: '#5a3a28', ginger: '#a85a2e',
+  skin: '#f0cfae', skinS: '#c99a7a', pale: '#e6dccb', green: '#a3b872',
+  steel: '#b4b3bd', steelS: '#74727f', dark: '#383036', black: '#241e22',
+  blue: '#5b7aaa', blueS: '#3c5079', cream: '#f1e4c8', creamS: '#c6b28e',
+  gold: '#e2b24a', goldS: '#a67a28', red: '#bf2f37', redS: '#7a1c24',
+  wine: '#86283c', brown: '#7e5436', brownS: '#513523', wood: '#956840', woodS: '#614428',
+  moss: '#6a8048', mossS: '#435532', purple: '#6c4f8a', purpleS: '#46345e',
+  plague: '#6f7e40', plagueS: '#4b562c', bone: '#efe5ce', boneS: '#bdac8a',
+  hair: '#5a3a28', ginger: '#b05e2e',
 };
 
 const LOOKS: Record<string, Look> = {
@@ -144,7 +144,7 @@ const LOOKS: Record<string, Look> = {
 };
 
 const RES = 10; // texture pixels per world unit
-const OUT = 7;  // outline width in the 128-unit drawing space
+const OUT = 8.5;  // outline width in the 128-unit drawing space
 
 // ---------- canvas helpers ----------
 
@@ -229,10 +229,10 @@ function wear(c: HTMLCanvasElement) {
   const n = Math.round((c.width * c.height) / 45);
   for (let i = 0; i < n; i++) {
     const r = R() < 0.7 ? 1.3 : 2.4;
-    x.fillStyle = R() < 0.62 ? 'rgba(26,18,22,0.30)' : 'rgba(240,228,204,0.22)';
+    x.fillStyle = R() < 0.62 ? 'rgba(26,18,22,0.18)' : 'rgba(240,228,204,0.14)';
     x.fillRect(R() * c.width, R() * c.height, r, r);
   }
-  x.strokeStyle = 'rgba(26,18,22,0.22)';
+  x.strokeStyle = 'rgba(26,18,22,0.14)';
   x.lineWidth = 1.1;
   for (let i = 0; i < Math.round(c.width / 25); i++) {
     const x0 = R() * c.width, y0 = R() * c.height, a = R() * Math.PI, l = 5 + R() * 12;
@@ -268,7 +268,7 @@ function head(L: Look, blink: boolean, mood?: Mood): PartTex {
     // face
     const skin = L.skin;
     blob(x, ellipse(cx, cy, r, r - 2), skin, shadeOf(skin));
-    if (L.blush) { x.globalAlpha = 0.45; dot(x, cx + 34, cy + 16, 7, '#f08a8a'); dot(x, cx + 4, cy + 16, 7, '#f08a8a'); x.globalAlpha = 1; }
+    if (L.blush) { x.globalAlpha = 0.6; x.fillStyle = '#e86a78'; for (const bx of [cx - 2, cx + 48]) { x.beginPath(); x.ellipse(bx, cy + 25, 10, 6, 0, 0, 7); x.fill(); } x.globalAlpha = 1; }
     if (L.helm === 'skull') {
       // bone face with sockets and teeth
       x.fillStyle = INK; x.beginPath(); x.ellipse(cx + 18, cy, 11, 13, 0, 0, 7); x.fill();
@@ -282,7 +282,7 @@ function head(L: Look, blink: boolean, mood?: Mood): PartTex {
       case 'round':
         blob(x, (p) => { p.moveTo(cx - r - 4, cy - 2); p.bezierCurveTo(cx - r - 4, cy - r - 30, cx + r + 4, cy - r - 30, cx + r + 4, cy - 2); }, hc, shadeOf(hc));
         blob(x, rrect(cx - r - 8, cy - 10, 2 * r + 16, 13, 6), shadeOf(hc));
-        blob(x, rrect(cx + 26, cy - 8, 9, 30, 4), hc);
+        blob(x, rrect(cx + 18, cy - 8, 9, 26, 4), hc); // nasal guard between the eyes
         break;
       case 'kettle':
         blob(x, (p) => { p.moveTo(cx - r + 4, cy - 10); p.bezierCurveTo(cx - r + 4, cy - r - 30, cx + r - 4, cy - r - 30, cx + r - 4, cy - 10); }, hc, shadeOf(hc));
@@ -341,7 +341,7 @@ function head(L: Look, blink: boolean, mood?: Mood): PartTex {
 }
 
 function eyes(x: CanvasRenderingContext2D, L: Look, cx: number, cy: number, blink: boolean, inHelm: boolean, mood?: Mood) {
-  const ex = [cx + 14, cx + 38], ey = cy + 2;
+  const ex = [cx + 8, cx + 37], ey = cy + 10;
   if (L.eyes === 'none') return;
   if (L.eyes === 'glow') {
     // drawn dim here; world3d adds a bright additive copy for bloom
@@ -353,9 +353,10 @@ function eyes(x: CanvasRenderingContext2D, L: Look, cx: number, cy: number, blin
     for (const e of ex) line(x, INK, 1, e - 7, ey + 2, e + 7, ey + 2);
     return;
   }
+  // big round ink dots with one small glint: cute until they stare at you
   for (const e of ex) {
-    x.fillStyle = INK; x.beginPath(); x.ellipse(e, ey, 7, 10, 0, 0, 7); x.fill();
-    dot(x, e + 2, ey - 4, 3, '#fff');
+    x.fillStyle = INK; x.beginPath(); x.ellipse(e, ey, 9.5, 11, 0, 0, 7); x.fill();
+    dot(x, e + 3, ey - 4, 2.6, '#fff');
   }
   if (L.eyes === 'angry' && !inHelm) {
     x.lineWidth = 6; x.strokeStyle = INK;

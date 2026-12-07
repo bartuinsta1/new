@@ -139,7 +139,7 @@ const ACT_PAL: ActPalette[] = [
 ];
 
 /** Puppet heads are drawn a touch bigger than the body for a chibi read. */
-const HEAD_BIG = 1.16;
+const HEAD_BIG = 1.3;
 
 /** Merge swell: up fast with a wobble, then settle back to 1. */
 function growPulse(t: number): number {

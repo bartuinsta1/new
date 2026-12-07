@@ -163,3 +163,15 @@ Hayvan tarikatçı kadrosu alınmadı (Cult of the Lamb'e fazla yakın); karakte
 - Palet (`art.ts` → `P`): kirli kırmızı, kömür siyahı, parşömen kremi, zeytin yeşili, tozlu çelik; mavi takım arduvaz mavisi.
 - Doku (`wear`): her parçaya, yalnızca boyalı piksellere, benekli lekeler, mürekkep ve sıyrık noktaları, ince çizikler
   ve alta doğru hafif kararma. Parça başına sabit tohumlu, kare kare titremez.
+
+## v32 stil dozu: daha sevimli, daha karanlık
+
+Kullanıcının isteği karakter renk ve şekillerinde Cult of the Lamb'e biraz daha yaklaşmaktı. Kadroyu insan tuttuk: hayvan kafalı tarikatçılar o oyunun kimliği, onu almıyoruz. Yaptıklarımız:
+
+- **Kafa:** dünyada 1,16'dan 1,30 kata büyüdü (chibi oran).
+- **Gözler:** iri, yuvarlak mürekkep noktaları ve tek bir küçük parıltı. Yüze daha önden bakar, miğfer siperlerinin altında kalır.
+- **Yanaklar:** daha büyük ve daha belirgin al.
+- **Çizgi:** dış çizgi 7'den 8,5'e kalınlaştı.
+- **Palet:** daha temiz ve doygun. Kan kırmızısı `#bf2f37`, açık şeftali ten, krem, pastel mavi takım.
+- **Eskime dokusu:** yaklaşık %40 azaldı. Daha düz renk, daha "baskı" hissi.
+- **Yuvarlak miğfer:** yanak koruması gözlerin arasına burun siperi olarak taşındı.
