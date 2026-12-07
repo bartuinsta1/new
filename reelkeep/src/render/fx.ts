@@ -5,7 +5,11 @@ import type { Game } from '../core/game';
 import { toScreenX, GROUND_Y } from './layout';
 import { ReelShow } from './reelshow';
 
-export interface FloatText { x: number; y: number; text: string; color: string; age: number; life: number }
+export interface FloatText {
+  x: number; y: number; text: string; color: string; age: number; life: number;
+  /** 'pop': chunky outlined number that bounces in (hits, heals); size scales with the blow */
+  kind?: 'pop'; size?: number; vx?: number;
+}
 export interface Bolt { x1: number; y1: number; x2: number; y2: number; color: string; age: number; life: number }
 export interface Particle { x: number; y: number; vx: number; vy: number; color: string; age: number; life: number }
 
@@ -106,11 +110,11 @@ export class Fx {
       if (role === 'melee') this.lunge.set(e.uid, 0);
       const ex = toScreenX(en.x), ey = GROUND_Y - 8;
       if (role !== 'melee') this.bolts.push({ x1: from.x + 7, y1: from.y + 6, x2: ex, y2: ey, color: role === 'splash' ? '#7aa35a' : '#e8dcc0', age: 0, life: 0.15 });
-      this.text(ex, ey - 10, String(e.damage), '#e8dcc0', 0.5);
+      this.popText(ex, ey - 10, String(e.damage), '#fff4dc', e.damage);
     });
     bus.on('unitHealed', (e) => {
       const p = this.unitPos(e.target);
-      if (p) this.text(p.x + 7, p.y - 2, `+${e.amount}`, '#7aa35a', 0.6);
+      if (p) this.popText(p.x + 7, p.y - 2, `+${e.amount}`, '#9fe07a', e.amount * 0.6);
     });
     bus.on('enemyDied', (e) => this.text(150, 176, `+${e.bounty}`, '#f2d45c', 0.6));
     bus.on('enemyAttacked', (e) => {
@@ -172,6 +176,14 @@ export class Fx {
     bus.on('phaseChanged', (e) => { const lore = game.nightDef()?.lore; if (e.phase === 'day' && lore) this.say(lore); });
   }
 
+  /** A hit/heal number: bigger for bigger blows, nudged sideways so a flurry fans out. */
+  private popText(x: number, y: number, text: string, color: string, amount: number) {
+    const size = Math.min(12, 7 + Math.max(0, Math.log2(Math.max(1, amount) / 8)) * 1.6);
+    this.seed = (this.seed * 16807) % 2147483647;
+    const vx = ((this.seed % 1000) / 1000 - 0.5) * 16;
+    this.texts.push({ x, y, text, color, age: 0, life: 0.7, kind: 'pop', size, vx });
+  }
+
   private text(x: number, y: number, text: string, color: string, life: number, delay = 0) {
     this.texts.push({ x, y, text, color, age: -delay, life });
   }
@@ -203,7 +215,12 @@ export class Fx {
       for (const [k, v] of m) { if (v > 0.4) m.delete(k); else m.set(k, v + dt); }
     }
     this.phaseAge += dt;
-    for (const t of this.texts) { t.age += dt; if (t.age > 0) t.y -= dt * 14; }
+    for (const t of this.texts) {
+      t.age += dt;
+      if (t.age <= 0) continue;
+      // pops hop up and settle; plain texts drift up
+      if (t.kind === 'pop') { t.y -= dt * (t.age < 0.15 ? 60 : 8); t.x += (t.vx ?? 0) * dt; } else t.y -= dt * 14;
+    }
     this.gamble.age += dt;
     if (this.gamble.age > 0.6 && this.gamble.age - dt <= 0.6) {
       if (this.gamble.won) { this.flashScreen('#f2d45c', `KATLANDI! +${this.gamble.stake}`); this.shake = Math.max(this.shake, 0.12); }

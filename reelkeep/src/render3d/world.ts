@@ -14,7 +14,7 @@ import { KingDie } from './kingdie';
 import { KIT_SCALE, loadRuins, type RuinsKit } from './ruins';
 import { buildVillage, HOUSES, type GrowItem, type Village } from './village';
 import {
-  BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, EffectComposer, EffectPass, HueSaturationEffect,
+  BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, Effect, EffectComposer, EffectPass, HueSaturationEffect,
   NoiseEffect, RenderPass, VignetteEffect, BlendFunction,
 } from 'postprocessing';
 import type { Game } from '../core/game';
@@ -29,7 +29,7 @@ import { quip } from '../render/quips';
 import { GROUND_Y, SCENE_H, sceneZoom, slotRects, toScreenX, W, ZOOM_C } from '../render/layout';
 import { spriteCanvas } from '../render/sprites';
 import { ACTION_DUR, attackStyle, CADENCE, GAIT, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
-import { Vfx, xEyeTex } from './vfx';
+import { Vfx, type Flame, xEyeTex } from './vfx';
 import { Debris } from './debris';
 
 const ASPECT = W / SCENE_H;
@@ -469,6 +469,8 @@ export class World3D {
   private chest?: THREE.Group;
   /** Blender village: per house slot its three looks (index = hp: burnt, damaged, intact) */
   private kitHouses: THREE.Object3D[][] = [];
+  /** flames licking the roof of each damaged Blender house */
+  private houseFlames: { owner: THREE.Object3D; at: THREE.Vector3; f: Flame }[] = [];
   private houseShown: number[] = [];
   private kitBuildings = new Map<string, THREE.Object3D>();
   /** seconds since the chest landed (-1 = gone), since it was taken (-1 = still open) */
@@ -510,7 +512,9 @@ export class World3D {
     const bc = (this.bc = new BrightnessContrastEffect({ contrast: 0.08 }));
     const noise = new NoiseEffect({ blendFunction: BlendFunction.SOFT_LIGHT, premultiply: false });
     noise.blendMode.opacity.value = 0.18;
-    this.composer.addPass(new EffectPass(this.camera, this.bloom, hue, bc, vignette));
+    // saturation can push a vivid orange's blue below zero; soft-light grain then takes a root of it and the pixel turns black
+    const floor = new Effect('floor', 'void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { outputColor = max(inputColor, vec4(0.0)); }');
+    this.composer.addPass(new EffectPass(this.camera, this.bloom, hue, bc, floor, vignette));
     this.composer.addPass(new EffectPass(this.camera, this.chroma, noise));
 
     this.debris = new Debris();
@@ -752,6 +756,12 @@ export class World3D {
         return p;
       });
       this.kitHouses.push(looks);
+      for (const [fx, fy, fs] of [[-0.45, 2.1, 22], [0.4, 2.35, 16]] as const) {
+        const f = this.vfx.flame(fs * sc);
+        f.sp.visible = false;
+        this.scene.add(f.sp);
+        this.houseFlames.push({ owner: looks[1]!, at: new THREE.Vector3(fx, fy, 0.35), f });
+      }
     });
     const SPOTS: [number, number][] = [[420, -200], [215, -250], [520, -215], [578, -100], [360, -268], [486, -232], [150, -252], [588, -180], [440, -262]];
     for (const def of this.game.reg.content.relics.filter((r) => r.building)) {
@@ -1362,6 +1372,7 @@ export class World3D {
         this.later(at, () => this.shoot(cat ? 'boulder' : 'flask', this.handPos(a, cat ? 14 : 3), target, cat ? 0.55 : 0.4, cat ? 40 : 18, () => {
           this.burst(target, cat ? ['#9893ad', '#6f6a7d', '#c9b8a0'] : ['#7ad66a', '#b6ff6a', '#3f8a3a'], cat ? 22 : 18, { speed: 30, grav: cat ? 60 : 10, glow: !cat, size: cat ? 2.6 : 3 });
           this.vfx.shock(target.clone().setY(0), cat ? 9 : 6, 0.3);
+          if (cat) { this.vfx.dustRing(target.clone().setY(0.5), 7, 5); this.vfx.puff(target.clone().setY(6), 12, 'smoke', { vel: new THREE.Vector3(0, 14, 0), life: 0.8 }); }
           if (cat) this.kick = Math.max(this.kick, 0.35);
           if (en) this.hitEnemy(en, a.facing);
         }));
@@ -1409,6 +1420,7 @@ export class World3D {
       if (!a) return;
       a.dispX += toScreenX(e.dx) - toScreenX(0);
       this.burst(a.pos.clone().setY(1), ['#c9b8a0', '#8a7a68'], 8, { speed: 18, grav: 60, size: 2 });
+      this.vfx.dustRing(a.pos.clone(), 5 * a.scale / PUPPET, 3);
       this.react(a, 'fear', 0.6);
     });
     on('unitStunned', (e) => {
@@ -1421,7 +1433,7 @@ export class World3D {
       const at = this.at(toScreenX(e.x), GROUND_Y, laneZ(e.z)).setY(4);
       this.burst(at, ['#ffb03a', '#ff6a2a', '#fff2b0', '#3b2a20'], 40, { speed: 46, grav: 30, glow: true, size: 3.2 });
       this.vfx.shock(at.clone().setY(0.2), e.radius * 0.7, 0.45);
-      this.vfx.star(at, 26);
+      this.vfx.boom(at.clone().setY(8), 22);
       this.kick = Math.max(this.kick, 0.7);
       this.chromaKick = Math.max(this.chromaKick, 0.3);
     });
@@ -1463,6 +1475,7 @@ export class World3D {
       this.shoot('boulder', a.pos.clone().add(new THREE.Vector3(0, 14, 0)), to, 0.8, 50, () => {
         this.burst(to, ['#9893ad', '#6f6a7d', '#c9b8a0'], 22, { speed: 30, grav: 60, size: 2.6 });
         this.vfx.shock(to.clone().setY(0.2), 10, 0.35);
+        this.vfx.dustRing(to.clone().setY(1), 8, 5);
         this.gateKick = 1;
         this.kick = Math.max(this.kick, 0.4);
       });
@@ -1495,6 +1508,7 @@ export class World3D {
       const p = this.housePos(e.index);
       if (!p) return;
       this.burst(p.clone().setY(p.y + 20), ['#ff7a2a', '#ffb347', '#e0483a', '#3a2a2a'], 40, { speed: 35, grav: -20, size: 3.2, life: 1.6 });
+      this.vfx.boom(p.clone().setY(p.y + 16), 16);
       this.kick = Math.max(this.kick, 0.25);
     });
     on('buildingBuilt', (e) => {
@@ -1519,6 +1533,8 @@ export class World3D {
       const p = this.fortGatePos();
       this.burst(p.clone().setY(12), ['#8a5a34', '#6e4426', '#c9a477', '#f2c84b'], 60, { speed: 50, grav: 60, size: 3 });
       this.vfx.shock(p.clone().setY(0.5), 30, 0.6);
+      this.vfx.boom(p.clone().setY(14), 34);
+      for (let k = 0; k < 3; k++) this.later(0.15 + k * 0.12, () => this.vfx.dustRing(p.clone().add(new THREE.Vector3((k - 1) * 18, 1, 4)), 10, 5));
       this.kick = Math.max(this.kick, 0.9);
       for (const a of this.actors.values()) if (a.id.startsWith('u')) this.react(a, 'joy', 2, Math.random() < 0.4 ? 'star' : undefined);
       this.react(this.actors.get('king'), 'fear', 2, 'sweat');
@@ -1671,6 +1687,7 @@ export class World3D {
       const ground = a.pos.clone().add(new THREE.Vector3(a.facing * 8 * a.scale, 0, 0));
       this.vfx.shock(ground, 10 * a.scale);
       this.burst(ground.clone().setY(1), ['#8a6e52', '#c9b8a0', '#5a4a3a'], 14, { speed: 30, grav: 80, size: 2 });
+      this.vfx.dustRing(ground, 6 * a.scale / PUPPET, 4);
     } else if (style === 'bash' || style === 'ram') this.vfx.shock(a.pos.clone().add(new THREE.Vector3(a.facing * 6 * a.scale, 0, 0)), 5 * a.scale, 0.25);
     else this.vfx.slash(mid, a.facing, size, tone, 'h');
   }
@@ -1801,6 +1818,8 @@ export class World3D {
     this.vfx.splat(a.pos.clone(), (boss ? 26 : 12) * a.scale);
     this.vfx.shock(a.pos.clone(), (boss ? 14 : 6) * a.scale, 0.3);
     this.vfx.star(a.pos.clone().add(new THREE.Vector3(0, 7 * a.scale, 2)), (boss ? 26 : 13) * a.scale);
+    this.vfx.dustRing(a.pos.clone(), (boss ? 12 : 6) * a.scale / PUPPET, boss ? 7 : 4);
+    this.vfx.puff(a.pos.clone().add(new THREE.Vector3(0, 10 * a.scale / PUPPET, 2)), (boss ? 20 : 9) * a.scale / PUPPET, 'ghost', { vel: new THREE.Vector3(0, 16, 0), life: 0.9, delay: 0.1 });
     this.kick = Math.max(this.kick, boss ? 1 : 0.18);
     if (a.head) { a.head.visible = true; if (a.moodHeads) for (const m of MOODS) if (a.moodHeads[m]) a.moodHeads[m]!.visible = false; }
     if (a.bubble) { this.scene.remove(a.bubble); a.bubble.material.dispose(); a.bubble = undefined; }
@@ -1868,6 +1887,16 @@ export class World3D {
         color: new THREE.Color(color), size: 3, age: 0, life: 0.7, drag: 2.2, grav: 0, glow: true,
       });
     }
+  }
+
+  /** A foot plants (stride crosses a half cycle): kick up a little dust. Heavy feet always, light ones now and then. */
+  private footfall(a: Actor, prev: number) {
+    const gait = a.state.gait ?? 'hop';
+    if (gait === 'glide' || Math.floor(prev / Math.PI) === Math.floor((a.state.stride ?? 0) / Math.PI)) return;
+    const heavy = gait === 'trudge' || gait === 'roll' || a.scale > PUPPET * 1.3;
+    if (!heavy && Math.random() > (gait === 'scurry' ? 0.3 : 0.18)) return;
+    const s = (heavy ? 7 : 4.5) * Math.max(0.8, a.scale / PUPPET);
+    this.vfx.puff(a.pos.clone().add(new THREE.Vector3(-a.facing * 3 * a.scale / PUPPET, s * 0.3, 1)), s, 'dust', { vel: new THREE.Vector3(-a.facing * 8, 4, 0), life: 0.4 });
   }
 
   burst(at: THREE.Vector3, colors: string[], n: number, o: { speed?: number; grav?: number; glow?: boolean; size?: number; life?: number; drag?: number } = {}) {
@@ -2035,7 +2064,9 @@ export class World3D {
           const moving = Number.isFinite(prev) && Math.abs(a.dispX - prev) > dt * 2;
           a.pos.set(a.dispX, 0, laneZ(marchZ(s, u)));
           a.state.walkAmt = (a.state.walkAmt ?? 0) + ((moving ? 1 : 0) - (a.state.walkAmt ?? 0)) * (1 - Math.exp(-dt * 9));
-          a.state.stride = (a.state.stride ?? 0) + dt * Math.PI * CADENCE[a.state.gait ?? 'hop'] * (moving ? 1 : 0.4);
+          const st0 = a.state.stride ?? 0;
+          a.state.stride = st0 + dt * Math.PI * CADENCE[a.state.gait ?? 'hop'] * (moving ? 1 : 0.4);
+          if (moving) this.footfall(a, st0);
           a.state.walking = moving;
           a.state.speed = 12;
         } else {
@@ -2089,7 +2120,9 @@ export class World3D {
       a.state.speed = a.spd;
       // footsteps follow distance travelled, not wall time: no foot sliding, no phase jumps
       const gait = a.state.gait ?? 'hop';
-      a.state.stride = (a.state.stride ?? 0) + dt * Math.PI * CADENCE[gait] * Math.min(2.6, Math.max(0.6, a.spd / 22)) * (walking ? 1 : 0.4);
+      const st0 = a.state.stride ?? 0;
+      a.state.stride = st0 + dt * Math.PI * CADENCE[gait] * Math.min(2.6, Math.max(0.6, a.spd / 22)) * (walking ? 1 : 0.4);
+      if (walking) this.footfall(a, st0);
       if (e.frenzy) a.frenzy = true;
     }
     // the ruler stands before the keep all day and night
@@ -2112,7 +2145,9 @@ export class World3D {
       const mv = Math.abs(king.pos.x - prevK) > dt * 2;
       king.state.walking = mv;
       king.state.walkAmt = (king.state.walkAmt ?? 0) + ((mv ? 1 : 0) - (king.state.walkAmt ?? 0)) * (1 - Math.exp(-dt * 9));
-      king.state.stride = (king.state.stride ?? 0) + dt * Math.PI * CADENCE[king.state.gait ?? 'trudge'] * (mv ? 1 : 0.4);
+      const ks0 = king.state.stride ?? 0;
+      king.state.stride = ks0 + dt * Math.PI * CADENCE[king.state.gait ?? 'trudge'] * (mv ? 1 : 0.4);
+      if (mv) this.footfall(king, ks0);
     } else {
       king.pos.copy(this.at(446, GROUND_Y, 4));
       king.state.walking = false;
@@ -2133,6 +2168,7 @@ export class World3D {
       if (!a.seen) {
         // sold / benched / merged away: a little puff, no corpse
         this.burst(a.pos.clone().add(new THREE.Vector3(0, 6, 0)), ['#e8dcc0', '#8b8599'], 8, { speed: 14, grav: -4, size: 2.6, life: 0.5 });
+        this.vfx.puff(a.pos.clone().add(new THREE.Vector3(0, 7, 2)), 13, 'smoke', { life: 0.45 });
         this.removeActor(a);
         this.actors.delete(a.id);
       }
@@ -2307,6 +2343,12 @@ export class World3D {
       const f = 0.85 + 0.15 * Math.sin(this.now * (3 + (i % 4)) + i * 2.1);
       m.color.setRGB(0.16 + (2.8 - 0.16) * k * f, 0.12 + (1.6 - 0.12) * k * f, 0.14 + (0.5 - 0.14) * k * f);
     });
+    for (const h of this.houseFlames) {
+      h.f.sp.visible = h.owner.visible;
+      if (!h.owner.visible) continue;
+      h.f.sp.position.copy(h.owner.localToWorld(h.at.clone()));
+      this.vfx.flicker(h.f, this.now);
+    }
     this.smokeTimer -= dt;
     if (this.smokeTimer <= 0 && this.village) {
       this.smokeTimer = 0.5;

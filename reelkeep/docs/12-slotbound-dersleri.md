@@ -143,5 +143,5 @@ parlar, gerisi kararır, oyuncu istenen hamleyi yapmadan geçilmez.
    - ~~Kara Karakol'un karanlığı.~~ (v28)
    - ~~Sandıkla üst üste binen bildirimler.~~ (v28)
    - ~~Baca dumanı.~~ (v28)
-9. Tiny Swords'tan ilhamla arayüz ve savaş efektleri (kendi tarzımızda yeniden çizilmiş).
+9. ~~Tiny Swords'tan ilhamla arayüz ve savaş efektleri (kendi tarzımızda yeniden çizilmiş).~~ (v29) Ayrıntı: `docs/08-sanat-yonu.md`.
 10. Işık, grunge ve gölge geçişi; ses.

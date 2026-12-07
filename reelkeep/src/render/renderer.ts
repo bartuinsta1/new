@@ -12,12 +12,12 @@ import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import { button as drawButton, label as drawLabel, sprite as drawSprite, wrap as drawWrap, type ButtonOpts } from './draw';
 import { glyph } from './glyphs';
 import { icon, portrait } from './art';
-import type { Fx } from './fx';
+import type { FloatText, Fx } from './fx';
 import {
   pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, gearCardRect, BTN_KOR_REROLL, formationRect,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect, nudgeColAt } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
-import { blotches, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
+import { blotches, hpBar, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
 
 import { FONT, font } from './draw';
 import { dealCard, easeBack, easeOut, shownFor, slideIn } from './motion';
@@ -211,7 +211,7 @@ export class Renderer {
       if (this.world3d) {
         // the 3D puppet stands here; only its health bar is UI
         const r = this.enemyRect(e);
-        if (e.hp < e.maxHp || def.boss) this.bar(r.x, r.y - 3, r.w, e.hp / e.maxHp, def.boss ? C.G! : C.R!, def.boss ? 3 : 2);
+        if (e.hp < e.maxHp || def.boss) this.hp(`e${e.eid}`, r.x, r.y - 4, r.w, e.hp, e.maxHp, def.boss ? C.G! : C.R!, def.boss ? 3 : 2);
         continue;
       }
       const sy = GROUND_Y - spr.height * scale + bob;
@@ -267,8 +267,8 @@ export class Renderer {
     if (u.item) { const ib = u.slot === 'bench' ? [px + 14, py + 18] : [px + 8, py - 9]; x.fillStyle = 'rgba(16,12,18,0.7)'; x.beginPath(); x.arc(ib[0]! + 4, ib[1]! + 4, 5, 0, 7); x.fill(); drawSprite(x, this.game.reg.item(u.item).sprite, ib[0]!, ib[1]!, 8, 8); }
     if (this.game.state.assault && u.x !== undefined) {
       // marching: the bar follows the soldier down the road
-      if (u.alive && u.hp < st.maxHp) this.bar(toScreenX(u.x) - 6, GROUND_Y - 30, 12, u.hp / st.maxHp, C.M!);
-    } else if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.bar(px, py + 18, 12, u.hp / st.maxHp, C.M!);
+      if (u.alive && u.hp < st.maxHp) this.hp(`u${u.uid}`, toScreenX(u.x) - 7, GROUND_Y - 30, 14, u.hp, st.maxHp, C.M!);
+    } else if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.hp(`u${u.uid}`, px - 1, py + 18, 14, u.hp, st.maxHp, C.M!);
     if (ui.selected === u.uid) {
       x.strokeStyle = C.G!;
       x.strokeRect(px - 1.5, py - 3.5, 15, 21);
@@ -291,6 +291,7 @@ export class Renderer {
     x.globalAlpha = 1;
     for (const t of this.fx.texts) {
       if (t.age < 0) continue;
+      if (t.kind === 'pop') { popNumber(x, t); continue; }
       x.globalAlpha = 1 - t.age / t.life;
       this.label(t.text, t.x, t.y, t.color, 8, 'center');
     }
@@ -1368,6 +1369,24 @@ export class Renderer {
     }
   }
 
+  /** Displayed "chip" per bar key: drains toward the real value a beat after each hit. */
+  private hpLag = new Map<string, { lag: number; prev: number; hitAt: number; last: number }>();
+  private hpSweep = 0;
+
+  /** Health bar with a draining chip and a notch every 10 hp. */
+  private hp(key: string, px: number, py: number, w: number, hp: number, max: number, color: string, h = 2) {
+    const v = Math.max(0, hp / max);
+    const now = performance.now() / 1000;
+    let l = this.hpLag.get(key);
+    if (!l) this.hpLag.set(key, (l = { lag: v, prev: v, hitAt: -99, last: now }));
+    if (v < l.prev - 1e-4) l.hitAt = now;
+    if (v >= l.lag) l.lag = v;
+    else if (now - l.hitAt > 0.35) l.lag = Math.max(v, l.lag - (now - l.last) * 0.9);
+    l.prev = v; l.last = now;
+    if (now - this.hpSweep > 5) { this.hpSweep = now; for (const [k, o] of this.hpLag) if (now - o.last > 10) this.hpLag.delete(k); }
+    hpBar(this.ctx, { x: Math.round(px), y: Math.round(py), w, h }, v, l.lag, color, max >= 30 ? 10 / max : 0);
+  }
+
   private bar(px: number, py: number, w: number, ratio: number, color: string, h = 2) {
     meter(this.ctx, { x: px, y: py, w, h }, ratio, color);
   }
@@ -1375,6 +1394,26 @@ export class Renderer {
   label(text: string, px: number, py: number, color: string, size = 8, align: CanvasTextAlign = 'left') {
     drawLabel(this.ctx, text, px, py, color, size, align);
   }
+}
+
+/** Chunky storybook damage number: thick ink outline, overshoots in, then fades. */
+function popNumber(x: CanvasRenderingContext2D, t: FloatText) {
+  const u = t.age / t.life;
+  const k = t.age < 0.08 ? 0.6 + (t.age / 0.08) * 0.75 : t.age < 0.16 ? 1.35 - ((t.age - 0.08) / 0.08) * 0.35 : 1;
+  const size = (t.size ?? 8) * k;
+  x.save();
+  x.globalAlpha = u < 0.65 ? 1 : Math.max(0, 1 - (u - 0.65) / 0.35);
+  x.font = font(size);
+  x.textAlign = 'center';
+  x.lineJoin = 'round';
+  x.lineWidth = Math.max(2, size * 0.32);
+  x.strokeStyle = U.ink;
+  const px = Math.round(t.x), py = Math.round(t.y);
+  x.strokeText(t.text, px, py + 1);
+  x.strokeText(t.text, px, py);
+  x.fillStyle = t.color;
+  x.fillText(t.text, px, py);
+  x.restore();
 }
 
 const ROLE_TR: Record<string, string> = { melee: 'yakın', ranged: 'okçu', splash: 'alan', healer: 'şifacı', support: 'destek' };

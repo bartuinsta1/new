@@ -323,6 +323,32 @@ export function meter(x: CanvasRenderingContext2D, r: Rect, v: number, color: st
   x.restore();
 }
 
+/**
+ * Unit health bar: a chunky ink-framed pill with a lit top edge, a cream
+ * "chip" that drains behind the fill after a hit (`lag` >= v), and a notch
+ * every `notch` of the bar so big health pools read at a glance.
+ */
+export function hpBar(x: CanvasRenderingContext2D, r: Rect, v: number, lag: number, color: string, notch = 0) {
+  const w = r.w, h = r.h;
+  const fillW = Math.max(0, Math.round(w * Math.min(1, v)));
+  const lagW = Math.max(fillW, Math.round(w * Math.min(1, lag)));
+  x.save();
+  x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(r.x - 1, r.y + h + 1, w + 2, 1);
+  x.fillStyle = U.ink;
+  x.fillRect(r.x - 1, r.y - 1, w + 2, h + 2);
+  x.fillRect(r.x - 2, r.y, 1, h); x.fillRect(r.x + w + 1, r.y, 1, h);
+  x.fillStyle = '#2a1820'; x.fillRect(r.x, r.y, w, h);
+  if (lagW > fillW) { x.fillStyle = U.cream; x.fillRect(r.x + fillW, r.y, lagW - fillW, h); }
+  x.fillStyle = color; x.fillRect(r.x, r.y, fillW, h);
+  if (h >= 2) { x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(r.x, r.y, fillW, 1); }
+  if (h >= 3) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(r.x, r.y + h - 1, fillW, 1); }
+  if (notch > 0 && notch < 1 && w * notch >= 3) {
+    x.fillStyle = 'rgba(11,8,12,0.55)';
+    for (let k = notch; k < 0.999; k += notch) x.fillRect(r.x + Math.round(w * k), r.y, 1, h);
+  }
+  x.restore();
+}
+
 /** Red ink blotches (defeat screen backdrop). Stable for a given seed. */
 export function blotches(x: CanvasRenderingContext2D, w: number, h: number, seed = 7, color = 'rgba(150,20,36,0.35)') {
   const R = rnd(seed);

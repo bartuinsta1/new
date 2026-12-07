@@ -93,7 +93,30 @@ Tüm 2D arayüz `src/render/ui.ts` kitiyle çizilir; ekranlar yalnızca bu primi
 - Her karakterin kendi saldırısı var (`puppet.ts` → `STYLE`): mızrakçı dürter, şövalye yay çizer, kalkanlı kalkanla vurur, paladin zıplayıp yere çakar, lanetli şövalye ileri ışınlanır; akıncı baltayı tepeden indirir, koşucu iki kez hançerler, kaba kuvvet ve baron yere çakar, arbaletçi geri teper, koçbaşı geri çekilip kapıya bindirir.
 - Her saldırının bir "isabet anı" var (`IMPACT`); vuruş izi, isabet yıldızı ve hasar tam o anda çıkar.
 - İsabette iki taraf da kısa süre donar (hit-stop), kamera sarsılır. Darbe salınımı kesmez, sadece parlatır.
-- Ölümde ✕ gözler, şok halkası ve yerde şafağa kadar kalan kan lekesi (`vfx.ts`).
+- Ölümde ✕ gözler, şok halkası, yere yayılan toz halkası, yükselen mor ruh bulutu ve yerde şafağa kadar kalan kan lekesi (`vfx.ts`).
+
+## Çizgi film bulutları ve ateş (v29)
+
+Tiny Swords'un tombul toz ve patlama bulutlarından ilham aldık, ama çizim bizim: birkaç yuvarlak
+lobdan oluşan, kalın mürekkep çerçeveli, üstü aydınlık altı gölgeli bulutlar (`vfx.ts` → `puff`).
+
+- **Tonlar:** toz (krem), duman (gri), koyu duman, ateş (turuncu/sarı), ruh (mor).
+- **Adım tozu:** ayak yere bastığında (adım fazı yarım turu geçince). Ağır yürüyenler her adımda,
+  hafifler arada bir toz kaldırır; süzülenler hiç.
+- **Toz halkası:** geri savrulma, yere çakma, mancınık taşı, ölüm.
+- **Patlama (`boom`):** beyaz parlama, ateş lobları, ardından yükselen duman ve yerde toz.
+  Patlayan düşman, ev vurulması, kalenin düşüşü.
+- **Çatı alevleri:** hasarlı evlerin çatısında üç kareli titreyen alevler.
+- Dokular önceden çarpılmış alfa ile yüklenir; küçülünce kenarları siyaha kaçmaz.
+- Son işlemde doygunluk, canlı turuncunun mavi kanalını eksiye itiyordu ve gren katmanı o pikseli
+  siyaha çeviriyordu. Doygunluktan sonra renkler sıfırda kesiliyor (`floor` efekti).
+
+## Can barları ve hasar sayıları (v29)
+
+- Can barı (`ui.ts` → `hpBar`): kalın mürekkep çerçeve, aydınlık üst kenar, 30 ve üstü canda her
+  10 canda bir çentik. Vuruştan sonra krem bir "hasar izi" kısa bir an bekler, sonra erir.
+- Hasar ve şifa sayıları: kalın mürekkep çerçeveli, büyüyüp oturarak çıkan sayılar. Büyük darbe
+  daha büyük yazılır; art arda vuruşlar yana yelpazelenir.
 
 ## Yürüyüş
 
