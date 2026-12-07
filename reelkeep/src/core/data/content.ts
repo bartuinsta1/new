@@ -172,7 +172,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'shaman', name: 'Veba Rahibi', hp: 50, atk: 3, speed: 9, cooldown: 16, bounty: 3, kingDamage: 1, heal: 8, sprite: 'enemy.shaman' },
   { id: 'man_at_arms', name: 'Zırhlı Asker', hp: 70, atk: 7, speed: 9, cooldown: 12, bounty: 2, kingDamage: 2, armor: 4, sprite: 'enemy.man_at_arms' },
   { id: 'plague_mother', name: 'Veba Anası', hp: 2600, atk: 22, speed: 5, cooldown: 12, bounty: 30, kingDamage: 10, heal: 25, aura: 4, boss: true, sprite: 'enemy.plague_mother' },
-  { id: 'reel_lord', name: 'Çarkın Efendisi', hp: 2400, atk: 40, speed: 4, cooldown: 12, bounty: 0, kingDamage: 20, armor: 8, frenzyBelow: 0.35, boss: true, chainWard: 0.12,
+  { id: 'reel_lord', name: 'Çarkın Efendisi', hp: 1500, atk: 40, speed: 4, cooldown: 12, bounty: 0, kingDamage: 20, armor: 6, frenzyBelow: 0.35, boss: true, chainWard: 0.12,
     summon: { enemy: 'ghost', every: 8, count: 2, reel: ['ghost', 'harpy', 'berserker', 'assassin', 'skeleton', 'wolf'] }, sprite: 'enemy.reel_lord',
     lore: 'Hanedanın kurucusuyla anlaşmayı yapan varlık. Kendi çarkını çevirir, çıkanı sahaya salar. Her kırılmamış zinciri onu korur.' },
   { id: 'black_knight', name: 'Kara Şövalye', hp: 3800, atk: 34, speed: 6, cooldown: 10, bounty: 50, kingDamage: 15, armor: 10, frenzyBelow: 0.5, boss: true, sprite: 'enemy.black_knight' },

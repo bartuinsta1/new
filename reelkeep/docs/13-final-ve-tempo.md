@@ -38,4 +38,5 @@
 
 - Sözleşmedeki zincir sayısı (`PACT_CHAINS = 5`) toplam süreyi en çok değiştiren kol. Bir zincir ~35–45 dk demek.
 - `DIFFICULTIES.nightmare`: Kâbus'un sertliği.
+- Efendi'nin canı 2400'den 1500'e indi, zırhı 8'den 6'ya: final kazanma oranı %35, Efendi gecesi 1×'te ~90 sn.
 - `FINAL_NIGHTS`: IV. perdenin gecelerinin `hpMult` değerleri ve `lordLocks` (çarka atılan zincir hücresi sayısı).
