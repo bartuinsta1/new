@@ -164,6 +164,18 @@ v2 işlemleri, girişteki BTC 30g getirisine göre (adet · ort R):
 - Sonuç: ileriye dönük test 3 günde ağırlıkla short'lardan oluşuyor ve sistemin ana motorunu (kırılım) **hiç test etmiyor** — 3 günlük sonuç sistemin değerini göstermez.
 - Not: canlı defter eski `portfolio.CHOSEN` ayarlarıyla çalışıyor (v2 değil). Şu an BTC 30g < 0 olduğu için short filtresi zaten açık; fark sadece sönen pompa eşiklerinde.
 
+## Gün 3, tur 4 (8 Ara 21:31 TR) — nihai sistem için yıllık Monte Carlo (`research/final_mc.py`)
+Nihai aday: v2 (BTC 30g<0 filtreli short'lar) + ters-oynaklık ağırlık (sönen pompa ≤×1,5) + fonlama %0,01/8s, R başına %1,4 risk.
+Geçmiş 60 aydan 3'er aylık bloklarla 10.000 yıl üretildi.
+- Yıllık R yüzdelik (5/25/50/75/95): −8,3 / +3,6 / **+12,0** / +20,2 / +31,6 · **yılın zararla bitme olasılığı %17**.
+| Sermaye | Yıllık ortanca | Kötü yıl (%5) | Bir ayın ≥30k TL olması | 12 ayın HEPSİ ≥30k |
+|---|---|---|---|---|
+| 10.000 $ (0,51 M TL) | +86k TL | −59k TL | %20 | %0 |
+| 25.000 $ (1,28 M TL) | +214k TL | −148k TL | %44 | %0 |
+| 38.000 $ (1,94 M TL) | +326k TL | −225k TL | %48 | %0,1 |
+| 60.000 $ (3,07 M TL) | +514k TL | −356k TL | %51 | %0,1 |
+- **Kesin sonuç:** "her ay en az 30.000 TL" hiçbir sermayede olmuyor (aylık kazanç dalgalı; ayların ~%40'ı zararlı). Ulaşılabilir hedef: **yıllık ortalama** ≈ 360k TL (= ayda 30k ortalama) için ~42k $; o sermayede kötü yıl −250k TL olabilir.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
@@ -175,3 +187,4 @@ v2 işlemleri, girişteki BTC 30g getirisine göre (adet · ort R):
 - 8 Ara 03:31: yeni sinyal yok. Açık: MEME +0,72R, ALGO +0,74R, ZEC +0,37R, STRK#2 +0,16R, PEPE −0,01R → anlık **+5,94 $**. Kapalı −6,08 $ → net **−0,14 $**.
 - 8 Ara 09:31: STRK#2 short **stop** (−3,04 $). Yeni: CKB short (sönen pompa, 0,001652). Açık: MEME +0,83R, ALGO +0,66R, ZEC +0,08R, PEPE −0,01R, CKB −0,01R → anlık **+4,63 $**. Kapalı **−9,12 $** → net **−4,49 $**.
 - 8 Ara 15:31: yeni: STRK short ve ESP short (sönen pompa). Açık 7 işlem anlık **+7,30 $** (ALGO +0,91R, MEME +0,86R, CKB +0,74R, PEPE −0,22R). Kapalı −9,12 $ → net **−1,82 $**.
+- 8 Ara 21:31: yeni sinyal yok. Açık 7 işlem anlık **+11,70 $** (ALGO +1,20R, MEME +0,81R, CKB +0,74R, ESP +0,56R, STRK +0,45R, ZEC +0,39R, PEPE −0,26R). Kapalı −9,12 $ → net **+2,58 $**.
