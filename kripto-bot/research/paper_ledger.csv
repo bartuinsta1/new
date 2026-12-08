@@ -1,8 +1,9 @@
 strateji,sym,yön,giriş_ts,giriş,sl,tp,hz,trail,durum,R,çıkış_ts,neden
-sönen pompa SHORT,MEMEUSDT,short,1796572800000,0.000437,0.15,0.5,168,,açık,0.719,,
+sönen pompa SHORT,MEMEUSDT,short,1796572800000,0.000437,0.15,0.5,168,,açık,0.826,,
 sönen pompa SHORT,CKBUSDT,short,1796572800000,0.001541,0.15,0.5,168,,kapalı,-1.013,1796616000000.0,stop
 haftalık tersine SHORT,STRKUSDT,short,1796619600000,0.05916,0.15,,168,,kapalı,-1.013,1796626800000.0,stop
-haftalık tersine SHORT,ALGOUSDT,short,1796619600000,0.1251,0.15,,168,,açık,0.738,,
-haftalık tersine SHORT,ZECUSDT,short,1796619600000,786.25,0.15,,168,,açık,0.374,,
+haftalık tersine SHORT,ALGOUSDT,short,1796619600000,0.1251,0.15,,168,,açık,0.663,,
+haftalık tersine SHORT,ZECUSDT,short,1796619600000,786.25,0.15,,168,,açık,0.079,,
 haftalık tersine SHORT,PEPEUSDT,short,1796619600000,3.59e-06,0.15,,168,,açık,-0.013,,
-sönen pompa SHORT,STRKUSDT,short,1796662800000,0.05489,0.15,0.5,168,,açık,0.163,,
+sönen pompa SHORT,STRKUSDT,short,1796662800000,0.05489,0.15,0.5,168,,kapalı,-1.013,1796706000000,stop
+sönen pompa SHORT,CKBUSDT,short,1796706000000,0.001652,0.15,0.5,168,,açık,-0.013,,

@@ -38,7 +38,7 @@ Dikkat: coin evreni bugünkü hacme göre (hayatta kalma yanlılığı). Kırıl
 2b. ✅ Short'lara piyasa rejimi filtresi (örn. sadece BTC 50g ortalamanın altındayken) — 2022–24 çöküşü düzeliyor mu? Eğitimde seç, görülmemişte dene.
 2c. ✅ Long portföyde aylık dalgalanmayı azaltma (risk bölüştürme, korku dibi ağırlığı).
 3. ✅ Pozisyon limitleri (tur 1).
-4. ✅ Maliyet duyarlılığı (tur 1; fonlama ayrıca bakılacak).
+4. ✅ Maliyet duyarlılığı (tur 1) + fonlama stres testi (Gün 3 tur 2).
 5. İleriye dönük sanal test: her 6 saatte `python -m research.live`.
 6. Son gün: kurallar + sermaye/risk önerisi → onaylanırsa bota ekleme.
 
@@ -136,6 +136,18 @@ v2 portföy (5 yıl, en çok 20 açık). Ağırlıklar **2022–24'te** seçildi
 - Sermaye: aynı en büyük düşüş bütçesiyle (~%22) R başına risk %0,5 → ~%1,4'e çıkabilir → ortalama ay ≈ %2,4 → **ortalama** 30.000 TL için ≈ 24.500 $ (~1,25 M TL; eskiden 42.500 $). En kötü ay ≈ −%10.
 - Uyarı: sönen pompa short'un ×2,72 ağırlığı az işleme dayanıyor (std küçük çünkü seyrek) → gerçek kurulumda ×1,5 ile sınırlanmalı. Düşüş freni işe yaramadı (toparlanmayı kaçırıyor).
 
+## Gün 3, tur 2 (8 Ara 09:31 TR) — fonlama (funding) stres testi (`research/funding.py`)
+Binance vadeli API'si bu ortamda engelli → gerçek oran yerine her pozisyon 8 saatte bir sabit oran **öder** varsaydım (en kötü durum). Ağırlık: ters-oynaklık, sönen pompa ×1,5 ile sınırlı.
+| Fonlama /8s | ort R/ay | ortanca | zararlı ay | en büyük düşüş |
+|---|---|---|---|---|
+| 0 | +1,25 | +1,02 | 22/60 | 15,7R |
+| %0,01 (normal) | +1,11 | +0,89 | 24/60 | 16,6R |
+| %0,03 (boğa piyasası) | +0,81 | +0,62 | 25/60 | 18,2R |
+| %0,05 (aşırı) | +0,52 | +0,34 | 26/60 | 19,9R |
+- Trend long'u ortalama **401 saat** tutuluyor → fonlamadan en çok o etkileniyor. **Long'lar spot'ta açılmalı** (fonlama yok); short'lar vadeli zorunlu ama short'lar boğada fonlama genelde *alır*.
+- Sönen pompa ağırlığını 2,72 → 1,5'e sınırlamak ortalamayı +1,71 → +1,25R'ye indirdi (dürüst hesap bu).
+- Güncel sermaye tahmini (R başına %1,4 risk, fonlama %0,01): ort ay ≈ %1,55 → **ortalama** 30.000 TL için ≈ **38.000 $ (~1,9 M TL)**. 60 ayın ~24'ü yine zararlı.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
@@ -145,3 +157,4 @@ v2 portföy (5 yıl, en çok 20 açık). Ağırlıklar **2022–24'te** seçildi
 - 7 Ara 15:31: STRK short **stop** (−3,04 $). Açık: MEME +0,60R, ALGO +0,40R, ZEC −0,12R, PEPE −0,11R. Defter: kapalı **−6,08 $**, açık +2,32 $. (Düzeltme: açık pozisyonlu coin hacim filtresinden düşse de izleniyor.)
 - 7 Ara 21:31: yeni: STRK short (sönen pompa, 0,05489). Açık 5 işlem anlık **+4,90 $** (MEME +0,78R, ALGO +0,64R, ZEC +0,30R, PEPE −0,07R). Kapalı −6,08 $ → net **−1,18 $**.
 - 8 Ara 03:31: yeni sinyal yok. Açık: MEME +0,72R, ALGO +0,74R, ZEC +0,37R, STRK#2 +0,16R, PEPE −0,01R → anlık **+5,94 $**. Kapalı −6,08 $ → net **−0,14 $**.
+- 8 Ara 09:31: STRK#2 short **stop** (−3,04 $). Yeni: CKB short (sönen pompa, 0,001652). Açık: MEME +0,83R, ALGO +0,66R, ZEC +0,08R, PEPE −0,01R, CKB −0,01R → anlık **+4,63 $**. Kapalı **−9,12 $** → net **−4,49 $**.
