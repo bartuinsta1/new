@@ -36,7 +36,7 @@ Dikkat: coin evreni bugünkü hacme göre (hayatta kalma yanlılığı). Kırıl
 1. ✅ 5 yıllık veri indi; seçilen ayarlar görülmemiş 2022–24'te test edildi (yukarıda).
 2. ✅ Kayan pencereli (walk-forward) ayar seçimi — 5 yıllık veriyle.
 2b. ✅ Short'lara piyasa rejimi filtresi (örn. sadece BTC 50g ortalamanın altındayken) — 2022–24 çöküşü düzeliyor mu? Eğitimde seç, görülmemişte dene.
-2c. Long portföyde aylık dalgalanmayı azaltma (risk bölüştürme, korku dibi ağırlığı).
+2c. ✅ Long portföyde aylık dalgalanmayı azaltma (risk bölüştürme, korku dibi ağırlığı).
 3. ✅ Pozisyon limitleri (tur 1).
 4. ✅ Maliyet duyarlılığı (tur 1; fonlama ayrıca bakılacak).
 5. İleriye dönük sanal test: her 6 saatte `python -m research.live`.
@@ -122,6 +122,20 @@ Fikir: kırılım long'u sadece coinlerin çoğu 50g ortalamasının üstündeyk
 - Neden: kırılım zaten kendi kendini filtreliyor — düşüş piyasasında az sinyal üretiyor.
 - Şu anki genişlik **%12** (coinlerin sadece %12'si 50g ortalamasının üstünde) → piyasa zayıf, kırılım sinyali beklenmez.
 
+## Gün 3, tur 1 (8 Ara 03:31 TR) — dalgalanmayı azaltma (`research/smooth.py`)
+v2 portföy (5 yıl, en çok 20 açık). Ağırlıklar **2022–24'te** seçildi, **2025–26'da** (görülmemiş) sınandı.
+| Şema | Eğitim ort/std | Sınav ort/std | Tümü: ort R/ay | std | en kötü ay | en büyük düşüş |
+|---|---|---|---|---|---|---|
+| Eşit (mevcut) | 0,17 | 0,39 | +2,76 | 10,6 | −21,6 | 45,4R |
+| **Ters-oynaklık** | **0,31** | **0,52** | +1,71 | **4,2** | **−7,1** | **16,1R** |
+| Korku dibi ×2 | 0,17 | 0,43 | +3,18 | 11,7 | −23,7 | 58,7R |
+| Short'lar yarım | 0,16 | 0,36 | +2,50 | 10,4 | −20,0 | 42,0R |
+| Düşüş freni (10R'de risk yarıya) | hep daha kötü | | | | | |
+- Ters-oynaklık ağırlıkları (her strateji, eğitimdeki aylık R std'sinin tersiyle): kırılım ×0,15 · trend ×0,87 · korku dibi ×0,66 · haftalık tersine short ×0,60 · sönen pompa short ×2,72.
+- Kazanç: dalgalanma ~2,5 kat düştü, en kötü ay −21,6R → −7,1R, düşüş 45R → 16R. Sınavda da tuttu (0,39 → 0,52). Zararlı ay sayısı değişmedi (22/60) — **kötü aylar küçülüyor, yok olmuyor.**
+- Sermaye: aynı en büyük düşüş bütçesiyle (~%22) R başına risk %0,5 → ~%1,4'e çıkabilir → ortalama ay ≈ %2,4 → **ortalama** 30.000 TL için ≈ 24.500 $ (~1,25 M TL; eskiden 42.500 $). En kötü ay ≈ −%10.
+- Uyarı: sönen pompa short'un ×2,72 ağırlığı az işleme dayanıyor (std küçük çünkü seyrek) → gerçek kurulumda ×1,5 ile sınırlanmalı. Düşüş freni işe yaramadı (toparlanmayı kaçırıyor).
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
@@ -130,3 +144,4 @@ Fikir: kırılım long'u sadece coinlerin çoğu 50g ortalamasının üstündeyk
 - 7 Ara 09:31: CKB short **stop** (−1,01R, −3,04 $; fiyat %15 sıçradı). Pazartesi sinyali: haftalık tersine SHORT → STRK, ALGO, ZEC, PEPE açıldı. MEME açık +0,19R. Defter: kapalı −3,04 $, açık +0,39 $.
 - 7 Ara 15:31: STRK short **stop** (−3,04 $). Açık: MEME +0,60R, ALGO +0,40R, ZEC −0,12R, PEPE −0,11R. Defter: kapalı **−6,08 $**, açık +2,32 $. (Düzeltme: açık pozisyonlu coin hacim filtresinden düşse de izleniyor.)
 - 7 Ara 21:31: yeni: STRK short (sönen pompa, 0,05489). Açık 5 işlem anlık **+4,90 $** (MEME +0,78R, ALGO +0,64R, ZEC +0,30R, PEPE −0,07R). Kapalı −6,08 $ → net **−1,18 $**.
+- 8 Ara 03:31: yeni sinyal yok. Açık: MEME +0,72R, ALGO +0,74R, ZEC +0,37R, STRK#2 +0,16R, PEPE −0,01R → anlık **+5,94 $**. Kapalı −6,08 $ → net **−0,14 $**.
