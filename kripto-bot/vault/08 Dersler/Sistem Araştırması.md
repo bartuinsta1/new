@@ -148,6 +148,22 @@ Binance vadeli API'si bu ortamda engelli → gerçek oran yerine her pozisyon 8 
 - Sönen pompa ağırlığını 2,72 → 1,5'e sınırlamak ortalamayı +1,71 → +1,25R'ye indirdi (dürüst hesap bu).
 - Güncel sermaye tahmini (R başına %1,4 risk, fonlama %0,01): ort ay ≈ %1,55 → **ortalama** 30.000 TL için ≈ **38.000 $ (~1,9 M TL)**. 60 ayın ~24'ü yine zararlı.
 
+## Gün 3, tur 3 (8 Ara 15:31 TR) — şimdiki rejimde stratejiler ne yapmış? (`research/regime_now.py`)
+Şu an BTC 30 günde **−%37** (47.875 $), coinlerin sadece 7/46'sı 50 günlük ortalamasının üstünde. 5 yılda böyle derin düşüş saatlerin sadece **%4'ü**.
+v2 işlemleri, girişteki BTC 30g getirisine göre (adet · ort R):
+| Strateji | < −%25 | −%25…−%10 | −%10…0 | 0…+%10 | > +%10 |
+|---|---|---|---|---|---|
+| Kırılım LONG | — | — | 104 · −0,23 | 336 · +0,24 | 593 · +0,08 |
+| Büyüklerde trend LONG | — | 2 · +0,73 | 8 · −0,54 | 23 · +0,33 | 23 · −0,01 |
+| Korku dibi LONG | 21 · +0,12 | 46 · **+0,35** | 12 · **+0,71** | 3 · −0,81 | 5 · +0,60 |
+| Haftalık tersine SHORT | 21 · **−0,11** | 117 · +0,03 | 181 · +0,05 | — | — |
+| Sönen pompa SHORT | 4 · +1,59 | 11 · +0,80 | 19 · +0,37 | — | — |
+- Sistem bu rejimde **neredeyse boşta**: kırılım/trend sinyal vermiyor; asıl para getiren kırılım ancak BTC toparlanınca çalışıyor.
+- Haftalık tersine short derin çöküşte hafif zararda (dip yakın → sert tepkiler). Sönen pompa short iyi ama örnek çok az (4).
+- Korku dibi long düşüşlerde en tutarlı strateji.
+- Sonuç: ileriye dönük test 3 günde ağırlıkla short'lardan oluşuyor ve sistemin ana motorunu (kırılım) **hiç test etmiyor** — 3 günlük sonuç sistemin değerini göstermez.
+- Not: canlı defter eski `portfolio.CHOSEN` ayarlarıyla çalışıyor (v2 değil). Şu an BTC 30g < 0 olduğu için short filtresi zaten açık; fark sadece sönen pompa eşiklerinde.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
@@ -158,3 +174,4 @@ Binance vadeli API'si bu ortamda engelli → gerçek oran yerine her pozisyon 8 
 - 7 Ara 21:31: yeni: STRK short (sönen pompa, 0,05489). Açık 5 işlem anlık **+4,90 $** (MEME +0,78R, ALGO +0,64R, ZEC +0,30R, PEPE −0,07R). Kapalı −6,08 $ → net **−1,18 $**.
 - 8 Ara 03:31: yeni sinyal yok. Açık: MEME +0,72R, ALGO +0,74R, ZEC +0,37R, STRK#2 +0,16R, PEPE −0,01R → anlık **+5,94 $**. Kapalı −6,08 $ → net **−0,14 $**.
 - 8 Ara 09:31: STRK#2 short **stop** (−3,04 $). Yeni: CKB short (sönen pompa, 0,001652). Açık: MEME +0,83R, ALGO +0,66R, ZEC +0,08R, PEPE −0,01R, CKB −0,01R → anlık **+4,63 $**. Kapalı **−9,12 $** → net **−4,49 $**.
+- 8 Ara 15:31: yeni: STRK short ve ESP short (sönen pompa). Açık 7 işlem anlık **+7,30 $** (ALGO +0,91R, MEME +0,86R, CKB +0,74R, PEPE −0,22R). Kapalı −9,12 $ → net **−1,82 $**.
