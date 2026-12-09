@@ -188,6 +188,16 @@ Nihai rapor için kurallar tek dosyada toplandı (henüz bota bağlı DEĞİL):
 - Risk: işlem başı = sermaye × %1,4 × ağırlık. En çok 20 açık işlem, strateji başına 12. Kaldıraç en çok 2x.
 - Düşüş freni YOK (testte zarar verdi). Maliyet %0,2 gidiş-dönüş + fonlama dahil hesaplandı.
 
+## Gün 4, tur 2 (9 Ara 09:31 TR) — nihai sistemde hayatta kalma yanlılığı (`research/survivor_final.py`)
+Coin listesi bugünün en hacimlileri → geçmişte "sonradan kazananları" bilmek gibi bir hile olabilir. Sadece Ara 2021'de zaten listelenmiş 32/69 coinle tekrar:
+| Evren | İşlem | ort R/ay | ortanca | zararlı ay | düşüş |
+|---|---|---|---|---|---|
+| Tüm 69 coin | 1532 | +1,11 | +0,89 | 24/60 | 16,6R |
+| Sadece başta var olan 32 coin | 1154 | **+0,84** | +0,51 | 24/60 | 16,8R |
+- Fark neredeyse tamamen **sönen pompa short**'tan: 32,9R → 13,3R. Yeni listelenen coinler pompalanıp sönüyor; bu gelecekte de olacak bir davranış ama ihtiyatlı hesap için alt sınırı kullanmak doğru.
+- Kırılım, korku dibi, trend etkilenmiyor (yanlılık sanılandan az).
+- **İhtiyatlı sermaye tahmini:** 0,84R × %1,4 ≈ ayda %1,2 → **ortalama** 30.000 TL için ≈ **50.000 $ (~2,5 M TL)**. Aralık: 38–50 bin $.
+
 ## İleriye dönük sanal test günlüğü
 - 6 Ara 19:00 (TR): ilk tarama → MEME short, CKB short (sönen pompa).
 - 6 Ara 21:31: yeni sinyal yok. Açık: MEME +0,12R, CKB −0,05R → anlık +0,23 $. 5 yıllık veri: 16/69 coin indi (indirme yeniden başlatıldı).
@@ -201,3 +211,4 @@ Nihai rapor için kurallar tek dosyada toplandı (henüz bota bağlı DEĞİL):
 - 8 Ara 15:31: yeni: STRK short ve ESP short (sönen pompa). Açık 7 işlem anlık **+7,30 $** (ALGO +0,91R, MEME +0,86R, CKB +0,74R, PEPE −0,22R). Kapalı −9,12 $ → net **−1,82 $**.
 - 8 Ara 21:31: yeni sinyal yok. Açık 7 işlem anlık **+11,70 $** (ALGO +1,20R, MEME +0,81R, CKB +0,74R, ESP +0,56R, STRK +0,45R, ZEC +0,39R, PEPE −0,26R). Kapalı −9,12 $ → net **+2,58 $**.
 - 9 Ara 03:31: yeni sinyal yok. Açık 7 işlem anlık **+11,88 $** (ALGO +1,46R, MEME +0,99R). Kapalı −9,12 $ → net **+2,76 $**.
+- 9 Ara 09:31: yeni sinyal yok. Açık 7 işlem anlık **+14,76 $** (ALGO +1,70R, CKB +1,07R, MEME +0,98R, STRK +0,98R). Kapalı −9,12 $ → net **+5,64 $**.
