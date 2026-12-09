@@ -170,3 +170,12 @@ Eğitim: ilk %70 (→ 1 May 2026), sınav: son %30. Ayar eğitimdeki sıraya gö
 | **Toplam** | | | **+0,07 $** |
 Açık kalanlar: BTC 46.107 (+1,32 $), ETH 1.437 (+1,78 $).
 Bundan sonraki işlemler kurallı sanal defterde: `research/paper_ledger.csv` (bkz. [[Sistem Araştırması]]).
+
+## Düzeltme (9 Ara 15:31 TR) — BTC/ETH long'ları çoktan hedefte kapanmış
+Saatlik veriye geri bakınca: **BTC 7 Ara 08:00 TR'de 48.000 hedefine**, **ETH 7 Ara 11:00 TR'de 1.500 hedefine** değmiş (stopa hiç yaklaşmadılar). 7 Ara akşamki raporda bunları yanlışlıkla "açık" saymıştım.
+| Coin | Giriş | Çıkış | Sonuç |
+|---|---|---|---|
+| BTC long | 43.248 | 48.000 (hedef) | **+2,20 $** |
+| ETH long | 1.319,6 | 1.500 (hedef) | **+2,73 $** |
+**Elle işlemler toplamı (hepsi kapandı): +6,13 $** (ilk 3 short −4,78 · 5 long +5,91 · BTC/ETH +4,93 · 6 Ara 5'li +0,07).
+

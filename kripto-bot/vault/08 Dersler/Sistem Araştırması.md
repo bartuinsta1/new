@@ -212,3 +212,4 @@ Coin listesi bugünün en hacimlileri → geçmişte "sonradan kazananları" bil
 - 8 Ara 21:31: yeni sinyal yok. Açık 7 işlem anlık **+11,70 $** (ALGO +1,20R, MEME +0,81R, CKB +0,74R, ESP +0,56R, STRK +0,45R, ZEC +0,39R, PEPE −0,26R). Kapalı −9,12 $ → net **+2,58 $**.
 - 9 Ara 03:31: yeni sinyal yok. Açık 7 işlem anlık **+11,88 $** (ALGO +1,46R, MEME +0,99R). Kapalı −9,12 $ → net **+2,76 $**.
 - 9 Ara 09:31: yeni sinyal yok. Açık 7 işlem anlık **+14,76 $** (ALGO +1,70R, CKB +1,07R, MEME +0,98R, STRK +0,98R). Kapalı −9,12 $ → net **+5,64 $**.
+- 9 Ara 15:31: yeni sinyal yok. Açık 7 işlem anlık **+17,98 $** (ALGO +1,58R, CKB +1,41R, STRK +1,39R, MEME +1,19R). Kapalı −9,12 $ → net **+8,86 $**. (Elle BTC/ETH long'ları 7 Ara'da hedefte kapanmış: +4,93 $ — bkz. [[Sonra Bakılacak - Elle İşlem]].)
