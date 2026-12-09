@@ -40,7 +40,7 @@ Dikkat: coin evreni bugünkü hacme göre (hayatta kalma yanlılığı). Kırıl
 3. ✅ Pozisyon limitleri (tur 1).
 4. ✅ Maliyet duyarlılığı (tur 1) + fonlama stres testi (Gün 3 tur 2).
 5. İleriye dönük sanal test: her 6 saatte `python -m research.live`.
-6. Son gün: kurallar + sermaye/risk önerisi → onaylanırsa bota ekleme.
+6. ✅ Son gün: kurallar + sermaye/risk önerisi → [[Nihai Rapor - 30k TL Sistemi]]. Bota ekleme kullanıcı onayı bekliyor.
 
 ## Gün 1, tur 1 (6 Ara 21:31 TR) — pozisyon limiti + maliyet (`research/limits.py`)
 Aynı coinde aynı anda tek pozisyon (stratejiler arası), 2 yıl, 5 strateji:
@@ -213,3 +213,4 @@ Coin listesi bugünün en hacimlileri → geçmişte "sonradan kazananları" bil
 - 9 Ara 03:31: yeni sinyal yok. Açık 7 işlem anlık **+11,88 $** (ALGO +1,46R, MEME +0,99R). Kapalı −9,12 $ → net **+2,76 $**.
 - 9 Ara 09:31: yeni sinyal yok. Açık 7 işlem anlık **+14,76 $** (ALGO +1,70R, CKB +1,07R, MEME +0,98R, STRK +0,98R). Kapalı −9,12 $ → net **+5,64 $**.
 - 9 Ara 15:31: yeni sinyal yok. Açık 7 işlem anlık **+17,98 $** (ALGO +1,58R, CKB +1,41R, STRK +1,39R, MEME +1,19R). Kapalı −9,12 $ → net **+8,86 $**. (Elle BTC/ETH long'ları 7 Ara'da hedefte kapanmış: +4,93 $ — bkz. [[Sonra Bakılacak - Elle İşlem]].)
+- 9 Ara 21:31 (SON TUR): yeni sinyal yok. Açık 7 işlem anlık **+18,54 $**. Kapalı −9,12 $ → net **+9,42 $**. Zamanlanmış görev kapatıldı; nihai rapor yazıldı.
