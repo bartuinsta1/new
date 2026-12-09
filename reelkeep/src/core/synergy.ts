@@ -4,19 +4,20 @@
 
 import type { Registry } from './registry';
 import type { UnitDef, UnitInstance } from './types';
+import { T } from '../i18n/index';
 
 export type Tag = 'demir' | 'avci' | 'kutsal' | 'kusatma' | 'soylu' | 'halk' | 'lanetli';
 export const TAG_ORDER: Tag[] = ['demir', 'avci', 'kutsal', 'kusatma', 'soylu', 'halk', 'lanetli'];
 export const TAG_STEPS = [2, 4, 6] as const;
 
 export const TAGS: Record<Tag, { name: string; color: string; steps: [string, string, string] }> = {
-  demir: { name: 'Demir', color: '#b8bccb', steps: ['Demir birimler +%15 can', '+%35 can', '+%60 can, kapı %30 az hasar alır'] },
-  avci: { name: 'Avcı', color: '#7ad66a', steps: ['Avcılar %15 hızlı vurur', '%30 hızlı', '%45 hızlı, atış bir düşmana daha işler'] },
-  kutsal: { name: 'Kutsal', color: '#fff2b0', steps: ['İyileştirme +%25', '+%50', '+%75, düşen kutsal birim gecede bir kez dirilir'] },
-  kusatma: { name: 'Kuşatma', color: '#ff9a3a', steps: ['Alan hasarı +%25', '+%50', '+%70, patlamalar %50 geniş'] },
-  soylu: { name: 'Soylu', color: '#f2c84b', steps: ['Soylular +%10 can ve saldırı', '+%20', '+%35'] },
-  halk: { name: 'Halk', color: '#d9a27a', steps: ['Çevirme 1 altın ucuz', 'Şafakta +2 altın vergi', 'Herkes +%15 saldırı'] },
-  lanetli: { name: 'Lanetli', color: '#b06aff', steps: ['Lanetliler lanet başına +%3 saldırı', '+%5', '+%8, lanet düşmanları güçlendirmez'] },
+  demir: { name: T('Demir'), color: '#b8bccb', steps: [T('Demir birimler +%15 can'), T('+%35 can'), T('+%60 can, kapı %30 az hasar alır')] },
+  avci: { name: T('Avcı'), color: '#7ad66a', steps: [T('Avcılar %15 hızlı vurur'), T('%30 hızlı'), T('%45 hızlı, atış bir düşmana daha işler')] },
+  kutsal: { name: T('Kutsal'), color: '#fff2b0', steps: [T('İyileştirme +%25'), '+%50', T('+%75, düşen kutsal birim gecede bir kez dirilir')] },
+  kusatma: { name: T('Kuşatma'), color: '#ff9a3a', steps: [T('Alan hasarı +%25'), '+%50', T('+%70, patlamalar %50 geniş')] },
+  soylu: { name: T('Soylu'), color: '#f2c84b', steps: [T('Soylular +%10 can ve saldırı'), '+%20', '+%35'] },
+  halk: { name: T('Halk'), color: '#d9a27a', steps: [T('Çevirme 1 altın ucuz'), T('Şafakta +2 altın vergi'), T('Herkes +%15 saldırı')] },
+  lanetli: { name: T('Lanetli'), color: '#b06aff', steps: [T('Lanetliler lanet başına +%3 saldırı'), '+%5', T('+%8, lanet düşmanları güçlendirmez')] },
 };
 
 export type Synergy = Record<Tag, number>;

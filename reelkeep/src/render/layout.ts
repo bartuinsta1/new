@@ -3,6 +3,7 @@
 // on the thing that was drawn.
 
 import type { Balance, Slot, ZoneId } from '../core/types';
+import { T } from '../i18n/index';
 
 export const W = 480;
 export const H = 270;
@@ -119,10 +120,10 @@ const SLOT_STEP: Record<ZoneId, number> = { wall: 17, gate: 19, courtyard: 21, t
 
 /** Top-left of each zone's first slot on screen. */
 export const ZONE_ANCHORS: Record<ZoneId, { x: number; y: number; label: string }> = {
-  wall: { x: 252, y: 48, label: 'SUR' },
-  gate: { x: 290, y: GROUND_Y - UNIT_H, label: 'KAPI' },
-  courtyard: { x: 356, y: GROUND_Y - UNIT_H, label: 'AVLU' },
-  tower: { x: 420, y: 22, label: 'KULE' },
+  wall: { x: 252, y: 48, label: T('SUR') },
+  gate: { x: 290, y: GROUND_Y - UNIT_H, label: T('KAPI') },
+  courtyard: { x: 356, y: GROUND_Y - UNIT_H, label: T('AVLU') },
+  tower: { x: 420, y: 22, label: T('KULE') },
 };
 
 export const inRect = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -173,9 +174,11 @@ export function titleMenu(canResume: boolean) {
 
 // ---------- pause menu ----------
 export const BTN_PAUSE: Rect = { x: W - 16, y: 2, w: 14, h: 14 };
-export const PAUSE_ITEMS = ['resume', 'volume', 'speed', 'quality', 'title', 'abandon'] as const;
+export const PAUSE_ITEMS = ['resume', 'volume', 'speed', 'quality', 'language', 'title', 'abandon'] as const;
 export type PauseItem = (typeof PAUSE_ITEMS)[number];
-export const pauseRect = (i: number): Rect => ({ x: 22, y: 86 + i * 23, w: 176, h: 19 });
+export const pauseRect = (i: number): Rect => ({ x: 22, y: 80 + i * 22, w: 176, h: 19 });
+/** Language chip in the title screen's top-right corner. */
+export const TITLE_LANG: Rect = { x: W - 74, y: 4, w: 70, h: 14 };
 
 // ---------- night preview (top left: enemies come from the left) ----------
 export function previewRect(i: number, _n: number): Rect {

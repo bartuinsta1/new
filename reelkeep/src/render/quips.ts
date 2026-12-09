@@ -1,58 +1,59 @@
+import { T } from '../i18n/index';
 // The Lord of the Reel talks: short, dry one-liners at the edge of the grid.
 // Humour never interrupts play: one line, read at a glance, and a line is not
 // repeated until its pool has run through. Presentation only.
 
 const POOLS = {
   fizzle: [
-    'Lanet tatlıdır, değil mi?',
-    'Rün söndü. Ben üzülmedim. Sen?',
-    'Alamet yalan söylemez. Bazen sadece geç kalır.',
-    'Bir rün daha boşa. Not aldım.',
-    'Kralın asası biraz utandı.',
+    T('Lanet tatlıdır, değil mi?'),
+    T('Rün söndü. Ben üzülmedim. Sen?'),
+    T('Alamet yalan söylemez. Bazen sadece geç kalır.'),
+    T('Bir rün daha boşa. Not aldım.'),
+    T('Kralın asası biraz utandı.'),
   ],
   chain: [
-    'Zincir! Bunu ben de beklemiyordum.',
-    'Düşmeye devam. Çark bugün cömert.',
-    'Şelale gibi. Islanmadın umarım.',
-    'Dur, dur, daha bitmedi.',
+    T('Zincir! Bunu ben de beklemiyordum.'),
+    T('Düşmeye devam. Çark bugün cömert.'),
+    T('Şelale gibi. Islanmadın umarım.'),
+    T('Dur, dur, daha bitmedi.'),
   ],
   empty: [
-    'Hiç. Tamamen hiç. Sanatsal.',
-    'Çark esnedi.',
-    'Bir dahakine. Belki.',
-    'Bu çevirmeyi kaydetmeyi düşündün mü? Ben düşündüm.',
-    'Sessizlik. Güzel değil mi?',
+    T('Hiç. Tamamen hiç. Sanatsal.'),
+    T('Çark esnedi.'),
+    T('Bir dahakine. Belki.'),
+    T('Bu çevirmeyi kaydetmeyi düşündün mü? Ben düşündüm.'),
+    T('Sessizlik. Güzel değil mi?'),
   ],
   repeat: [
-    'Yine mi {u}? Tamam, al bakalım.',
-    '{u} sendikası kuruluyor.',
-    'Çark {u} sever. Neden bilmiyorum.',
+    T('Yine mi {u}? Tamam, al bakalım.'),
+    T('{u} sendikası kuruluyor.'),
+    T('Çark {u} sever. Neden bilmiyorum.'),
   ],
   storm: [
-    'FIRTINA! Şemsiyen var mı?',
-    'Lanet coştu. Ben de.',
-    'Bedava çevirme. Bedava! Kimse bedava bir şey vermez. Ben verdim.',
+    T('FIRTINA! Şemsiyen var mı?'),
+    T('Lanet coştu. Ben de.'),
+    T('Bedava çevirme. Bedava! Kimse bedava bir şey vermez. Ben verdim.'),
   ],
   assault: [
-    'Kral en öne geçti. Ölmeye gidiyor. Ben izin vermeyeceğim.',
-    'Hücum! Kral şarkı söylüyor. Ölüm şarkısı. Gerek yok.',
-    'Bugün ölmek için güzel bir gün, diyor kral. Değil.',
+    T('Kral en öne geçti. Ölmeye gidiyor. Ben izin vermeyeceğim.'),
+    T('Hücum! Kral şarkı söylüyor. Ölüm şarkısı. Gerek yok.'),
+    T('Bugün ölmek için güzel bir gün, diyor kral. Değil.'),
   ],
   defied: [
-    'Kral ölmeyi denedi. Sözleşmeyi okumadın mı?',
-    'Ölüm kapıyı çaldı. Ben açmadım.',
-    'Yine mi? Çark kazandırır. Kaybetmek de bir tür kazanmak. Benim için.',
-    'Kral yaşıyor. Askerler o kadar şanslı değil.',
+    T('Kral ölmeyi denedi. Sözleşmeyi okumadın mı?'),
+    T('Ölüm kapıyı çaldı. Ben açmadım.'),
+    T('Yine mi? Çark kazandırır. Kaybetmek de bir tür kazanmak. Benim için.'),
+    T('Kral yaşıyor. Askerler o kadar şanslı değil.'),
   ],
   alive: [
-    'Kale düştü. Kral hâlâ hayatta. Kral bundan pek memnun değil.',
-    'Zafer! Kral hayal kırıklığına uğradı.',
-    'Hazine senin. Ölüm ise hâlâ bekleme listesinde.',
+    T('Kale düştü. Kral hâlâ hayatta. Kral bundan pek memnun değil.'),
+    T('Zafer! Kral hayal kırıklığına uğradı.'),
+    T('Hazine senin. Ölüm ise hâlâ bekleme listesinde.'),
   ],
   big: [
-    '×{m}! Kralın asası titriyor.',
-    'Bu çarpanı annene göster.',
-    '×{m}. Ben bile etkilendim.',
+    T('×{m}! Kralın asası titriyor.'),
+    T('Bu çarpanı annene göster.'),
+    T('×{m}. Ben bile etkilendim.'),
   ],
 } as const;
 

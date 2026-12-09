@@ -4,6 +4,7 @@
 // Everything here is cosmetic and built from simple toon shapes with ink outlines.
 
 import * as THREE from 'three';
+import { T } from '../i18n/index';
 
 export interface VillageDeps {
   toon: (color: string) => THREE.MeshToonMaterial;
@@ -50,7 +51,7 @@ export function buildVillage(scene: THREE.Object3D, d: VillageDeps): Village {
     h.scale.setScalar(s);
     h.rotation.y = (rnd() - 0.5) * 0.5;
     scene.add(h);
-    v.items.push({ obj: h, night, label: night > 1 ? 'Köye yeni bir ev kuruldu.' : undefined });
+    v.items.push({ obj: h, night, label: night > 1 ? T('Köye yeni bir ev kuruldu.') : undefined });
     v.houses.push(h);
   });
 
@@ -59,7 +60,7 @@ export function buildVillage(scene: THREE.Object3D, d: VillageDeps): Village {
   chapel.position.copy(d.ground(300, -215));
   chapel.scale.setScalar(1.3);
   scene.add(chapel);
-  v.items.push({ obj: chapel, night: 6, label: 'Köye çan kulesi dikildi.' });
+  v.items.push({ obj: chapel, night: 6, label: T('Köye çan kulesi dikildi.') });
 
   // a well, haystacks and lamp posts: the life of the place
   const well = wellMesh(d);

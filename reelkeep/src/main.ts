@@ -16,7 +16,7 @@ import type { RelicId, Slot } from './core/types';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, TITLE_LANG, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
   formationRect,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
@@ -29,6 +29,7 @@ import { setUiClock } from './render/ui';
 import { drawWipe, inkWipe, notePress, shownFor, wiping } from './render/motion';
 import { World3D } from './render3d/world';
 import { rulerLook } from './render/art';
+import { T, LANGS, lang, chooseLang } from './i18n/index';
 
 // canvas text does not trigger @font-face loading by itself on every browser
 void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
@@ -97,7 +98,7 @@ function saveSettings() {
 function cycleVolume() {
   sfx.volume = sfx.volume >= 1 ? 0.5 : sfx.volume > 0 ? 0 : 1;
   saveSettings();
-  const msg = sfx.volume === 0 ? 'Ses kapalı (M)' : `Ses %${sfx.volume * 100} (M)`;
+  const msg = sfx.volume === 0 ? T('Ses kapalı (M)') : T('Ses %{0} (M)', sfx.volume * 100);
   title.message = msg;
   if (screen === 'game') fx.say(msg);
 }
@@ -141,7 +142,7 @@ function creditRun() {
   const opened = newlyOpened(before, r.dynasty, DEFAULT_CONTENT).map((q) => q.name);
   if (r.dynasty.chains > before.chains) story = [CHAIN_CARDS[r.dynasty.chains - 1]!];
   if (game.state.lordSlain && !credited0) story = epilogue(before);
-  ui.endNote = `+${r.earned} şan · hanedanın toplam şanı ${title.dynasty.glory}${opened.length ? ` · yeni hükümdar: ${opened.join(', ')}` : ''}`;
+  ui.endNote = T('+{0} şan · hanedanın toplam şanı {1}{2}', r.earned, title.dynasty.glory, opened.length ? T(' · yeni hükümdar: {0}', opened.join(', ')) : '');
 }
 
 /** The true ending: the Lord falls, the village wakes, the ruler's own line. */
@@ -150,13 +151,13 @@ function epilogue(before: Dynasty): Card[] {
   const r = DEFAULT_CONTENT.rulers?.find((q) => q.id === game.options.ruler);
   const standing = s.houses.filter((h) => h > 0).length;
   const cards: Card[] = [
-    { motif: 'wheel', text: ['Çarkın Efendisi düştü.', 'Çark son kez döndü ve durdu.'] },
-    { motif: 'house', text: [`Köy sabaha uyandı: ${standing} ev ayakta.`, standing ? 'Halk gecenin bittiğine inanmakta zorlandı.' : 'Geriye yalnızca kale kaldı. Yine de sabah oldu.'] },
+    { motif: 'wheel', text: [T('Çarkın Efendisi düştü.'), T('Çark son kez döndü ve durdu.')] },
+    { motif: 'house', text: [T('Köy sabaha uyandı: {0} ev ayakta.', standing), standing ? T('Halk gecenin bittiğine inanmakta zorlandı.') : T('Geriye yalnızca kale kaldı. Yine de sabah oldu.')] },
   ];
   if (r?.epilogue && !before.slainBy.includes(r.id)) cards.push({ motif: 'crown', text: [`${r.name}, ${r.title}`, r.epilogue] });
-  cards.push({ motif: 'heir', text: ['Zar artık kimseye devredilmiyor.', 'SON'] });
-  if (before.cycle === 0) cards.push({ motif: 'chain', text: ['Ama çark hiç unutmaz.', 'Zincirler yeniden bağlandı. KÂBUS başlıyor: düşmanlar daha güçlü, şan iki katı.'] });
-  else cards.push({ motif: 'chain', text: [`${before.cycle + 1}. kez düştü Efendi.`, 'Ve yine geri dönecek. Kâbus sürüyor.'] });
+  cards.push({ motif: 'heir', text: [T('Zar artık kimseye devredilmiyor.'), T('SON')] });
+  if (before.cycle === 0) cards.push({ motif: 'chain', text: [T('Ama çark hiç unutmaz.'), T('Zincirler yeniden bağlandı. KÂBUS başlıyor: düşmanlar daha güçlü, şan iki katı.')] });
+  else cards.push({ motif: 'chain', text: [T('{0}. kez düştü Efendi.', before.cycle + 1), T('Ve yine geri dönecek. Kâbus sürüyor.')] });
   return cards;
 }
 
@@ -180,7 +181,7 @@ function abandonRunNow() {
   paused = false;
   title.canResume = false;
   if (story.length) { intro = new Intro(story); story = []; screen = 'intro'; }
-  title.message = ui.endNote ? `Taht terk edildi. ${ui.endNote}` : '';
+  title.message = ui.endNote ? T('Taht terk edildi. {0}', ui.endNote) : '';
 }
 
 const howto = new HowTo();
@@ -213,7 +214,7 @@ function resumeRunNow() {
     console.warn('Saved run could not be restored', err);
     save(KEYS.run, null);
     title.canResume = false;
-    title.message = 'Kayıt bu sürümle açılamadı, yeni bir hükümdarla başla.';
+    title.message = T('Kayıt bu sürümle açılamadı, yeni bir hükümdarla başla.');
   }
 }
 
@@ -257,7 +258,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   (window as unknown as { __fx?: Fx }).__fx = fx;
   // debug: show a story card (0..4 = chains, 'end' = the epilogue)
   (window as unknown as { __story?: (n: number | 'end') => void }).__story = (n) => { intro = new Intro(n === 'end' ? epilogue(title.dynasty) : [CHAIN_CARDS[n]!]); screen = 'intro'; };
-  fx.say(debug ? 'Bug kaydı yeniden oynatıldı.' : mode === 'resume' ? 'Kaldığın yerden devam.' : 'Çarkı çevir, birimleri kaleye yerleştir.');
+  fx.say(debug ? T('Bug kaydı yeniden oynatıldı.') : mode === 'resume' ? T('Kaldığın yerden devam.') : T('Çarkı çevir, birimleri kaleye yerleştir.'));
 }
 
 const replayParam = params.get('replay');
@@ -329,24 +330,24 @@ function titleClick(px: number, py: number) {
   const d = title.dynasty;
   const relics = DEFAULT_CONTENT.relics;
   if (inRect(PACT_ROW, px, py)) {
-    if (d.chains < PACT_CHAINS) return void (title.message = `Sözleşmenin ${PACT_CHAINS - d.chains} zinciri daha kırılmalı: her zafer birini kırar.`);
+    if (d.chains < PACT_CHAINS) return void (title.message = T('Sözleşmenin {0} zinciri daha kırılmalı: her zafer birini kırar.', PACT_CHAINS - d.chains));
     title.dynasty = { ...d, final: !d.final };
     saveDynasty();
-    return void (title.message = title.dynasty.final ? 'Final seferi: dördüncü perdede Çarkın Efendisi bekliyor.' : 'Olağan sefer: üç perde.');
+    return void (title.message = title.dynasty.final ? T('Final seferi: dördüncü perdede Çarkın Efendisi bekliyor.') : T('Olağan sefer: üç perde.'));
   }
   const rulers = DEFAULT_CONTENT.rulers ?? [];
   const ri = rulers.findIndex((_, k) => inRect(rulerRect(k), px, py));
   if (ri >= 0) {
     const r = rulers[ri]!;
-    if (!rulerOpen(d, r)) return void (title.message = `Kilitli: ${r.unlockText ?? ''}`);
+    if (!rulerOpen(d, r)) return void (title.message = T('Kilitli: {0}', r.unlockText ?? ''));
     title.dynasty = { ...d, pick: r.id };
     saveDynasty();
-    return void (title.message = `${r.name}, ${r.title} tahta çıkacak.`);
+    return void (title.message = T('{0}, {1} tahta çıkacak.', r.name, r.title));
   }
   const i = relics.findIndex((_, k) => inRect(vaultRect(k, relics.length), px, py));
   if (i >= 0) {
     const id: RelicId = relics[i]!.id;
-    if (!d.vault.includes(id)) return void (title.message = 'Bu rölik henüz hazinede yok.');
+    if (!d.vault.includes(id)) return void (title.message = T('Bu rölik henüz hazinede yok.'));
     title.heirloom = title.heirloom === id ? undefined : id;
     return void (title.message = '');
   }
@@ -362,7 +363,7 @@ function titleClick(px: number, py: number) {
     const r = unlockRelic(d, DEFAULT_CONTENT);
     if (typeof r !== 'string') title.heirloom = r.vault.at(-1);
     const name = typeof r === 'string' ? '' : DEFAULT_CONTENT.relics.find((q) => q.id === r.vault.at(-1))!.name;
-    return buy(r, `${name} aile hazinesine girdi.`);
+    return buy(r, T('{0} aile hazinesine girdi.', name));
   }
   if (inRect(tm.difficulty, px, py)) {
     const open = difficultiesOpen(d);
@@ -370,18 +371,27 @@ function titleClick(px: number, py: number) {
     title.dynasty = { ...d, difficulty: open[(i + 1) % open.length]! };
     saveDynasty();
     const df = DIFFICULTIES[title.dynasty.difficulty];
-    return void (title.message = `${df.name}: düşman canı ×${df.hp}, şan ×${df.glory}`);
+    return void (title.message = T('{0}: düşman canı ×{1}, şan ×{2}', df.name, df.hp, df.glory));
   }
   if (inRect(tm.howto, px, py)) return void howto.show();
-  if (inRect(tm.treasury, px, py)) return buy(upgradeTreasury(d), 'Hazine büyüdü: her hükümdar daha zengin başlar.');
+  if (inRect(TITLE_LANG, px, py)) return void switchLanguage();
+  if (inRect(tm.treasury, px, py)) return buy(upgradeTreasury(d), T('Hazine büyüdü: her hükümdar daha zengin başlar.'));
   if (tm.resume && inRect(tm.resume, px, py)) return resumeRun();
   if (inRect(tm.start, px, py)) {
     if (title.canResume && !title.confirmNew) {
       title.confirmNew = true;
-      return void (title.message = 'Yarım kalan hükümdarlık silinecek. Emin misin? Tekrar tıkla.');
+      return void (title.message = T('Yarım kalan hükümdarlık silinecek. Emin misin? Tekrar tıkla.'));
     }
     startRun();
   }
+}
+
+/** Next language; the page reloads because content tables are translated when they load. */
+function switchLanguage() {
+  const i = LANGS.findIndex((l) => l.id === lang);
+  chooseLang(LANGS[(i + 1) % LANGS.length]!.id);
+  if (screen === 'game' && game.state.phase !== 'victory' && game.state.phase !== 'defeat') saveRun();
+  location.reload();
 }
 
 function pauseClick(px: number, py: number) {
@@ -391,6 +401,7 @@ function pauseClick(px: number, py: number) {
   else if (item === 'volume') cycleVolume();
   else if (item === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; saveSettings(); }
   else if (item === 'quality') { ui.quality = ui.quality === 'low' ? 'high' : 'low'; world?.setQuality(ui.quality === 'low'); saveSettings(); }
+  else if (item === 'language') switchLanguage();
   else if (item === 'title') toTitle();
   else if (item === 'abandon') {
     if (!ui.confirmAbandon) return void (ui.confirmAbandon = true);
@@ -566,6 +577,7 @@ addEventListener('keydown', (e) => {
   if (howto.key(e.key)) { e.preventDefault(); return; }
   if ((e.key === 'h' || e.key === 'H') && screen !== 'intro') return void howto.show();
   if (screen === 'intro') return void intro.skip();
+  if (screen === 'title' && (e.key === 'l' || e.key === 'L')) return void switchLanguage();
   if (screen === 'title') {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (title.canResume) resumeRun(); else startRun(); }
     return;
@@ -602,8 +614,8 @@ function exportBugReport() {
   const json = JSON.stringify(game.bugReport());
   const link = `${location.origin}${location.pathname}?replay=${btoa(json)}`;
   navigator.clipboard?.writeText(json).then(
-    () => fx.say('Bug kaydı panoya kopyalandı (F9).'),
-    () => fx.say('Bug kaydı konsola yazıldı.'),
+    () => fx.say(T('Bug kaydı panoya kopyalandı (F9).')),
+    () => fx.say(T('Bug kaydı konsola yazıldı.')),
   );
   console.log('REELKEEP BUG REPORT\n', json, '\nReplay link:\n', link);
 }

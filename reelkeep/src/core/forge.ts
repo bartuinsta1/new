@@ -8,6 +8,7 @@
 import type { Registry } from './registry';
 import type { Rng } from './rng';
 import type { Balance, ForgeOffer, RunState, SymbolId } from './types';
+import { T } from '../i18n/index';
 
 export function rollOffers(rng: Rng, reg: Registry): ForgeOffer[] {
   const n = reg.content.balance.forgeOffers;
@@ -37,16 +38,16 @@ export const gildCost = (s: RunState, b: Balance) => b.forgeGildBase + b.forgeGi
 
 /** Why a removal is not allowed right now, or null if it is. */
 export function removeBlocker(s: RunState, b: Balance, symbol: SymbolId): string | null {
-  if ((s.pool[symbol] ?? 0) <= 0) return 'Çarkta bu sembol yok.';
-  if (poolSize(s.pool) <= b.minPoolSize) return `Çarkta en az ${b.minPoolSize} sembol kalmalı.`;
-  if (s.gold < removeCost(s, b)) return 'Yeterli altın yok.';
+  if ((s.pool[symbol] ?? 0) <= 0) return T('Çarkta bu sembol yok.');
+  if (poolSize(s.pool) <= b.minPoolSize) return T('Çarkta en az {0} sembol kalmalı.', b.minPoolSize);
+  if (s.gold < removeCost(s, b)) return T('Yeterli altın yok.');
   return null;
 }
 
 /** Why gilding is not allowed right now, or null if it is. */
 export function gildBlocker(s: RunState, b: Balance, reg: Registry, symbol: SymbolId): string | null {
-  if (!reg.symbol(symbol).gildable) return 'Bu sembol varaklanamaz.';
-  if ((s.gilded[symbol] ?? 0) >= (s.pool[symbol] ?? 0)) return 'Bu sembolün tüm kopyaları zaten varaklı.';
-  if (s.gold < gildCost(s, b)) return 'Yeterli altın yok.';
+  if (!reg.symbol(symbol).gildable) return T('Bu sembol varaklanamaz.');
+  if ((s.gilded[symbol] ?? 0) >= (s.pool[symbol] ?? 0)) return T('Bu sembolün tüm kopyaları zaten varaklı.');
+  if (s.gold < gildCost(s, b)) return T('Yeterli altın yok.');
   return null;
 }

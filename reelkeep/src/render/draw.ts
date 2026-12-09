@@ -7,8 +7,9 @@ import { PALETTE as C, spriteCanvas } from './sprites';
 import { glyph, type Glyph } from './glyphs';
 import { brush, diamond, hoverAmt, shadowText, U } from './ui';
 import { squash } from './motion';
+import { fontStack, breakLines } from '../i18n/index';
 
-export const FONT = '"Grenze", Georgia, serif';
+export const FONT = fontStack('"Grenze"');
 /** Canvas font string for a logical size. Grenze is condensed with a small x-height, so it is drawn a touch larger. */
 export const font = (size: number) => `600 ${Math.round(size * 1.18 * 10) / 10}px ${FONT}`;
 
@@ -95,12 +96,6 @@ export function sprite(x: CanvasRenderingContext2D, key: string, px: number, py:
 /** Centered word-wrapped text. */
 export function wrap(x: CanvasRenderingContext2D, text: string, cx: number, y: number, maxW: number, lineH: number, color: string, size: number) {
   x.font = font(size);
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of text.split(' ')) {
-    const t = cur ? `${cur} ${w}` : w;
-    if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
-  }
-  if (cur) lines.push(cur);
+  const lines = breakLines(text, maxW, (s) => x.measureText(s).width);
   lines.forEach((l, i) => label(x, l, cx, y + i * lineH, color, size, 'center'));
 }

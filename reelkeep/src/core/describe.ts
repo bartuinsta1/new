@@ -6,10 +6,11 @@ import { XP_AT, xpOf } from './units';
 import type { Game } from './game';
 import type { EnemyId, NightDef, SymbolId, UnitInstance, UnitRole, ZoneId } from './types';
 import { ZONES } from './types';
+import { T } from '../i18n/index';
 
-export const ZONE_NAMES: Record<ZoneId, string> = { wall: 'Sur', gate: 'Kapı', courtyard: 'Avlu', tower: 'Kule' };
-const ROLE_NAMES: Record<UnitRole, string> = { melee: 'Yakın dövüş', ranged: 'Menzilli', healer: 'Şifacı', splash: 'Alan hasarı', support: 'Destek' };
-const STAT_NAMES = { hp: 'can', atk: 'saldırı', range: 'menzil' } as const;
+export const ZONE_NAMES: Record<ZoneId, string> = { wall: T('Sur'), gate: T('Kapı'), courtyard: T('Avlu'), tower: T('Kule') };
+const ROLE_NAMES: Record<UnitRole, string> = { melee: T('Yakın dövüş'), ranged: T('Menzilli'), healer: T('Şifacı'), splash: T('Alan hasarı'), support: T('Destek') };
+const STAT_NAMES = { hp: 'can', atk: T('saldırı'), range: 'menzil' } as const;
 
 export interface Info {
   title: string;
@@ -31,46 +32,46 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   const cls = u.cls ? g.reg.content.classes?.find((c) => c.id === u.cls) : undefined;
   const lvl = u.lvl ?? 1;
   const next = XP_AT[lvl];
-  lines.push(`Sv.${lvl}${next !== undefined ? ` (${xpOf(u)}/${next} XP)` : ' · en yüksek'}${cls ? ` · ${cls.name} (${cls.tag})` : ''}`);
-  lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? ' · kahraman' : ''}${def.tags ? ' · ' + [...new Set(def.tags)].map((t) => TAGS[t].name).join(', ') : ''}`);
+  lines.push(T('Sv.{0}{1}{2}', lvl, next !== undefined ? T(' ({0}/{1} XP)', xpOf(u), next) : T(' · en yüksek'), cls ? ` · ${cls.name} (${cls.tag})` : ''));
+  lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? T(' · kahraman') : ''}${def.tags ? ' · ' + [...new Set(def.tags)].map((t) => TAGS[t].name).join(', ') : ''}`);
   const perSec = (10 / st.cooldown).toFixed(1);
-  const verb = def.role === 'healer' ? 'iyileştirme' : 'hasar';
+  const verb = def.role === 'healer' ? T('iyileştirme') : 'hasar';
   if (def.role === 'support') {
-    lines.push(`Can ${Math.max(0, Math.round(u.hp))}/${st.maxHp} · saldırmaz`);
-    lines.push(`Aynı bölgedeki birimlere +%${Math.round((def.aura ?? 0) * u.tier * (1 + g.mods().auraBoost) * 100)} saldırı.`);
-  } else lines.push(`Can ${Math.max(0, Math.round(u.hp))}/${st.maxHp} · ${verb} ${st.atk} (sn'de ${perSec})`);
-  if (def.role === 'ranged' || def.role === 'splash') lines.push(`Menzil ${st.range}${def.splash ? ` · alan ${def.splash}` : ''}`);
+    lines.push(T('Can {0}/{1} · saldırmaz', Math.max(0, Math.round(u.hp)), st.maxHp));
+    lines.push(T('Aynı bölgedeki birimlere +%{0} saldırı.', Math.round((def.aura ?? 0) * u.tier * (1 + g.mods().auraBoost) * 100)));
+  } else lines.push(T('Can {0}/{1} · {2} {3} (sn\'de {4})', Math.max(0, Math.round(u.hp)), st.maxHp, verb, st.atk, perSec));
+  if (def.role === 'ranged' || def.role === 'splash') lines.push(T('Menzil {0}{1}', st.range, def.splash ? T(' · alan {0}', def.splash) : ''));
   const bonuses = ZONES.filter((z) => def.zoneBonus[z]).map((z) => `${ZONE_NAMES[z]}: ${bonusText(def.zoneBonus[z]!)}`);
-  if (bonuses.length) lines.push(`Güçlü: ${bonuses.join(' · ')}`);
-  if (def.role === 'melee') lines.push('Sadece kapıda ve avluda savaşır.');
-  if (def.upkeepKingDamage) lines.push(`Her gece krala ${def.upkeepKingDamage} hasar verir (lanet bedeli).`);
-  if (def.auraAll) lines.push('Etkisi her bölgeye ulaşır.');
-  if (def.killGrow && u.kills) lines.push(`Öldürdüğü: ${Math.min(10, u.kills)} (+%${Math.round(def.killGrow * Math.min(10, u.kills) * 100)} saldırı)`);
+  if (bonuses.length) lines.push(T('Güçlü: {0}', bonuses.join(' · ')));
+  if (def.role === 'melee') lines.push(T('Sadece kapıda ve avluda savaşır.'));
+  if (def.upkeepKingDamage) lines.push(T('Her gece krala {0} hasar verir (lanet bedeli).', def.upkeepKingDamage));
+  if (def.auraAll) lines.push(T('Etkisi her bölgeye ulaşır.'));
+  if (def.killGrow && u.kills) lines.push(T('Öldürdüğü: {0} (+%{1} saldırı)', Math.min(10, u.kills), Math.round(def.killGrow * Math.min(10, u.kills) * 100)));
   if (def.quirk) lines.push(def.quirk);
   for (const t of u.traits ?? []) {
     const d = g.reg.content.traits?.find((x) => x.id === t.id);
-    if (d) lines.push(`İz: ${d.name}${t.lv > 1 ? ' II' : ''}: ${d.desc}${t.lv > 1 ? ' (iki kat)' : ''}`);
+    if (d) lines.push(T('İz: {0}{1}: {2}{3}', d.name, t.lv > 1 ? T(' II') : '', d.desc, t.lv > 1 ? T(' (iki kat)') : ''));
   }
-  if (cls) lines.push(`Sınıf: ${cls.desc}`);
-  if (u.item) { const it = g.reg.item(u.item); lines.push(`Eşya: ${it.name}: ${it.desc}`); }
+  if (cls) lines.push(T('Sınıf: {0}', cls.desc));
+  if (u.item) { const it = g.reg.item(u.item); lines.push(T('Eşya: {0}: {1}', it.name, it.desc)); }
 
-  if (u.slot !== 'bench' && !st.active) lines.push('Burada savaşamaz!');
-  if (u.slot === 'bench') lines.push('Yedekte: savaşmaz.');
-  lines.push(`Satış: ${(g.balance.sellValue[u.tier] ?? 0) + (u.item ? Math.floor(g.reg.item(u.item).price / 2) : 0)} altın`);
+  if (u.slot !== 'bench' && !st.active) lines.push(T('Burada savaşamaz!'));
+  if (u.slot === 'bench') lines.push(T('Yedekte: savaşmaz.'));
+  lines.push(T('Satış: {0} altın', (g.balance.sellValue[u.tier] ?? 0) + (u.item ? Math.floor(g.reg.item(u.item).price / 2) : 0)));
   return { title: def.name, lines, color: !u.alive ? 'red' : undefined };
 }
 
 export function enemyTraits(g: Game, id: EnemyId): string[] {
   const d = g.reg.enemy(id);
   const t: string[] = [];
-  if (d.boss) t.push('BOSS');
-  if (d.siege) t.push('Kuşatma: muhafızları yok sayar, kapıya vurur.');
-  if (d.ranged) t.push('Menzilli: sur ve kule birimlerini uzaktan vurur.');
-  if (d.armor) t.push(`Zırh ${d.armor}: her vuruştan ${d.armor} hasar düşer.`);
-  if (d.heal) t.push(`Şifacı: yakındaki düşmanları ${d.heal} iyileştirir.`);
-  if (d.aura) t.push(`Zehir: kapı ve avludaki herkese ${d.aura} hasar.`);
-  if (d.summon) t.push(`Her ${d.summon.every} sn takviye ${g.reg.enemy(d.summon.enemy).name} çağırır.`);
-  if (d.frenzyBelow) t.push(`Canı %${Math.round(d.frenzyBelow * 100)} altına inince çılgına döner.`);
+  if (d.boss) t.push(T('BOSS'));
+  if (d.siege) t.push(T('Kuşatma: muhafızları yok sayar, kapıya vurur.'));
+  if (d.ranged) t.push(T('Menzilli: sur ve kule birimlerini uzaktan vurur.'));
+  if (d.armor) t.push(T('Zırh {0}: her vuruştan {1} hasar düşer.', d.armor, d.armor));
+  if (d.heal) t.push(T('Şifacı: yakındaki düşmanları {0} iyileştirir.', d.heal));
+  if (d.aura) t.push(T('Zehir: kapı ve avludaki herkese {0} hasar.', d.aura));
+  if (d.summon) t.push(T('Her {0} sn takviye {1} çağırır.', d.summon.every, g.reg.enemy(d.summon.enemy).name));
+  if (d.frenzyBelow) t.push(T('Canı %{0} altına inince çılgına döner.', Math.round(d.frenzyBelow * 100)));
   if (d.lore) t.push(d.lore);
   return t;
 }
@@ -78,8 +79,8 @@ export function enemyTraits(g: Game, id: EnemyId): string[] {
 export function enemyInfo(g: Game, id: EnemyId, hp?: number, maxHp?: number): Info {
   const d = g.reg.enemy(id);
   const lines = [
-    `${hp !== undefined ? `Can ${Math.max(0, Math.ceil(hp))}/${maxHp}` : `Can ${d.hp}`} · saldırı ${d.atk} · hız ${d.speed}`,
-    `Krala ${d.kingDamage} hasar · ödül ${d.bounty} altın`,
+    T('{0} · saldırı {1} · hız {2}', hp !== undefined ? T('Can {0}/{1}', Math.max(0, Math.ceil(hp)), maxHp) : T('Can {0}', d.hp), d.atk, d.speed),
+    T('Krala {0} hasar · ödül {1} altın', d.kingDamage, d.bounty),
     ...enemyTraits(g, id),
   ];
   return { title: d.name, lines, color: d.boss ? 'red' : undefined };
@@ -93,16 +94,16 @@ export function symbolInfo(g: Game, id: SymbolId): Info {
   const lines: string[] = [];
   if (sym.kind === 'unit' && sym.unit) {
     const n = g.need(id);
-    lines.push(`${n}+ tane: ${g.reg.unit(sym.unit).name} çağırır.`);
-    lines.push(`${n + 2}+ daha güçlü, ${n + 4}+ tane ★2. Rünler katlar.`);
-    if (id === 'crown') lines.push(`${b.stormCrowns}+ taç: Lanet Fırtınası (${b.stormSpins} bedava çevirme).`);
+    lines.push(T('{0}+ tane: {1} çağırır.', n, g.reg.unit(sym.unit).name));
+    lines.push(T('{0}+ daha güçlü, {1}+ tane ★2. Rünler katlar.', n + 2, n + 4));
+    if (id === 'crown') lines.push(T('{0}+ taç: Lanet Fırtınası ({1} bedava çevirme).', b.stormCrowns, b.stormSpins));
   } else if (sym.kind === 'gold') {
-    lines.push(`${b.coinCount}+ tane: ${b.coinPay.join(' / ')} altın (${b.coinCount} / ${b.coinCount + 2} / ${b.coinCount + 4}+).`);
+    lines.push(T('{0}+ tane: {1} altın ({2} / {3} / {4}+).', b.coinCount, b.coinPay.join(' / '), b.coinCount, b.coinCount + 2, b.coinCount + 4));
   } else {
-    lines.push(`Patlamaz. ${b.skullCount}+ tane: lanet, düşmanlar güçlenir.`);
-    if (sym.lineUnit) lines.push(`${b.winCount}+ tane: ${g.reg.unit(sym.lineUnit).name} uyanır.`);
+    lines.push(T('Patlamaz. {0}+ tane: lanet, düşmanlar güçlenir.', b.skullCount));
+    if (sym.lineUnit) lines.push(T('{0}+ tane: {1} uyanır.', b.winCount, g.reg.unit(sym.lineUnit).name));
   }
-  lines.push(`Çarkta ${count} tane${gild ? ` (${gild} varaklı)` : ''}.`);
+  lines.push(T('Çarkta {0} tane{1}.', count, gild ? T(' ({0} varaklı)', gild) : ''));
   return { title: sym.name, lines, color: sym.kind === 'curse' ? 'red' : sym.kind === 'gold' ? 'gold' : undefined };
 }
 

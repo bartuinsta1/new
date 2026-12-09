@@ -21,6 +21,7 @@ import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type Treas
 import type { AbsorbMode, Command, CommandResult, Content, Formation, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf, comboFor } from './units';
+import { T } from '../i18n/index';
 
 export const SAVE_VERSION = 1;
 
@@ -277,7 +278,7 @@ export class Game {
     return {
       ...base,
       id: `endless-${k}`,
-      name: `Sonsuz Gece ${k}`,
+      name: T('Sonsuz Gece {0}', k),
       act: lastAct + 1,
       hpMult: (base.hpMult ?? 1) * (1 + this.balance.endlessGrowth * k),
     };
@@ -321,16 +322,16 @@ export class Game {
   private apply(cmd: Command): CommandResult {
     const s = this.state;
     const blockedByChoice = ['spin', 'nudge', 'startNight', 'forgeBuy', 'forgeRemove', 'forgeGild', 'buyItem', 'rerollItems'];
-    if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce bir rölik seç.');
-    if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail('Önce tuhaf birleşimden birini seç.');
-    if (s.treasure && blockedByChoice.includes(cmd.type)) return fail('Önce sandıktan bir ödül al.');
-    if (s.buildingChoices.length && blockedByChoice.includes(cmd.type)) return fail('Önce köy için bir bina seç.');
-    if (s.promotion && blockedByChoice.includes(cmd.type)) return fail('Önce birimin sınıfını seç.');
+    if (s.relicChoices.length && blockedByChoice.includes(cmd.type)) return fail(T('Önce bir rölik seç.'));
+    if (s.oddChoice && blockedByChoice.includes(cmd.type)) return fail(T('Önce tuhaf birleşimden birini seç.'));
+    if (s.treasure && blockedByChoice.includes(cmd.type)) return fail(T('Önce sandıktan bir ödül al.'));
+    if (s.buildingChoices.length && blockedByChoice.includes(cmd.type)) return fail(T('Önce köy için bir bina seç.'));
+    if (s.promotion && blockedByChoice.includes(cmd.type)) return fail(T('Önce birimin sınıfını seç.'));
     switch (cmd.type) {
       case 'chooseRelic': {
-        if (s.phase !== 'day') return fail('Rölik sadece gündüz seçilir.');
+        if (s.phase !== 'day') return fail(T('Rölik sadece gündüz seçilir.'));
         const id = s.relicChoices[cmd.index];
-        if (!id) return fail('Böyle bir rölik seçeneği yok.');
+        if (!id) return fail(T('Böyle bir rölik seçeneği yok.'));
         const before = { gate: this.gateMax(), king: this.kingMax() };
         s.relics.push(id);
         s.relicChoices = [];
@@ -342,10 +343,10 @@ export class Game {
       }
       case 'takeTreasure': {
         const t = s.treasure;
-        if (!t || s.phase !== 'day') return fail('Açılacak sandık yok.');
-        if (s.relicChoices.length) return fail('Önce bir rölik seç.');
+        if (!t || s.phase !== 'day') return fail(T('Açılacak sandık yok.'));
+        if (s.relicChoices.length) return fail(T('Önce bir rölik seç.'));
         const sym = t.reels[cmd.index];
-        if (!sym) return fail('Böyle bir ödül yok.');
+        if (!sym) return fail(T('Böyle bir ödül yok.'));
         const n = Math.min(3, copies(t, cmd.index) + (s.treasureBoost ? 1 : 0) + (this.scenario()?.chestBoost ? 1 : 0));
         s.treasure = null;
         s.treasureBoost = false;
@@ -354,17 +355,17 @@ export class Game {
         return OK;
       }
       case 'chooseScenario': {
-        if (s.phase !== 'day') return fail('Senaryo gündüz seçilir.');
+        if (s.phase !== 'day') return fail(T('Senaryo gündüz seçilir.'));
         const id = s.scenarioChoices[cmd.index];
-        if (!id) return fail('Böyle bir senaryo yok.');
+        if (!id) return fail(T('Böyle bir senaryo yok.'));
         this.pickScenario(id);
         return OK;
       }
       case 'chooseBuilding': {
-        if (s.phase !== 'day') return fail('Bina sadece gündüz seçilir.');
-        if (s.treasure || s.relicChoices.length) return fail('Önce sandığı bitir.');
+        if (s.phase !== 'day') return fail(T('Bina sadece gündüz seçilir.'));
+        if (s.treasure || s.relicChoices.length) return fail(T('Önce sandığı bitir.'));
         const id = s.buildingChoices[cmd.index];
-        if (!id) return fail('Böyle bir bina seçeneği yok.');
+        if (!id) return fail(T('Böyle bir bina seçeneği yok.'));
         const before = { gate: this.gateMax(), king: this.kingMax() };
         s.buildings.push(id);
         s.buildingChoices = [];
@@ -375,13 +376,13 @@ export class Game {
         return OK;
       }
       case 'repairHouse': {
-        if (s.phase !== 'day') return fail('Evler gündüz onarılır.');
+        if (s.phase !== 'day') return fail(T('Evler gündüz onarılır.'));
         // the worst house first: a burnt one is rebuilt to damaged, then mended
         let i = -1;
         s.houses.forEach((hp, k) => { if (hp < 2 && (i < 0 || hp < s.houses[i]!)) i = k; });
-        if (i < 0) return fail('Onarılacak ev yok.');
+        if (i < 0) return fail(T('Onarılacak ev yok.'));
         const price = this.balance.houseRepair;
-        if (s.gold < price) return fail(`Onarım ${price} altın.`);
+        if (s.gold < price) return fail(T('Onarım {0} altın.', price));
         this.addGold(-price, 'repair');
         s.houses[i]!++;
         this.bus.emit({ type: 'houseRepaired', index: i, hp: s.houses[i]! });
@@ -389,9 +390,9 @@ export class Game {
       }
       case 'rerollTreasure': {
         const t = s.treasure;
-        if (!t || s.phase !== 'day') return fail('Açılacak sandık yok.');
+        if (!t || s.phase !== 'day') return fail(T('Açılacak sandık yok.'));
         const price = this.scenario()?.freeReroll ? 0 : rerollPrice(t);
-        if (s.gold < price) return fail(`Yeniden çevirmek ${price} altın.`);
+        if (s.gold < price) return fail(T('Yeniden çevirmek {0} altın.', price));
         if (price) this.addGold(-price, 'treasure');
         t.rerolls++;
         this.rollTreasureReels(t, true);
@@ -401,10 +402,10 @@ export class Game {
         return this.absorb(cmd.from, cmd.into, cmd.mode);
       case 'promote': {
         const p = s.promotion;
-        if (!p) return fail('Seçilecek sınıf yok.');
+        if (!p) return fail(T('Seçilecek sınıf yok.'));
         const cls = p.options[cmd.index];
         const u = this.unit(p.uid);
-        if (!cls || !u) return fail('Geçersiz seçim.');
+        if (!cls || !u) return fail(T('Geçersiz seçim.'));
         u.cls = cls;
         u.hp = this.unitStats(u).maxHp;
         s.promotion = null;
@@ -413,10 +414,10 @@ export class Game {
         return OK;
       }
       case 'pickOdd': {
-        if (!s.oddChoice) return fail('Seçilecek tuhaf birleşim yok.');
+        if (!s.oddChoice) return fail(T('Seçilecek tuhaf birleşim yok.'));
         const pair = this.reg.content.oddPairs.find((p) => p.id === s.oddChoice)!;
         const opt = pair.options[cmd.index];
-        if (!opt) return fail('Böyle bir seçenek yok.');
+        if (!opt) return fail(T('Böyle bir seçenek yok.'));
         s.oddChoice = null;
         if ('unit' in opt) this.summon(opt.unit, 1, 'odd');
         else {
@@ -430,17 +431,17 @@ export class Game {
         return OK;
       }
       case 'continueEndless':
-        if (s.phase !== 'victory') return fail('Sonsuz mod sadece zaferden sonra açılır.');
-        if (s.lordSlain) return fail('Efendi düştü: hikâye bitti.');
+        if (s.phase !== 'victory') return fail(T('Sonsuz mod sadece zaferden sonra açılır.'));
+        if (s.lordSlain) return fail(T('Efendi düştü: hikâye bitti.'));
         s.endless = true;
         this.beginDay();
         return OK;
       case 'changeEdict': {
-        if (s.phase !== 'day') return fail('Ferman gündüz değiştirilir.');
+        if (s.phase !== 'day') return fail(T('Ferman gündüz değiştirilir.'));
         const price = this.edictChangePrice();
-        if (s.gold < price) return fail(`Fermanı değiştirmek ${price} altın.`);
+        if (s.gold < price) return fail(T('Fermanı değiştirmek {0} altın.', price));
         const others = this.reg.content.edicts.filter((d) => d.id !== s.edict);
-        if (!others.length) return fail('Başka ferman yok.');
+        if (!others.length) return fail(T('Başka ferman yok.'));
         if (price) this.addGold(-price, 'edict');
         s.edict = this.rng.pick(others).id;
         s.edictChanges = (s.edictChanges ?? 0) + 1;
@@ -448,14 +449,14 @@ export class Game {
         return OK;
       }
       case 'edict':
-        if (s.phase !== 'night') return fail('Ferman sadece gece okunur.');
-        if (s.edictUsed) return fail('Bu gecenin fermanı okundu.');
+        if (s.phase !== 'night') return fail(T('Ferman sadece gece okunur.'));
+        if (s.edictUsed) return fail(T('Bu gecenin fermanı okundu.'));
         this.useEdict();
         return OK;
       case 'throwDie': {
-        if (s.phase !== 'day') return fail('Zar sadece gündüz atılır.');
-        if (s.fate) return fail('Zarın hükmü bekliyor: önce çevir.');
-        if (s.dieThrown) return fail('Zar bugün atıldı.');
+        if (s.phase !== 'day') return fail(T('Zar sadece gündüz atılır.'));
+        if (s.fate) return fail(T('Zarın hükmü bekliyor: önce çevir.'));
+        if (s.dieThrown) return fail(T('Zar bugün atıldı.'));
         const face = this.rng.int(s.die.length);
         s.dieUses = (s.dieUses ?? 0) + 1;
         s.dieThrown = this.dieLeft() <= 0;
@@ -464,9 +465,9 @@ export class Game {
         return OK;
       }
       case 'gamble': {
-        if (s.phase !== 'day') return fail('Kumar sadece gündüz oynanır.');
-        if (s.wager <= 0) return fail('Katlanacak kazanç yok: önce kazanan bir çevirme.');
-        if (s.gold < s.wager) return fail('Yeterli altın yok.');
+        if (s.phase !== 'day') return fail(T('Kumar sadece gündüz oynanır.'));
+        if (s.wager <= 0) return fail(T('Katlanacak kazanç yok: önce kazanan bir çevirme.'));
+        if (s.gold < s.wager) return fail(T('Yeterli altın yok.'));
         const stake = s.wager;
         const won = this.rng.int(2) === 0;
         this.addGold(won ? stake : -stake, 'gamble');
@@ -479,11 +480,11 @@ export class Game {
       case 'nudge':
         return this.nudge(cmd.col);
       case 'buyGear': {
-        if (s.phase !== 'day') return fail('Kor tezgâhı sadece gündüz açık.');
-        if (!this.reg.content.armyGear?.some((d) => d.id === cmd.id)) return fail('Böyle bir eşya yok.');
+        if (s.phase !== 'day') return fail(T('Kor tezgâhı sadece gündüz açık.'));
+        if (!this.reg.content.armyGear?.some((d) => d.id === cmd.id)) return fail(T('Böyle bir eşya yok.'));
         const price = this.gearPrice(cmd.id);
-        if (price === undefined) return fail('Bu eşya en üst seviyede.');
-        if ((s.kor ?? 0) < price) return fail(`Yeterli Kor yok (${price} gerek).`);
+        if (price === undefined) return fail(T('Bu eşya en üst seviyede.'));
+        if ((s.kor ?? 0) < price) return fail(T('Yeterli Kor yok ({0} gerek).', price));
         this.addKor(-price, 'buy');
         const gear = (s.armyGear ??= {});
         gear[cmd.id] = (gear[cmd.id] ?? 0) + 1;
@@ -491,8 +492,8 @@ export class Game {
         return OK;
       }
       case 'sellGear': {
-        if (s.phase !== 'day') return fail('Kor tezgâhı sadece gündüz açık.');
-        if (!s.armyGear?.[cmd.id]) return fail('Bu eşya sende yok.');
+        if (s.phase !== 'day') return fail(T('Kor tezgâhı sadece gündüz açık.'));
+        if (!s.armyGear?.[cmd.id]) return fail(T('Bu eşya sende yok.'));
         const refund = this.gearRefund(cmd.id);
         delete s.armyGear[cmd.id];
         this.addKor(refund, 'sell');
@@ -500,30 +501,30 @@ export class Game {
         return OK;
       }
       case 'formation': {
-        if (s.phase !== 'day') return fail('Düzen gündüz kurulur.');
-        if (!FORMATIONS.includes(cmd.id)) return fail('Böyle bir düzen yok.');
+        if (s.phase !== 'day') return fail(T('Düzen gündüz kurulur.'));
+        if (!FORMATIONS.includes(cmd.id)) return fail(T('Böyle bir düzen yok.'));
         s.formation = cmd.id;
         this.bus.emit({ type: 'formationSet', formation: cmd.id });
         return OK;
       }
       case 'korReroll': {
-        if (s.phase !== 'day' || !s.relicChoices.length) return fail('Yeniden çekilecek rölik seçimi yok.');
-        if ((s.kor ?? 0) < 1) return fail('1 Kor gerek.');
+        if (s.phase !== 'day' || !s.relicChoices.length) return fail(T('Yeniden çekilecek rölik seçimi yok.'));
+        if ((s.kor ?? 0) < 1) return fail(T('1 Kor gerek.'));
         this.addKor(-1, 'reroll');
         this.offerRelics(s.relicGrade ?? 0);
         return OK;
       }
       case 'spin':
-        if (s.phase !== 'day') return fail('Sadece gündüz çevrilebilir.');
-        if (!s.storm && s.gold < this.spinCost()) return fail('Yeterli altın yok.');
+        if (s.phase !== 'day') return fail(T('Sadece gündüz çevrilebilir.'));
+        if (!s.storm && s.gold < this.spinCost()) return fail(T('Yeterli altın yok.'));
         this.spin();
         return OK;
       case 'place':
         return this.place(cmd.uid, cmd.slot);
       case 'sell': {
-        if (s.phase !== 'day') return fail('Sadece gündüz satılabilir.');
+        if (s.phase !== 'day') return fail(T('Sadece gündüz satılabilir.'));
         const u = this.unit(cmd.uid);
-        if (!u) return fail('Birim bulunamadı.');
+        if (!u) return fail(T('Birim bulunamadı.'));
         const gold = (this.balance.sellValue[u.tier] ?? 0) + (u.item ? Math.floor(this.reg.item(u.item).price / 2) : 0);
         s.units = s.units.filter((x) => x !== u);
         this.addGold(gold, 'sell');
@@ -531,22 +532,22 @@ export class Game {
         return OK;
       }
       case 'startNight':
-        if (s.phase !== 'day') return fail('Gece zaten başladı.');
-        if (s.storm) return fail('Fırtına dinmeden gece başlamaz: bedava çevirmelerin var.');
+        if (s.phase !== 'day') return fail(T('Gece zaten başladı.'));
+        if (s.storm) return fail(T('Fırtına dinmeden gece başlamaz: bedava çevirmelerin var.'));
         this.startNight();
         return OK;
       case 'buyItem': {
-        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
+        if (s.phase !== 'day') return fail(T('Pazar sadece gündüz açık.'));
         const id = s.itemOffers[cmd.index];
-        if (!id) return fail('Bu eşya artık yok.');
-        if (s.gold < this.itemPrice(id)) return fail('Yeterli altın yok.');
+        if (!id) return fail(T('Bu eşya artık yok.'));
+        if (s.gold < this.itemPrice(id)) return fail(T('Yeterli altın yok.'));
         const u = this.unit(cmd.uid);
-        if (!u) return fail('Birim bulunamadı.');
+        if (!u) return fail(T('Birim bulunamadı.'));
         const it = this.reg.item(id);
-        if (it.roles && !it.roles.includes(this.reg.unit(u.def).role)) return fail(`${this.reg.unit(u.def).name} bunu kullanamaz.`);
-        if (u.item === id) return fail('Zaten bunu taşıyor.');
+        if (it.roles && !it.roles.includes(this.reg.unit(u.def).role)) return fail(T('{0} bunu kullanamaz.', this.reg.unit(u.def).name));
+        if (u.item === id) return fail(T('Zaten bunu taşıyor.'));
         const price = this.itemPrice(id);
-        if (s.gold < price) return fail('Yeterli altın yok.');
+        if (s.gold < price) return fail(T('Yeterli altın yok.'));
         this.addGold(-price, 'forge');
         const replaced = u.item;
         const before = this.unitStats(u).maxHp;
@@ -557,9 +558,9 @@ export class Game {
         return OK;
       }
       case 'rerollItems': {
-        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
+        if (s.phase !== 'day') return fail(T('Pazar sadece gündüz açık.'));
         const cost = this.rerollCost();
-        if (s.gold < cost) return fail('Yeterli altın yok.');
+        if (s.gold < cost) return fail(T('Yeterli altın yok.'));
         this.addGold(-cost, 'forge');
         s.itemRerolls++;
         s.itemOffers = rollItems(this.rng, this.reg);
@@ -567,10 +568,10 @@ export class Game {
         return OK;
       }
       case 'forgeBuy': {
-        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
+        if (s.phase !== 'day') return fail(T('Pazar sadece gündüz açık.'));
         const offer = s.offers[cmd.index];
-        if (!offer) return fail('Bu teklif artık yok.');
-        if (s.gold < offer.price) return fail('Yeterli altın yok.');
+        if (!offer) return fail(T('Bu teklif artık yok.'));
+        if (s.gold < offer.price) return fail(T('Yeterli altın yok.'));
         this.addGold(-offer.price, 'forge');
         s.pool[offer.symbol] = (s.pool[offer.symbol] ?? 0) + 1;
         s.offers = s.offers.filter((_, i) => i !== cmd.index);
@@ -578,7 +579,7 @@ export class Game {
         return OK;
       }
       case 'forgeRemove': {
-        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
+        if (s.phase !== 'day') return fail(T('Pazar sadece gündüz açık.'));
         const why = removeBlocker(s, this.balance, cmd.symbol);
         if (why) return fail(why);
         const cost = this.removeCost();
@@ -590,8 +591,8 @@ export class Game {
         return OK;
       }
       case 'forgeGild': {
-        if (s.phase !== 'day') return fail('Pazar sadece gündüz açık.');
-        if (!s.pool[cmd.symbol]) return fail('Çarkta bu sembol yok.');
+        if (s.phase !== 'day') return fail(T('Pazar sadece gündüz açık.'));
+        if (!s.pool[cmd.symbol]) return fail(T('Çarkta bu sembol yok.'));
         const why = gildBlocker(s, this.balance, this.reg, cmd.symbol);
         if (why) return fail(why);
         const cost = this.gildCost();
@@ -602,8 +603,8 @@ export class Game {
         return OK;
       }
       case 'advance':
-        if (s.phase !== 'night') return fail('Gece değil.');
-        if (!Number.isInteger(cmd.ticks) || cmd.ticks <= 0) return fail('Geçersiz tick sayısı.');
+        if (s.phase !== 'night') return fail(T('Gece değil.'));
+        if (!Number.isInteger(cmd.ticks) || cmd.ticks <= 0) return fail(T('Geçersiz tick sayısı.'));
         for (let i = 0; i < cmd.ticks && s.phase === 'night'; i++) this.tick();
         return OK;
     }
@@ -836,10 +837,10 @@ export class Game {
    */
   private nudge(col: number): CommandResult {
     const s = this.state;
-    if (s.phase !== 'day') return { ok: false, error: 'Sadece gündüz dürtülebilir.' };
-    if (!s.nudgePeek) return { ok: false, error: 'Dürtme sadece boş bir çevirmeden sonra açılır.' };
-    if (!(s.nudges ?? 0)) return { ok: false, error: 'Bugünkü dürtme hakkın bitti.' };
-    if (!Number.isInteger(col) || col < 0 || col >= COLS) return { ok: false, error: 'Böyle bir sütun yok.' };
+    if (s.phase !== 'day') return { ok: false, error: T('Sadece gündüz dürtülebilir.') };
+    if (!s.nudgePeek) return { ok: false, error: T('Dürtme sadece boş bir çevirmeden sonra açılır.') };
+    if (!(s.nudges ?? 0)) return { ok: false, error: T('Bugünkü dürtme hakkın bitti.') };
+    if (!Number.isInteger(col) || col < 0 || col >= COLS) return { ok: false, error: T('Böyle bir sütun yok.') };
     const b = this.balance;
     const rules = this.reelRules();
     const before = countGrid(s.grid, s.gridGilded, rules);
@@ -984,28 +985,28 @@ export class Game {
    */
   absorbPlan(fromId: number, intoId: number, mode: AbsorbMode): { error: string } | { lvl: number; xp: number; trait?: { id: string; lv: number }; combo?: string } {
     const s = this.state;
-    if (s.phase !== 'day') return { error: 'Emdirme sadece gündüz yapılır.' };
-    if (fromId === intoId) return { error: 'Birim kendini ememez.' };
+    if (s.phase !== 'day') return { error: T('Emdirme sadece gündüz yapılır.') };
+    if (fromId === intoId) return { error: T('Birim kendini ememez.') };
     const from = this.unit(fromId), into = this.unit(intoId);
-    if (!from || !into) return { error: 'Birim bulunamadı.' };
+    if (!from || !into) return { error: T('Birim bulunamadı.') };
     const cur = into.lvl ?? 1;
     const xp = xpOf(into) + (mode === 'level' ? 2 : 1) * from.tier;
     const lvl = levelFor(xp);
     if (mode === 'fuse') {
       const ra = this.reg.unit(into.def).role, rb = this.reg.unit(from.def).role;
-      if (ra === rb) return { error: 'Kaynaşma için farklı türde iki birim gerekir.' };
-      if (into.combo) return { error: 'Bu birim zaten kaynaşmış.' };
+      if (ra === rb) return { error: T('Kaynaşma için farklı türde iki birim gerekir.') };
+      if (into.combo) return { error: T('Bu birim zaten kaynaşmış.') };
       const c = comboFor(this.reg, ra, rb);
-      return c ? { lvl, xp, combo: c.id } : { error: 'Bu ikili kaynaşmaz.' };
+      return c ? { lvl, xp, combo: c.id } : { error: T('Bu ikili kaynaşmaz.') };
     }
-    if (mode === 'level') return cur >= MAX_LVL ? { error: 'Zaten en yüksek seviyede.' } : { lvl, xp };
+    if (mode === 'level') return cur >= MAX_LVL ? { error: T('Zaten en yüksek seviyede.') } : { lvl, xp };
     const t = [...(from.traits ?? [])].sort((a, b) => b.lv - a.lv)[0];
-    if (!t) return { error: 'Bu birimin izi yok.' };
+    if (!t) return { error: T('Bu birimin izi yok.') };
     const def = this.reg.content.traits?.find((x) => x.id === t.id);
-    if (def?.roles && !def.roles.includes(this.reg.unit(into.def).role)) return { error: `${def.name} bu birime işlemez.` };
+    if (def?.roles && !def.roles.includes(this.reg.unit(into.def).role)) return { error: T('{0} bu birime işlemez.', def.name) };
     const have = into.traits?.find((x) => x.id === t.id);
     if (have) return { lvl, xp, trait: { id: t.id, lv: Math.min(2, have.lv + t.lv) } };
-    if ((into.traits?.length ?? 0) >= traitSlots(lvl)) return { error: 'İz yuvaları dolu.' };
+    if ((into.traits?.length ?? 0) >= traitSlots(lvl)) return { error: T('İz yuvaları dolu.') };
     return { lvl, xp, trait: { id: t.id, lv: Math.min(2, t.lv) } };
   }
 
@@ -1053,11 +1054,11 @@ export class Game {
 
   private place(uid: number, slot: Slot): CommandResult {
     const s = this.state;
-    if (s.phase !== 'day') return fail('Birimler sadece gündüz yerleştirilir.');
+    if (s.phase !== 'day') return fail(T('Birimler sadece gündüz yerleştirilir.'));
     const u = this.unit(uid);
-    if (!u) return fail('Birim bulunamadı.');
+    if (!u) return fail(T('Birim bulunamadı.'));
     if (u.slot === slot) return OK;
-    if (slotCount(s, slot) >= this.slotCapacity(slot)) return fail('Bu bölge dolu.');
+    if (slotCount(s, slot) >= this.slotCapacity(slot)) return fail(T('Bu bölge dolu.'));
     const from = u.slot;
     u.slot = slot;
     u.hp = this.unitStats(u).maxHp;

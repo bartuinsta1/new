@@ -10,8 +10,9 @@ import { DIFFICULTIES, DYNASTY_RULES, PACT_CHAINS, lockedRelics, rulerName, rule
 import type { Content, RelicId } from '../core/types';
 import { portrait } from './art';
 import { sprite, type Pointer } from './draw';
-import { H, inRect, PACT_ROW, rulerRect, TITLE_PANEL, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
+import { H, inRect, PACT_ROW, rulerRect, TITLE_PANEL, TITLE_LANG, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
 import { diamond, divider, dots, hoverAmt, logo, panel, ribbon, shadowText, slot, U, uiFont } from './ui';
+import { T, breakLines, LANGS, lang } from '../i18n/index';
 
 export interface TitleView {
   dynasty: Dynasty;
@@ -143,33 +144,44 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   logo(x, 'REELKEEP', STRIP_W / 2, 58, 30, v.time);
   sprite(x, 'sym.crown', STRIP_W / 2 - 11, 8, 22, 22);
   x.font = uiFont(9); x.textAlign = 'center'; x.fillStyle = INK_TEXT;
-  x.fillText('Kader Kalesi', STRIP_W / 2, 76);
+  x.fillText(T('Kader Kalesi'), STRIP_W / 2, 76);
   dots(x, STRIP_W / 2 - 40, STRIP_W / 2 + 40, 82);
   x.font = uiFont(7); x.fillStyle = '#6a5547';
   const pick = content.rulers?.find((r) => r.id === d.pick);
-  x.fillText(d.final && d.chains >= PACT_CHAINS ? `${rulerName(d, content)} Çarkın Efendisine yürüyor` : `${rulerName(d, content)}${pick ? `, ${pick.title}` : ''} tahta çıkıyor`, STRIP_W / 2, 96);
+  x.fillText(d.final && d.chains >= PACT_CHAINS ? T('{0} Çarkın Efendisine yürüyor', rulerName(d, content)) : T('{0}{1} tahta çıkıyor', rulerName(d, content), pick ? `, ${pick.title}` : ''), STRIP_W / 2, 96);
 
   const tm = titleMenu(v.canResume);
   const locked = lockedRelics(d, content).length;
   const vc = vaultCost(d), tc = treasuryCost(d);
   const tmax = d.treasury >= DYNASTY_RULES.treasuryMax;
-  if (tm.resume) entry(x, tm.resume, 'Devam Et', p, true, 'resume', true);
-  entry(x, tm.start, v.canResume ? (v.confirmNew ? 'Yeni Hükümdar · emin misin?' : 'Yeni Hükümdar') : 'Hükümdarlığa Başla', p, true, 'start', !v.canResume);
-  entry(x, tm.difficulty, `Zorluk: ${DIFFICULTIES[d.difficulty].name}${d.cycle ? ` · ${d.cycle + 1}. devir` : ''}`, p, true, 'difficulty');
-  entry(x, tm.unlock, locked ? `Rölik Aç · ${vc} şan` : 'Hazine dolu', p, !!locked && d.glory >= vc, 'unlock');
-  entry(x, tm.howto, 'Nasıl Oynanır · H', p, true, 'howto');
-  entry(x, tm.treasury, tmax ? `Hazine ${d.treasury}/${DYNASTY_RULES.treasuryMax}` : `Hazine +${DYNASTY_RULES.treasuryGold} altın · ${tc} şan`, p, !tmax && d.glory >= tc, 'treasury');
+  if (tm.resume) entry(x, tm.resume, T('Devam Et'), p, true, 'resume', true);
+  entry(x, tm.start, v.canResume ? (v.confirmNew ? T('Yeni Hükümdar · emin misin?') : T('Yeni Hükümdar')) : T('Hükümdarlığa Başla'), p, true, 'start', !v.canResume);
+  entry(x, tm.difficulty, T('Zorluk: {0}{1}', DIFFICULTIES[d.difficulty].name, d.cycle ? T(' · {0}. devir', d.cycle + 1) : ''), p, true, 'difficulty');
+  entry(x, tm.unlock, locked ? T('Rölik Aç · {0} şan', vc) : T('Hazine dolu'), p, !!locked && d.glory >= vc, 'unlock');
+  entry(x, tm.howto, T('Nasıl Oynanır · H'), p, true, 'howto');
+  entry(x, tm.treasury, tmax ? T('Hazine {0}/{1}', d.treasury, DYNASTY_RULES.treasuryMax) : T('Hazine +{0} altın · {1} şan', DYNASTY_RULES.treasuryGold, tc), p, !tmax && d.glory >= tc, 'treasury');
+
+  // ---- language chip (top right): click or L cycles the five languages
+  {
+    const r = TITLE_LANG, hov = inRect(r, p.hoverX, p.hoverY);
+    x.save();
+    x.fillStyle = hov ? 'rgba(60,30,30,0.85)' : 'rgba(14,10,16,0.7)';
+    x.strokeStyle = hov ? U.gold : 'rgba(233,215,180,0.35)'; x.lineWidth = 1;
+    x.beginPath(); x.roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 3); x.fill(); x.stroke();
+    x.restore();
+    shadowText(x, `◐ ${LANGS.find((l) => l.id === lang)!.name} · L`, r.x + r.w / 2, r.y + 10, hov ? U.gold : U.cream, uiFont(7), 'center');
+  }
 
   // ---- right: dynasty panel + vault
   const P = TITLE_PANEL;
-  panel(x, P, { title: 'HANEDAN', font: uiFont });
+  panel(x, P, { title: T('HANEDAN'), font: uiFont });
   shadowText(x, rulerName(d, content), P.x + P.w / 2, P.y + 22, U.cream, uiFont(11, 800), 'center');
-  const best = d.bestNight ? ` · en iyi ${d.bestNight}. gece` : '';
-  const gold = d.treasury ? ` · altın +${d.treasury * DYNASTY_RULES.treasuryGold}` : '';
-  shadowText(x, `Şan ${d.glory} · ${d.runs} hükümdar · ${d.wins} zafer${best}${gold}`, P.x + P.w / 2, P.y + 33, U.creamDim, uiFont(7), 'center');
+  const best = d.bestNight ? T(' · en iyi {0}. gece', d.bestNight) : '';
+  const gold = d.treasury ? T(' · altın +{0}', d.treasury * DYNASTY_RULES.treasuryGold) : '';
+  shadowText(x, T('Şan {0} · {1} hükümdar · {2} zafer{3}{4}', d.glory, d.runs, d.wins, best, gold), P.x + P.w / 2, P.y + 33, U.creamDim, uiFont(7), 'center');
   pactRow(x, d, p, v.time);
   divider(x, P.x + 16, P.x + P.w - 16, P.y + 50);
-  shadowText(x, 'Aile Hazinesi · miras bir rölik seç', P.x + P.w / 2, P.y + 63, U.creamDim, uiFont(7), 'center');
+  shadowText(x, T('Aile Hazinesi · miras bir rölik seç'), P.x + P.w / 2, P.y + 63, U.creamDim, uiFont(7), 'center');
 
   const all = content.relics;
   let hovered: RelicId | undefined;
@@ -190,20 +202,20 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   const hr = drawRulers(x, content, d, p, v.time);
   if (hr) {
     const open = rulerOpen(d, hr);
-    shadowText(x, `${hr.name}, ${hr.title}${open ? '' : ' · kilitli'}`, P.x + P.w / 2, ty, open ? U.gold : U.creamDim, uiFont(8), 'center');
+    shadowText(x, `${hr.name}, ${hr.title}${open ? '' : T(' · kilitli')}`, P.x + P.w / 2, ty, open ? U.gold : U.creamDim, uiFont(8), 'center');
     const core = hr.core ? content.relics.find((q) => q.id === hr.core)?.name : undefined;
-    const body = open ? `${hr.passive}${core ? ` Başlangıç: ${core}.` : ''}` : (hr.unlockText ?? '');
+    const body = open ? `${hr.passive}${core ? T(' Başlangıç: {0}.', core) : ''}` : (hr.unlockText ?? '');
     wrapShadow(x, body, P.x + P.w / 2, ty + 11, P.w - 30, 9, open ? U.cream : U.creamDim, 7);
   } else if (show) {
     const r = content.relics.find((q) => q.id === show)!;
-    shadowText(x, `${r.name}${show === v.heirloom ? ' · miras' : ''}`, P.x + P.w / 2, ty, U.gold, uiFont(8), 'center');
+    shadowText(x, `${r.name}${show === v.heirloom ? T(' · miras') : ''}`, P.x + P.w / 2, ty, U.gold, uiFont(8), 'center');
     wrapShadow(x, r.desc, P.x + P.w / 2, ty + 11, P.w - 30, 9, U.cream, 7);
   } else {
-    shadowText(x, d.vault.length ? 'Bir rölike tıkla: yeni hükümdar onunla başlar.' : 'Hazine boş. Gecelerden şan kazan, rölik aç.', P.x + P.w / 2, ty + 4, U.creamDim, uiFont(7), 'center');
+    shadowText(x, d.vault.length ? T('Bir rölike tıkla: yeni hükümdar onunla başlar.') : T('Hazine boş. Gecelerden şan kazan, rölik aç.'), P.x + P.w / 2, ty + 4, U.creamDim, uiFont(7), 'center');
   }
   // Kader Zarı: the die this ruler inherits
   const dy = P.y + P.h - 16;
-  shadowText(x, 'KADER ZARI', P.x + 14, dy + 8, U.creamDim, uiFont(6));
+  shadowText(x, T('KADER ZARI'), P.x + 14, dy + 8, U.creamDim, uiFont(6));
   d.die.forEach((f, i) => {
     const fx = P.x + 64 + i * 15;
     x.fillStyle = U.cream; x.beginPath(); x.roundRect(fx, dy, 13, 13, 2.5); x.fill();
@@ -211,14 +223,14 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     const sym = content.symbols.find((q) => q.id === f);
     if (sym) sprite(x, sym.sprite, fx + 1.5, dy + 1.5, 10, 10);
   });
-  shadowText(x, (pick?.dieThrows ?? 1) > 1 ? `günde ${pick!.dieThrows} atış` : 'günde bir atış', P.x + 64 + 6 * 15 + 4, dy + 8, U.mute, uiFont(6));
+  shadowText(x, (pick?.dieThrows ?? 1) > 1 ? T('günde {0} atış', pick!.dieThrows) : T('günde bir atış'), P.x + 64 + 6 * 15 + 4, dy + 8, U.mute, uiFont(6));
   if (v.message) {
     x.font = uiFont(7);
     const mw = Math.min(P.w - 12, x.measureText(v.message).width + 24);
     ribbon(x, { x: P.x + P.w / 2 - mw / 2, y: P.y - 24, w: mw, h: 14 }, U.redDark);
     shadowText(x, v.message, P.x + P.w / 2, P.y - 14, U.cream, uiFont(7), 'center');
   }
-  shadowText(x, v.canResume ? 'Enter: devam · M: ses · Hanedan bu tarayıcıda saklanır' : 'Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır', P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
+  shadowText(x, v.canResume ? T('Enter: devam · M: ses · Hanedan bu tarayıcıda saklanır') : T('Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır'), P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
   x.restore();
 }
 
@@ -246,7 +258,7 @@ function pactRow(x: CanvasRenderingContext2D, d: Dynasty, p: Pointer, t: number)
     }
     x.restore();
   }
-  const label = ready ? (d.final ? 'FİNAL SEFERİ · AÇIK' : 'Final seferi · tıkla') : `Sözleşme ${d.chains}/${PACT_CHAINS}`;
+  const label = ready ? (d.final ? T('FİNAL SEFERİ · AÇIK') : T('Final seferi · tıkla')) : T('Sözleşme {0}/{1}', d.chains, PACT_CHAINS);
   const glow = ready && d.final ? 0.7 + Math.sin(t * 4) * 0.3 : 1;
   x.save(); x.globalAlpha = glow;
   shadowText(x, label, r.x + 10 + PACT_CHAINS * 11 + 2, cy + 2.5, ready ? '#d9b8ff' : U.creamDim, uiFont(6), 'left');
@@ -292,12 +304,6 @@ function drawRulers(x: CanvasRenderingContext2D, content: Content, d: Dynasty, p
 
 function wrapShadow(x: CanvasRenderingContext2D, text: string, cx: number, y: number, maxW: number, lineH: number, color: string, size: number) {
   x.font = uiFont(size);
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of text.split(' ')) {
-    const t = cur ? `${cur} ${w}` : w;
-    if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
-  }
-  if (cur) lines.push(cur);
+  const lines = breakLines(text, maxW, (s) => x.measureText(s).width);
   lines.forEach((l, i) => shadowText(x, l, cx, y + i * lineH, color, uiFont(size), 'center'));
 }

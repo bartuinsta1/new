@@ -5,25 +5,26 @@ import { sprite } from './draw';
 import { glyph } from './glyphs';
 import { H, W } from './layout';
 import { blotches, dots, shadowText, U, uiFont } from './ui';
+import { T } from '../i18n/index';
 
 export interface Card { text: string[]; motif: 'die' | 'skull' | 'crown' | 'heir' | 'chain' | 'wheel' | 'house' }
 
 const CARDS: Card[] = [
-  { motif: 'die', text: ['Kader Kalesi\'nde taç', 'kılıçla değil, zarla devredilir.'] },
-  { motif: 'skull', text: ['Her gece sınırın ötesinden', 'yağmacılar gelir.'] },
-  { motif: 'crown', text: ['Kral zarını atar, kaderin çarkını çevirir', 've bir gün mutlaka düşer.'] },
-  { motif: 'heir', text: ['Ama zar düşmez.', 'Varisten varise geçer.'] },
+  { motif: 'die', text: [T('Kader Kalesi\'nde taç'), T('kılıçla değil, zarla devredilir.')] },
+  { motif: 'skull', text: [T('Her gece sınırın ötesinden'), T('yağmacılar gelir.')] },
+  { motif: 'crown', text: [T('Kral zarını atar, kaderin çarkını çevirir'), T('ve bir gün mutlaka düşer.')] },
+  { motif: 'heir', text: [T('Ama zar düşmez.'), T('Varisten varise geçer.')] },
 ];
 const CARD = 2.9; // seconds per card
 const FADE = 0.5;
 
 /** The pact's story: one card for each chain a won run breaks (1..5). */
 export const CHAIN_CARDS: Card[] = [
-  { motif: 'chain', text: ['Birinci zincir kırıldı.', 'Çark bir an sustu, sonra yine döndü.'] },
-  { motif: 'chain', text: ['İkinci zincir.', 'Kurucu kralın mührünün altında bir imza daha var.'] },
-  { motif: 'chain', text: ['Üçüncü zincir.', 'Yağmacılar, veba, kara şövalye: hepsi aynı elin sınavı.'] },
-  { motif: 'chain', text: ['Dördüncü zincir.', 'Çarkın içinden bir ses: "Borcunu ödemeye mi geliyorsun?"'] },
-  { motif: 'wheel', text: ['Beşinci zincir de kırıldı.', 'Çarkın Efendisine giden yol açık.'] },
+  { motif: 'chain', text: [T('Birinci zincir kırıldı.'), T('Çark bir an sustu, sonra yine döndü.')] },
+  { motif: 'chain', text: [T('İkinci zincir.'), T('Kurucu kralın mührünün altında bir imza daha var.')] },
+  { motif: 'chain', text: [T('Üçüncü zincir.'), T('Yağmacılar, veba, kara şövalye: hepsi aynı elin sınavı.')] },
+  { motif: 'chain', text: [T('Dördüncü zincir.'), T('Çarkın içinden bir ses: "Borcunu ödemeye mi geliyorsun?"')] },
+  { motif: 'wheel', text: [T('Beşinci zincir de kırıldı.'), T('Çarkın Efendisine giden yol açık.')] },
 ];
 
 export class Intro {
@@ -103,7 +104,7 @@ export class Intro {
     x.save();
     x.globalAlpha = 1 - end;
     CARDS.forEach((_, k) => { x.fillStyle = k <= i ? U.red : U.slot; x.beginPath(); x.moveTo(W / 2 - 18 + k * 12, H - 26); x.lineTo(W / 2 - 15 + k * 12, H - 23); x.lineTo(W / 2 - 18 + k * 12, H - 20); x.lineTo(W / 2 - 21 + k * 12, H - 23); x.fill(); });
-    shadowText(x, 'geçmek için tıkla', W / 2, H - 8, U.mute, uiFont(7), 'center');
+    shadowText(x, T('geçmek için tıkla'), W / 2, H - 8, U.mute, uiFont(7), 'center');
     x.restore();
   }
 }

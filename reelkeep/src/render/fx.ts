@@ -4,6 +4,7 @@ import { TREASURE, treasureText, type TreasureSym } from '../core/treasure';
 import type { Game } from '../core/game';
 import { toScreenX, GROUND_Y } from './layout';
 import { ReelShow } from './reelshow';
+import { T } from '../i18n/index';
 
 export interface FloatText {
   x: number; y: number; text: string; color: string; age: number; life: number;
@@ -41,7 +42,7 @@ export class Fx {
     this.reel.flash = (c, t) => this.flashScreen(c, t);
     this.reel.say = (t) => this.say(t);
     this.reel.kick = () => (this.shake = Math.max(this.shake, 0.15));
-    bus.on('streakBonus', (e) => this.text(150, 178, `+${e.gold} seri ×${e.streak}`, '#ff9a4a', 1.4, this.reel.revealIn() + 0.2));
+    bus.on('streakBonus', (e) => this.text(150, 178, T('+{0} seri ×{1}', e.gold, e.streak), '#ff9a4a', 1.4, this.reel.revealIn() + 0.2));
     bus.on('gambled', (e) => {
       this.gamble = { age: 0, won: e.won, stake: e.stake };
       // the verdict lands once the coin stops spinning
@@ -77,29 +78,29 @@ export class Fx {
       const p = this.unitPos(e.uid);
       if (p) {
         this.burst(p.x + 6, p.y + 6, ['#b07cf0', '#c89cf0', '#f2d45c'], 16);
-        this.text(p.x + 7, p.y - 4, `Sv.${e.lvl}`, '#c89cf0', 1.3);
+        this.text(p.x + 7, p.y - 4, T('Sv.{0}', e.lvl), '#c89cf0', 1.3);
       }
       const cb = e.combo ? game.reg.content.combos?.find((d) => d.id === e.combo) : undefined;
       const who = game.unit(e.uid);
-      if (cb && who) return void this.flashScreen('#f2c84b', `Kaynaştı: ${game.reg.unit(who.def).name} artık ${cb.name}! ${cb.desc}`);
+      if (cb && who) return void this.flashScreen('#f2c84b', T('Kaynaştı: {0} artık {1}! {2}', game.reg.unit(who.def).name, cb.name, cb.desc));
       const t = e.trait ? game.reg.content.traits?.find((d) => d.id === e.trait) : undefined;
-      this.say(t ? `Emdirildi: ${t.name}${(e.traitLv ?? 1) > 1 ? ' II' : ''} izi geçti, Sv.${e.lvl}.` : `Emdirildi: Sv.${e.lvl}.`);
+      this.say(t ? T('Emdirildi: {0}{1} izi geçti, Sv.{2}.', t.name, (e.traitLv ?? 1) > 1 ? T(' II') : '', e.lvl) : T('Emdirildi: Sv.{0}.', e.lvl));
     });
     bus.on('unitPromoted', (e) => {
       const c = game.reg.content.classes?.find((d) => d.id === e.cls);
       const u = game.unit(e.uid);
-      if (c && u) this.flashScreen('#f2c84b', `${game.reg.unit(u.def).name} artık ${c.name}!`);
+      if (c && u) this.flashScreen('#f2c84b', T('{0} artık {1}!', game.reg.unit(u.def).name, c.name));
     });
     bus.on('korChanged', (e) => {
       if (e.delta <= 0 || e.reason === 'near') return; // the reel says it when the near miss shows
-      const why = { near: 'kıl payı', assault: 'kale düştü', boss: 'perde sonu', act: 'perde sonu', sell: 'satış', buy: '', reroll: '' }[e.reason];
-      this.say(`+${e.delta} Kor${why ? ` (${why})` : ''} · toplam ${e.kor}`);
+      const why = { near: T('kıl payı'), assault: T('kale düştü'), boss: T('perde sonu'), act: T('perde sonu'), sell: T('satış'), buy: '', reroll: '' }[e.reason];
+      this.say(T('+{0} Kor{1} · toplam {2}', e.delta, why ? ` (${why})` : '', e.kor));
     });
     bus.on('gearBought', (e) => {
       const d = game.reg.content.armyGear?.find((x) => x.id === e.id);
-      if (d) this.say(`${d.name} ${['', 'I', 'II', 'III'][e.lvl] ?? e.lvl}: ${d.desc}`);
+      if (d) this.say(`${d.name} ${['', 'I', T('II'), T('III')][e.lvl] ?? e.lvl}: ${d.desc}`);
     });
-    bus.on('unitAutoSold', () => this.say('Yedek dolu: birim kaçtı.'));
+    bus.on('unitAutoSold', () => this.say(T('Yedek dolu: birim kaçtı.')));
     bus.on('goldChanged', (e) => {
       if (e.reason === 'bounty' || e.delta === 0 || e.reason === 'coins' || e.reason === 'coinLine') return; // coins fly to the purse instead
       this.text(150, 176, `${e.delta > 0 ? '+' : ''}${e.delta}`, e.delta > 0 ? '#f2d45c' : '#c94a3a', 0.9);
@@ -129,49 +130,49 @@ export class Fx {
       const to = this.unitPos(e.uid);
       if (to) this.bolts.push({ x1: toScreenX(en.x) + 6, y1: GROUND_Y - 10, x2: to.x + 6, y2: to.y + 6, color: '#c94a3a', age: 0, life: 0.2 });
     });
-    bus.on('gateBroken', () => this.flashScreen('#c94a3a', 'KAPI DÜŞTÜ!'));
+    bus.on('gateBroken', () => this.flashScreen('#c94a3a', T('KAPI DÜŞTÜ!')));
     bus.on('kingDamaged', (e) => {
       this.shake = 0.25;
-      this.say(`Kral yaralandı: ${e.hp} can kaldı.`);
+      this.say(T('Kral yaralandı: {0} can kaldı.', e.hp));
     });
-    bus.on('enemiesEnraged', () => this.flashScreen('#c94a3a', 'Düşman öfkelendi: saldırıları güçleniyor!'));
-    bus.on('bossSummoned', (e) => { if (!game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'raider').summon?.reel) this.say('Boss takviye çağırdı!'); });
+    bus.on('enemiesEnraged', () => this.flashScreen('#c94a3a', T('Düşman öfkelendi: saldırıları güçleniyor!')));
+    bus.on('bossSummoned', (e) => { if (!game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'raider').summon?.reel) this.say(T('Boss takviye çağırdı!')); });
     // the Lord of the Reel
-    bus.on('lordAwakes', (e) => this.flashScreen('#b98cff', `ÇARKIN EFENDİSİ UYANDI · ${e.chains} zincir onu koruyor`));
-    bus.on('lordChainBroken', (e) => this.flashScreen('#f2d45c', e.left ? `ZİNCİR KIRILDI! ${e.left} kaldı` : 'SON ZİNCİR KIRILDI! Efendi korumasız'));
-    bus.on('dieStolen', () => this.flashScreen('#b98cff', 'Efendi zarını çaldı. "Benimdi zaten."'));
-    bus.on('lordSpun', (e) => this.say(`Efendi çarkını çevirdi: ${e.count}× ${game.reg.enemy(e.enemy).name}`));
-    bus.on('lordSlain', () => this.flashScreen('#f2d45c', 'ÇARKIN EFENDİSİ DÜŞTÜ'));
-    bus.on('auraPulse', (e) => { this.text(214, 110, `-${e.damage} zehir`, '#7aa35a', 0.8); });
-    bus.on('bossFrenzy', (e) => this.flashScreen('#c94a3a', `${game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'black_knight').name} çılgına döndü!`));
+    bus.on('lordAwakes', (e) => this.flashScreen('#b98cff', T('ÇARKIN EFENDİSİ UYANDI · {0} zincir onu koruyor', e.chains)));
+    bus.on('lordChainBroken', (e) => this.flashScreen('#f2d45c', e.left ? T('ZİNCİR KIRILDI! {0} kaldı', e.left) : T('SON ZİNCİR KIRILDI! Efendi korumasız')));
+    bus.on('dieStolen', () => this.flashScreen('#b98cff', T('Efendi zarını çaldı. "Benimdi zaten."')));
+    bus.on('lordSpun', (e) => this.say(T('Efendi çarkını çevirdi: {0}× {1}', e.count, game.reg.enemy(e.enemy).name)));
+    bus.on('lordSlain', () => this.flashScreen('#f2d45c', T('ÇARKIN EFENDİSİ DÜŞTÜ')));
+    bus.on('auraPulse', (e) => { this.text(214, 110, T('-{0} zehir', e.damage), '#7aa35a', 0.8); });
+    bus.on('bossFrenzy', (e) => this.flashScreen('#c94a3a', T('{0} çılgına döndü!', game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'black_knight').name)));
     let lastInterest = 0;
     bus.on('goldChanged', (e) => { if (e.reason === 'interest') lastInterest = e.delta; });
-    bus.on('nightWon', (e) => { this.say(`Gece atlatıldı! +${e.reward} altın${lastInterest ? ` · faiz +${lastInterest}` : ''}`); lastInterest = 0; });
-    bus.on('forgeBought', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarka eklendi.`));
-    bus.on('forgeRemoved', (e) => this.say(`${game.reg.symbol(e.symbol).name} çarktan söküldü.`));
-    bus.on('forgeGilded', (e) => this.say(`${game.reg.symbol(e.symbol).name} altın varaklandı: küme sayısı ×2.`));
-    bus.on('offersRolled', () => this.say('Pazar kuruldu: yeni eşyalar ve semboller.'));
-    bus.on('relicsOffered', () => this.say('Şafak söktü: bir rölik seç.'));
-    bus.on('relicGained', (e) => this.flashScreen('#c9a227', `${game.reg.relic(e.relic).name} kazanıldı.`));
+    bus.on('nightWon', (e) => { this.say(T('Gece atlatıldı! +{0} altın{1}', e.reward, lastInterest ? T(' · faiz +{0}', lastInterest) : '')); lastInterest = 0; });
+    bus.on('forgeBought', (e) => this.say(T('{0} çarka eklendi.', game.reg.symbol(e.symbol).name)));
+    bus.on('forgeRemoved', (e) => this.say(T('{0} çarktan söküldü.', game.reg.symbol(e.symbol).name)));
+    bus.on('forgeGilded', (e) => this.say(T('{0} altın varaklandı: küme sayısı ×2.', game.reg.symbol(e.symbol).name)));
+    bus.on('offersRolled', () => this.say(T('Pazar kuruldu: yeni eşyalar ve semboller.')));
+    bus.on('relicsOffered', () => this.say(T('Şafak söktü: bir rölik seç.')));
+    bus.on('relicGained', (e) => this.flashScreen('#c9a227', T('{0} kazanıldı.', game.reg.relic(e.relic).name)));
     bus.on('edictUsed', (e) => {
       const ed = game.reg.edict(e.edict);
-      this.flashScreen(ed.effect.type === 'oil' ? '#c94a3a' : '#f2d45c', `FERMAN: ${ed.name}!`);
+      this.flashScreen(ed.effect.type === 'oil' ? '#c94a3a' : '#f2d45c', T('FERMAN: {0}!', ed.name));
       if (ed.effect.type === 'oil') this.shake = 0.3;
     });
     bus.on('commandRejected', (e) => this.say(e.error));
-    bus.on('assaultStarted', () => this.flashScreen('#c9a227', `${game.nightDef()?.name ?? 'Hücum'}!`));
-    bus.on('fortSpoils', () => this.say('Lordun hazine odası açıldı: bir rölik seç.'));
-    bus.on('fortFallen', (e) => this.flashScreen('#f2d45c', `Karakol düştü! Hazine +${e.treasury} altın`));
-    bus.on('assaultFailed', (e) => this.flashScreen('#c94a3a', e.captured.length ? `Geri çekildik. ${e.captured.length} asker esir düştü.` : 'Geri çekildik.'));
+    bus.on('assaultStarted', () => this.flashScreen('#c9a227', `${game.nightDef()?.name ?? T('Hücum')}!`));
+    bus.on('fortSpoils', () => this.say(T('Lordun hazine odası açıldı: bir rölik seç.')));
+    bus.on('fortFallen', (e) => this.flashScreen('#f2d45c', T('Karakol düştü! Hazine +{0} altın', e.treasury)));
+    bus.on('assaultFailed', (e) => this.flashScreen('#c94a3a', e.captured.length ? T('Geri çekildik. {0} asker esir düştü.', e.captured.length) : T('Geri çekildik.')));
     bus.on('treasureTaken', (e) => {
       const name = TREASURE[e.reward as TreasureSym]?.name ?? e.reward;
       if (e.reward === 'gold' || e.reward === 'heal' || e.reward === 'symbol' || e.reward === 'unit') this.flashScreen(e.copies >= 3 ? '#f2c84b' : '#c9a227', `${name}${e.copies > 1 ? ` ×${e.copies}` : ''}: ${treasureText(e.reward as TreasureSym, e.copies)}`);
-      else if (e.reward === 'curse') this.say('Efendi: "Lanetini al. Ertesi sandık daha cömert olur."');
+      else if (e.reward === 'curse') this.say(T('Efendi: "Lanetini al. Ertesi sandık daha cömert olur."'));
     });
-    bus.on('houseHit', (e) => this.say(e.hp === 0 ? 'Bir ev yanıp kül oldu!' : 'Sızan düşman bir evi ateşe verdi!'));
+    bus.on('houseHit', (e) => this.say(e.hp === 0 ? T('Bir ev yanıp kül oldu!') : T('Sızan düşman bir evi ateşe verdi!')));
     bus.on('buildingBuilt', (e) => {
       const b = game.reg.relic(e.building);
-      this.flashScreen('#c9a227', `Köye ${b.name} kuruldu: ${b.desc}`);
+      this.flashScreen('#c9a227', T('Köye {0} kuruldu: {1}', b.name, b.desc));
       // every unit the building lifts shows what it got
       game.state.units.forEach((u, i) => {
         const role = game.reg.unit(u.def).role;
@@ -181,7 +182,7 @@ export class Fx {
           if (!hit) continue;
           if (ef.stat === 'atk') atk += ef.amount; else if (ef.stat === 'hp') hp += ef.amount; else range += ef.amount;
         }
-        const tag = [atk ? `+%${Math.round(atk * 100)} güç` : '', hp ? `+%${Math.round(hp * 100)} can` : '', range ? `+${range} menzil` : ''].filter(Boolean).join(' ');
+        const tag = [atk ? T('+%{0} güç', Math.round(atk * 100)) : '', hp ? T('+%{0} can', Math.round(hp * 100)) : '', range ? T('+{0} menzil', range) : ''].filter(Boolean).join(' ');
         const p = this.unitPos(u.uid);
         if (!tag || !p) return;
         this.pop.set(u.uid, 0);
@@ -189,12 +190,12 @@ export class Fx {
         this.text(p.x + 7, p.y - 4, tag, '#f2c84b', 1.8, 0.25 + i * 0.06);
       });
     });
-    bus.on('houseRepaired', (e) => this.say(e.hp === 2 ? 'Ev onarıldı.' : 'Yanık ev yeniden çatıldı.'));
-    bus.on('scenarioChosen', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#c9a227', `Kuşatma: ${d.name}. ${d.rule}`); });
-    bus.on('scenarioDone', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#f2c84b', `${d.name} tamamlandı! ${d.reward}`); });
-    bus.on('convoyPassed', (e) => this.flashScreen('#9fd88a', `Konvoy köye ulaştı: +1 ev, +${e.gold} altın.`));
-    bus.on('vigilKept', (e) => this.say(e.kept ? 'Nöbet tutuldu: kral çizik almadı. Altın sandık!' : 'Kral yaralandı: bu sabah sandık yok.'));
-    bus.on('itemBought', (e) => this.say(`${game.reg.item(e.item).name} takıldı: ${game.reg.unit(game.unit(e.uid)?.def ?? 'archer').name}.`));
+    bus.on('houseRepaired', (e) => this.say(e.hp === 2 ? T('Ev onarıldı.') : T('Yanık ev yeniden çatıldı.')));
+    bus.on('scenarioChosen', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#c9a227', T('Kuşatma: {0}. {1}', d.name, d.rule)); });
+    bus.on('scenarioDone', (e) => { const d = game.reg.content.scenarios?.find((x) => x.id === e.scenario); if (d) this.flashScreen('#f2c84b', T('{0} tamamlandı! {1}', d.name, d.reward)); });
+    bus.on('convoyPassed', (e) => this.flashScreen('#9fd88a', T('Konvoy köye ulaştı: +1 ev, +{0} altın.', e.gold)));
+    bus.on('vigilKept', (e) => this.say(e.kept ? T('Nöbet tutuldu: kral çizik almadı. Altın sandık!') : T('Kral yaralandı: bu sabah sandık yok.')));
+    bus.on('itemBought', (e) => this.say(T('{0} takıldı: {1}.', game.reg.item(e.item).name, game.reg.unit(game.unit(e.uid)?.def ?? 'archer').name)));
     bus.on('phaseChanged', (e) => { const lore = game.nightDef()?.lore; if (e.phase === 'day' && lore) this.say(lore); });
   }
 
@@ -245,8 +246,8 @@ export class Fx {
     }
     this.gamble.age += dt;
     if (this.gamble.age > 0.6 && this.gamble.age - dt <= 0.6) {
-      if (this.gamble.won) { this.flashScreen('#f2d45c', `KATLANDI! +${this.gamble.stake}`); this.shake = Math.max(this.shake, 0.12); }
-      else this.flashScreen('#c94a3a', `Yazı geldi: −${this.gamble.stake}`);
+      if (this.gamble.won) { this.flashScreen('#f2d45c', T('KATLANDI! +{0}', this.gamble.stake)); this.shake = Math.max(this.shake, 0.12); }
+      else this.flashScreen('#c94a3a', T('Yazı geldi: −{0}', this.gamble.stake));
     }
     for (const b of this.bolts) b.age += dt;
     this.texts = this.texts.filter((t) => t.age < t.life);

@@ -20,6 +20,7 @@ import { sprite } from './draw';
 import { INFO, REEL, reelCellRect, type Rect } from './layout';
 import { quip } from './quips';
 import { diamond, shadowText, U, uiFont } from './ui';
+import { T as tx } from '../i18n/index';
 
 const PITCH = REEL.cell + REEL.gap;
 const GRID_W = COLS * PITCH - REEL.gap;
@@ -128,10 +129,10 @@ export class ReelShow {
     bus.on('stormStarted', () => { if (this.collecting) this.stormBegins = true; });
     bus.on('reelCore', (e) => {
       if (!this.collecting) return;
-      if (e.core === 'mirror') { this.mirrorCol = e.col ?? COLS - 1; this.coreLines.push('Ayna Makara: son sütun ilkini yansıttı.'); }
+      if (e.core === 'mirror') { this.mirrorCol = e.col ?? COLS - 1; this.coreLines.push(tx('Ayna Makara: son sütun ilkini yansıttı.')); }
       else if (e.core === 'sticky') this.heldCol = e.col ?? -1;
-      else if (e.core === 'piggyBroke') this.coreLines.push(`Kumbara kırıldı: +${e.gold} altın!`);
-      else if (e.core === 'echo') this.coreLines.push('Yankı Aynası: iki eksik de sayılır. +1 Kor');
+      else if (e.core === 'piggyBroke') this.coreLines.push(tx('Kumbara kırıldı: +{0} altın!', e.gold));
+      else if (e.core === 'echo') this.coreLines.push(tx('Yankı Aynası: iki eksik de sayılır. +1 Kor'));
     });
     bus.on('unitSummoned', (e) => {
       if (!this.collecting) return;
@@ -286,7 +287,7 @@ export class ReelShow {
     if (this.stormBegins) {
       this.at(T + 0.1, () => {
         this.jackpot = 1; this.shake = 0.5; this.kick();
-        this.flash('#9a5cd0', `LANET FIRTINASI! ${b.stormSpins} bedava çevirme.`);
+        this.flash('#9a5cd0', tx('LANET FIRTINASI! {0} bedava çevirme.', b.stormSpins));
       });
       this.cue(T + 0.1, 'jackpot');
     }
@@ -300,7 +301,7 @@ export class ReelShow {
         if (cells.length === this.game.need(s) - 1) {
           this.near = { symbol: s, cells };
           const hinted = this.game.nudgeHints().length > 0;
-          this.at(T + 0.05, () => { this.shake = Math.max(this.shake, 0.3); this.say(hinted ? `1 eksik! Parlayan sütunu dürt, ${reg.symbol(s).name} tamamlansın.${this.storm ? '' : ' +1 Kor'}` : `Kıl payı! Bir ${reg.symbol(s).name} daha...${this.storm ? '' : ' +1 Kor'}`); });
+          this.at(T + 0.05, () => { this.shake = Math.max(this.shake, 0.3); this.say(hinted ? tx('1 eksik! Parlayan sütunu dürt, {0} tamamlansın.{1}', reg.symbol(s).name, this.storm ? '' : tx(' +1 Kor')) : tx('Kıl payı! Bir {0} daha...{1}', reg.symbol(s).name, this.storm ? '' : tx(' +1 Kor'))); });
           this.cue(T + 0.05, 'nearMiss');
           break;
         }
@@ -320,7 +321,7 @@ export class ReelShow {
     else if (this.fizzled.some((f) => f.curse) && Math.random() < 0.7) line = quip('fizzle');
     else if (this.repeat >= 2 && unitWin && Math.random() < 0.6) line = quip('repeat', { u: reg.unit(reg.symbol(unitWin.symbol).unit!).name });
     else if (!this.won.length && !this.near && Math.random() < 0.18) line = quip('empty');
-    if (line) this.at(T + 0.5, () => this.say(`Efendi: ${line}`));
+    if (line) this.at(T + 0.5, () => this.say(tx('Efendi: {0}', line)));
   }
 
   private cue(at: number, cue: CueId) { this.cues.push({ at, cue }); }
@@ -547,7 +548,7 @@ export class ReelShow {
       x.beginPath(); x.moveTo(cx + REEL.cell / 2 - 2, py + 9.5); x.lineTo(cx + REEL.cell / 2 + 2, py + 9.5); x.lineTo(cx + REEL.cell / 2, py + 11.5); x.fill();
     }
     if (this.won.length && this.t < this.end() + 1.5) return; // the tally is still on that line
-    const label = hints.size ? '1 EKSİK! parlayanı dürt' : `DÜRT: sütun seç (${st.nudges})`;
+    const label = hints.size ? tx('1 EKSİK! parlayanı dürt') : tx('DÜRT: sütun seç ({0})', st.nudges);
     shadowText(x, label, REEL.x + GRID_W / 2 + sx, REEL.y + GRID_H + 9, hints.size ? U.gold : U.cream, uiFont(5, 800), 'center');
   }
 
@@ -625,18 +626,18 @@ export class ReelShow {
     if (st.storm || (stormNow && this.stormLeft > 0)) {
       const left = this.t > this.tallyAt ? (st.storm?.left ?? 0) : this.stormLeft;
       const mult = this.t > this.tallyAt ? (st.storm?.mult ?? 0) : this.stormMult;
-      shadowText(x, `FIRTINA ${left} kaldı${mult ? ` · ×${mult}` : ''}`, head.x, head.y, '#c89cf0', uiFont(6, 800), 'center');
+      shadowText(x, tx('FIRTINA {0} kaldı{1}', left, mult ? ` · ×${mult}` : ''), head.x, head.y, '#c89cf0', uiFont(6, 800), 'center');
     } else if (fate && this.fateShown() && !this.busy()) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 5);
       x.save();
       x.globalAlpha = 0.75 + 0.25 * pulse;
       sprite(x, this.game.reg.symbol(fate).sprite, head.x - 22, head.y - 8, 9, 9);
-      shadowText(x, `×${this.game.balance.fateCells} mühürlü`, head.x - 11, head.y, U.gold, uiFont(6, 800));
+      shadowText(x, tx('×{0} mühürlü', this.game.balance.fateCells), head.x - 11, head.y, U.gold, uiFont(6, 800));
       x.restore();
     } else if (this.streak >= 2 && this.t > this.tallyAt) {
       const a = Math.min(1, (this.t - this.tallyAt) * 4);
       x.save(); x.globalAlpha = a;
-      shadowText(x, `SERİ ×${this.streak}`, head.x, head.y, this.streak >= 4 ? U.redHi : U.gold, uiFont(6, 800), 'center');
+      shadowText(x, tx('SERİ ×{0}', this.streak), head.x, head.y, this.streak >= 4 ? U.redHi : U.gold, uiFont(6, 800), 'center');
       x.restore();
     }
 

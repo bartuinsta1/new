@@ -3,18 +3,19 @@
 // the better it pays (three of a kind = the best version). Pure: only the rng.
 
 import type { Rng } from './rng';
+import { T } from '../i18n/index';
 
 export type TreasureSym = 'gold' | 'symbol' | 'unit' | 'relic' | 'heal' | 'curse' | 'crown';
 export type Rarity = 'common' | 'rare' | 'legendary';
 
 export const TREASURE: Record<TreasureSym, { name: string; weight: number; sprite: string }> = {
-  gold: { name: 'Altın Kesesi', weight: 30, sprite: 'sym.coin' },
-  symbol: { name: 'Yeni Sembol', weight: 22, sprite: 'relic.die' },
-  unit: { name: 'Gönüllü', weight: 16, sprite: 'sym.shield' },
-  relic: { name: 'Rölik', weight: 12, sprite: 'relic.book' },
-  heal: { name: 'Şifa', weight: 10, sprite: 'sym.potion' },
-  curse: { name: 'Lanet', weight: 8, sprite: 'sym.skull' },
-  crown: { name: 'Taç', weight: 2, sprite: 'sym.crown' },
+  gold: { name: T('Altın Kesesi'), weight: 30, sprite: 'sym.coin' },
+  symbol: { name: T('Yeni Sembol'), weight: 22, sprite: 'relic.die' },
+  unit: { name: T('Gönüllü'), weight: 16, sprite: 'sym.shield' },
+  relic: { name: T('Rölik'), weight: 12, sprite: 'relic.book' },
+  heal: { name: T('Şifa'), weight: 10, sprite: 'sym.potion' },
+  curse: { name: T('Lanet'), weight: 8, sprite: 'sym.skull' },
+  crown: { name: T('Taç'), weight: 2, sprite: 'sym.crown' },
 };
 export const TREASURE_ORDER = Object.keys(TREASURE) as TreasureSym[];
 
@@ -54,13 +55,13 @@ export const rerollPrice = (t: Treasure) => (t.rerolls === 0 ? 0 : 5);
 /** What taking reel i gives, as one short line for the card. */
 export function treasureText(sym: TreasureSym, n: number): string {
   switch (sym) {
-    case 'gold': return n >= 3 ? '30 altın' : n === 2 ? '14–20 altın' : '6–12 altın';
-    case 'symbol': return `çarka ${n + 1} asker sembolü`;
-    case 'unit': return n >= 3 ? 'yedeğe 2★ asker' : n === 2 ? 'yedeğe 2 asker' : 'yedeğe 1 asker';
-    case 'relic': return n >= 3 ? 'efsane rölik seç' : n === 2 ? 'nadir rölik seç' : 'rölik seç';
-    case 'heal': return `kral +${2 * n} can, kapı onarılır`;
-    case 'curse': return 'bu gece +2 lanet, sonraki sandık güçlü';
-    case 'crown': return 'efsane rölik ve 10 altın';
+    case 'gold': return n >= 3 ? T('30 altın') : n === 2 ? T('14–20 altın') : T('6–12 altın');
+    case 'symbol': return T('çarka {0} asker sembolü', n + 1);
+    case 'unit': return n >= 3 ? T('yedeğe 2★ asker') : n === 2 ? T('yedeğe 2 asker') : T('yedeğe 1 asker');
+    case 'relic': return n >= 3 ? T('efsane rölik seç') : n === 2 ? T('nadir rölik seç') : T('rölik seç');
+    case 'heal': return T('kral +{0} can, kapı onarılır', 2 * n);
+    case 'curse': return T('bu gece +2 lanet, sonraki sandık güçlü');
+    case 'crown': return T('efsane rölik ve 10 altın');
   }
 }
 

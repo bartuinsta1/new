@@ -9,6 +9,7 @@ import { portrait } from './art';
 import { font } from './draw';
 import { BTN_DIE, BTN_FORGE, BTN_NIGHT, BTN_SPIN, FORGE_PANEL, H, inRect, REEL, SCENE_H, W, type Rect } from './layout';
 import { diamond, dots, panel, shadowText, U, uiFont } from './ui';
+import { T, breakLines } from '../i18n/index';
 
 interface Step {
   id: string;
@@ -47,21 +48,21 @@ const ARMY_RECT: Rect = { x: 150, y: 40, w: W - 152, h: H - 44 };
  * and every step skips itself when the run went another way.
  */
 const STEPS: Step[] = [
-  { id: 'hello', text: 'Hükümdarım! Yağmacılar her gece gelir. Kaleyi Kader Çarkı ile savunacağız: gündüz çevir ve diz, gece askerler savaşır.' },
-  { id: 'scenario', text: 'Her perde bir kuşatma kuralıyla başlar. Birini seç.', target: () => ({ x: 4, y: 36, w: W - 8, h: SCENE_H - 40 }), done: (s) => !s.scenarioChoices.length, skip: (s) => !s.scenarioChoices.length },
-  { id: 'spin', text: 'Kolu çek: çarkı çevir. Her çevirme biraz altın ister. (Boşluk tuşu da olur.)', target: () => BTN_SPIN, done: (s) => s.stats.spins > 0, strict: true },
-  { id: 'reel', text: 'Sekiz Kalkan geldi: bir Kalkancı çağrıldı! Hat yok: ızgaranın her yerinde 8 aynı asker sembolü (nadirlerde 7) o askeri çağırır. Kazananlar patlar, yenileri düşer.', target: () => REEL_RECT, reveal: true },
-  { id: 'place', text: 'Kalkancıya tıkla, sonra kalede KAPI yuvasına tıkla. Kalkancı kapıyı tutar.', target: () => ARMY_RECT, plate: 'corner', done: (s) => placed(s), skip: (s) => !benched(s) && !placed(s) },
-  { id: 'spin2', text: 'Bir daha çevir.', target: () => BTN_SPIN, done: (s) => s.stats.spins > 1, skip: broke, strict: true },
-  { id: 'archer', text: 'Bir Okçu! Onu SUR\'a koy: okçular surdan uzağa atar. Altın sembolleri para, kafatasları lanet getirir.', target: () => ARMY_RECT, plate: 'corner', done: (s) => s.units.some((u) => u.def === 'archer' && u.slot !== 'bench'), skip: (s) => !has(s, 'archer'), reveal: true },
-  { id: 'spin3', text: 'Bir kez daha.', target: () => BTN_SPIN, done: (s) => s.stats.spins > 2, skip: broke, strict: true },
-  { id: 'nudge', text: '1 EKSİK! Yedi Mızrak var, sekiz gerek. Sütunların üstünde bekleyen sembollere bak: ilk sütunda bir Mızrak bekliyor. O sütuna tıkla, bir adım insin. (Günde 1 Dürtme.)', target: () => NUDGE_COL, done: (s) => !s.nudgePeek, skip: (s) => !s.nudgePeek && (s.nudges ?? 0) > 0, strict: true, reveal: true },
-  { id: 'absorb', text: 'EMDİRME: Okçuya tıkla, EMDİR (E) tuşuna bas, sonra Mızrakçıya tıkla ve GÜCÜNÜ AL de. Mızrakçı Okçuya katılır, Okçu seviye atlar. Farklı türde ikisi KAYNAŞ ile yeni bir sınıf doğurur.', target: () => ALL, plate: 'corner', done: (s) => s.units.some((u) => (u.xp ?? 0) > 0), skip: (s) => !has(s, 'spearman') || !has(s, 'archer'), reveal: true },
-  { id: 'kor', text: 'Kıl payı sana KOR verdi. PAZAR\'ı aç, KOR sekmesinden Okçu Kılavuzu\'nu al: tüm okçular güçlenir. Kor; Hücum ve perde sonlarında da gelir.', target: () => BTN_FORGE, done: (s) => Object.keys(s.armyGear ?? {}).length > 0, skip: (s) => (s.kor ?? 0) < 2 && !Object.keys(s.armyGear ?? {}).length, shop: true },
-  { id: 'die', text: 'Bu senin Kader Zarın. Günde bir kez at: çıkan sembol bir sonraki çevirmede ızgaraya 4 kez mühürlenir.', target: () => BTN_DIE, done: (s) => s.dieThrown, strict: true },
-  { id: 'fate', text: 'Dört mühürlü sembol kazanmayı kolaylaştırır. Şimdi çevir ve zarın işini gör.', target: () => BTN_SPIN, done: (s) => !s.fate, skip: broke },
-  { id: 'night', text: 'Hazırsan geceyi başlat. Gece askerler kendi savaşır; sen yalnız Ferman okursun.', target: () => BTN_NIGHT, done: (s) => s.phase !== 'day', strict: true },
-  { id: 'edict', text: 'Zor anda FERMAN: her gece bir kez. Şafak sökünce rölik seçip yeni güne başlarsın. Artık kendi başınasın, hükümdarım!', target: () => BTN_NIGHT },
+  { id: 'hello', text: T('Hükümdarım! Yağmacılar her gece gelir. Kaleyi Kader Çarkı ile savunacağız: gündüz çevir ve diz, gece askerler savaşır.') },
+  { id: 'scenario', text: T('Her perde bir kuşatma kuralıyla başlar. Birini seç.'), target: () => ({ x: 4, y: 36, w: W - 8, h: SCENE_H - 40 }), done: (s) => !s.scenarioChoices.length, skip: (s) => !s.scenarioChoices.length },
+  { id: 'spin', text: T('Kolu çek: çarkı çevir. Her çevirme biraz altın ister. (Boşluk tuşu da olur.)'), target: () => BTN_SPIN, done: (s) => s.stats.spins > 0, strict: true },
+  { id: 'reel', text: T('Sekiz Kalkan geldi: bir Kalkancı çağrıldı! Hat yok: ızgaranın her yerinde 8 aynı asker sembolü (nadirlerde 7) o askeri çağırır. Kazananlar patlar, yenileri düşer.'), target: () => REEL_RECT, reveal: true },
+  { id: 'place', text: T('Kalkancıya tıkla, sonra kalede KAPI yuvasına tıkla. Kalkancı kapıyı tutar.'), target: () => ARMY_RECT, plate: 'corner', done: (s) => placed(s), skip: (s) => !benched(s) && !placed(s) },
+  { id: 'spin2', text: T('Bir daha çevir.'), target: () => BTN_SPIN, done: (s) => s.stats.spins > 1, skip: broke, strict: true },
+  { id: 'archer', text: T('Bir Okçu! Onu SUR\'a koy: okçular surdan uzağa atar. Altın sembolleri para, kafatasları lanet getirir.'), target: () => ARMY_RECT, plate: 'corner', done: (s) => s.units.some((u) => u.def === 'archer' && u.slot !== 'bench'), skip: (s) => !has(s, 'archer'), reveal: true },
+  { id: 'spin3', text: T('Bir kez daha.'), target: () => BTN_SPIN, done: (s) => s.stats.spins > 2, skip: broke, strict: true },
+  { id: 'nudge', text: T('1 EKSİK! Yedi Mızrak var, sekiz gerek. Sütunların üstünde bekleyen sembollere bak: ilk sütunda bir Mızrak bekliyor. O sütuna tıkla, bir adım insin. (Günde 1 Dürtme.)'), target: () => NUDGE_COL, done: (s) => !s.nudgePeek, skip: (s) => !s.nudgePeek && (s.nudges ?? 0) > 0, strict: true, reveal: true },
+  { id: 'absorb', text: T('EMDİRME: Okçuya tıkla, EMDİR (E) tuşuna bas, sonra Mızrakçıya tıkla ve GÜCÜNÜ AL de. Mızrakçı Okçuya katılır, Okçu seviye atlar. Farklı türde ikisi KAYNAŞ ile yeni bir sınıf doğurur.'), target: () => ALL, plate: 'corner', done: (s) => s.units.some((u) => (u.xp ?? 0) > 0), skip: (s) => !has(s, 'spearman') || !has(s, 'archer'), reveal: true },
+  { id: 'kor', text: T('Kıl payı sana KOR verdi. PAZAR\'ı aç, KOR sekmesinden Okçu Kılavuzu\'nu al: tüm okçular güçlenir. Kor; Hücum ve perde sonlarında da gelir.'), target: () => BTN_FORGE, done: (s) => Object.keys(s.armyGear ?? {}).length > 0, skip: (s) => (s.kor ?? 0) < 2 && !Object.keys(s.armyGear ?? {}).length, shop: true },
+  { id: 'die', text: T('Bu senin Kader Zarın. Günde bir kez at: çıkan sembol bir sonraki çevirmede ızgaraya 4 kez mühürlenir.'), target: () => BTN_DIE, done: (s) => s.dieThrown, strict: true },
+  { id: 'fate', text: T('Dört mühürlü sembol kazanmayı kolaylaştırır. Şimdi çevir ve zarın işini gör.'), target: () => BTN_SPIN, done: (s) => !s.fate, skip: broke },
+  { id: 'night', text: T('Hazırsan geceyi başlat. Gece askerler kendi savaşır; sen yalnız Ferman okursun.'), target: () => BTN_NIGHT, done: (s) => s.phase !== 'day', strict: true },
+  { id: 'edict', text: T('Zor anda FERMAN: her gece bir kez. Şafak sökünce rölik seçip yeni güne başlarsın. Artık kendi başınasın, hükümdarım!'), target: () => BTN_NIGHT },
 ];
 
 export class Tutorial {
@@ -182,16 +183,16 @@ export class Tutorial {
     x.imageSmoothingEnabled = true;
     const hop = Math.abs(Math.sin(time * 3)) * 1.5;
     x.drawImage(this.face, px + 4, py + 6 - hop, 40, 46);
-    shadowText(x, 'DANIŞMAN', px + 52, py + 12, U.gold, uiFont(7, 800));
+    shadowText(x, T('DANIŞMAN'), px + 52, py + 12, U.gold, uiFont(7, 800));
     dots(x, px + 52, px + pw - 10, py + 16);
     x.textAlign = 'left';
     wrapLeft(x, st.text, px + 52, py + 26, pw - 60, 9, U.cream, 7);
     const n = STEPS.indexOf(st) + 1;
     for (let k = 0; k < STEPS.length; k++) diamond(x, px + pw - 10 - (STEPS.length - 1 - k) * 6, py + ph - 6, 1.8, k < n ? U.gold : U.slot, U.ink, 0.5);
-    if (!st.done) shadowText(x, 'tıkla ▸', px + pw - 10 - STEPS.length * 6 - 4, py + ph - 4, U.creamDim, font(6), 'right');
+    if (!st.done) shadowText(x, T('tıkla ▸'), px + pw - 10 - STEPS.length * 6 - 4, py + ph - 4, U.creamDim, font(6), 'right');
     x.restore();
     // skip
-    shadowText(x, 'Öğreticiyi geç (Esc)', SKIP.x + SKIP.w, SKIP.y + 9, U.creamDim, font(6), 'right');
+    shadowText(x, T('Öğreticiyi geç (Esc)'), SKIP.x + SKIP.w, SKIP.y + 9, U.creamDim, font(6), 'right');
   }
 }
 
@@ -201,9 +202,5 @@ function wrapLeft(x: CanvasRenderingContext2D, text: string, lx: number, y: numb
   x.font = font(size);
   let cur = '', line = 0;
   const flush = () => { shadowText(x, cur, lx, y + line * lineH, color, font(size)); line++; };
-  for (const w of text.split(' ')) {
-    const t = cur ? `${cur} ${w}` : w;
-    if (x.measureText(t).width > maxW && cur) { flush(); cur = w; } else cur = t;
-  }
-  if (cur) flush();
+  for (const l of breakLines(text, maxW, (s) => x.measureText(s).width)) { cur = l; flush(); }
 }

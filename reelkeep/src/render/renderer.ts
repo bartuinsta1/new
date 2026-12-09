@@ -22,6 +22,7 @@ import { blotches, hpBar, uiClock, diamond, divider, dots, flourishTitle, heart,
 import { FONT, font } from './draw';
 import { dealCard, easeBack, easeOut, shownFor, slideIn } from './motion';
 import { copies, gem, rerollPrice, TREASURE, TREASURE_ORDER, treasureText } from '../core/treasure';
+import { T, breakLines, charWidth, upper, lower, LANGS, lang } from '../i18n/index';
 
 /** A tiny house: roof and walls, for the village chip. */
 function houseGlyph(x: CanvasRenderingContext2D, cx: number, by: number, color: string) {
@@ -36,7 +37,7 @@ function houseGlyph(x: CanvasRenderingContext2D, cx: number, by: number, color: 
 }
 
 const RARITY_COLOR = { common: '#b9b3c9', rare: '#b07cf0', legendary: '#f2c84b' } as const;
-const RARITY_NAME = { common: 'SIRADAN', rare: 'NADİR', legendary: 'EFSANE' } as const;
+const RARITY_NAME = { common: T('SIRADAN'), rare: T('NADİR'), legendary: T('EFSANE') } as const;
 export { FONT };
 
 export interface UiState {
@@ -101,7 +102,7 @@ export class Renderer {
     const chestOn = !!this.game.state.treasure && this.game.state.phase === 'day' && !relicOn;
     if (chestOn) this.treasure(ui); else shownFor('chest', false);
     const bldOn = this.game.state.buildingChoices.length > 0 && this.game.state.phase === 'day' && !relicOn && !chestOn;
-    if (bldOn) this.relicChoice(ui, this.game.state.buildingChoices, 'Köy Büyüdü · Bir Bina Seç', 'buildings'); else shownFor('buildings', false);
+    if (bldOn) this.relicChoice(ui, this.game.state.buildingChoices, T('Köy Büyüdü · Bir Bina Seç'), 'buildings'); else shownFor('buildings', false);
     const scenOn = this.game.state.scenarioChoices.length > 0 && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn;
     if (scenOn) this.scenarioChoice(ui); else shownFor('scenario', false);
     const oddOn = !!this.game.state.oddChoice && this.game.state.phase === 'day' && !relicOn && !chestOn && !bldOn && !scenOn && !this.fx.reel.busy();
@@ -328,20 +329,20 @@ export class Renderer {
 
     // info column
     const ix = INFO.x;
-    this.caps('ALTIN', ix, 172);
-    if ((s.kor ?? 0) > 0 || this.game.state.night > 1) shadowText(x, `KOR ${s.kor ?? 0}`, ix + 64, 172, '#c89cf0', font(6), 'right');
+    this.caps(T('ALTIN'), ix, 172);
+    if ((s.kor ?? 0) > 0 || this.game.state.night > 1) shadowText(x, T('KOR {0}', s.kor ?? 0), ix + 64, 172, '#c89cf0', font(6), 'right');
     drawSprite(x, 'ui.coin', ix, 176, 10, 10);
     shadowText(x, String(this.fx.reel.gold(s.gold)), ix + 13, 186, U.gold, font(12));
     const intr = this.game.interest();
-    if (s.phase === 'day' || s.phase === 'night') shadowText(x, intr ? `faiz +${intr}` : `faiz: ${this.game.balance.interestPer}'da 1`, ix + 13, 195, intr ? U.green : U.mute, font(6));
-    this.caps('MÜHÜR', ix, 207);
+    if (s.phase === 'day' || s.phase === 'night') shadowText(x, intr ? T('faiz +{0}', intr) : T('faiz: {0}\'da 1', this.game.balance.interestPer), ix + 13, 195, intr ? U.green : U.mute, font(6));
+    this.caps(T('MÜHÜR'), ix, 207);
     const piggy = this.game.mods().piggy;
-    if (piggy) shadowText(x, `KUMBARA ${s.piggy ?? 0}/${piggy.at}`, ix + 64, 207, U.gold, font(5), 'right');
+    if (piggy) shadowText(x, T('KUMBARA {0}/{1}', s.piggy ?? 0, piggy.at), ix + 64, 207, U.gold, font(5), 'right');
     for (let i = 0; i < this.game.sealMax(); i++) diamond(x, ix + 4 + i * 10, 214, 3.6, i < s.seal ? U.gold : U.slot, i < s.seal ? U.ink : U.line, 0.8);
-    this.caps('LANET', ix, 229);
-    if (s.lordChains !== undefined) shadowText(x, `ZİNCİR ${s.lordChains}/${FINAL_CHAINS}`, ix + 64, 229, '#b98cff', font(5), 'right');
-    shadowText(x, s.curse ? `${s.curse} · +%${Math.round(s.curse * this.game.balance.curseHpPerStack * 100)} can` : 'yok', ix, 239, s.curse ? U.redHi : U.creamDim, font(8));
-    this.caps('YEDEK', ix, 256);
+    this.caps(T('LANET'), ix, 229);
+    if (s.lordChains !== undefined) shadowText(x, T('ZİNCİR {0}/{1}', s.lordChains, FINAL_CHAINS), ix + 64, 229, '#b98cff', font(5), 'right');
+    shadowText(x, s.curse ? T('{0} · +%{1} can', s.curse, Math.round(s.curse * this.game.balance.curseHpPerStack * 100)) : 'yok', ix, 239, s.curse ? U.redHi : U.creamDim, font(8));
+    this.caps(T('YEDEK'), ix, 256);
     dots(x, ix + 26, ix + 62, 253, U.lineDim);
 
     // bench
@@ -356,19 +357,19 @@ export class Renderer {
     // buttons
     const day = s.phase === 'day';
     const cost = this.game.spinCost();
-    if (s.storm) this.button(BTN_SPIN, 'FIRTINA', day, ui, C.p!, 10, { icon: 'reel', sub: `${s.storm.left} bedava · Boşluk` });
-    else this.button(BTN_SPIN, 'ÇEVİR', day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure && !s.buildingChoices.length, ui, C.r!, 10, { icon: 'reel', sub: `${cost} altın · Boşluk` });
+    if (s.storm) this.button(BTN_SPIN, T('FIRTINA'), day, ui, C.p!, 10, { icon: 'reel', sub: T('{0} bedava · Boşluk', s.storm.left) });
+    else this.button(BTN_SPIN, T('ÇEVİR'), day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure && !s.buildingChoices.length, ui, C.r!, 10, { icon: 'reel', sub: T('{0} altın · Boşluk', cost) });
     this.dieButton(ui);
     this.gambleButton(ui);
-    if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, 'HÜCUMA ÇIK', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: `${FORMATION_DEFS[s.formation ?? 'wall'].name} · Enter` });
-    else if (day) this.button(BTN_NIGHT, 'GECEYİ BAŞLAT', !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.p!, 9, { icon: 'moon', sub: 'savaşa hazırsan · Enter' });
+    if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, T('HÜCUMA ÇIK'), !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: T('{0} · Enter', FORMATION_DEFS[s.formation ?? 'wall'].name) });
+    else if (day) this.button(BTN_NIGHT, T('GECEYİ BAŞLAT'), !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.p!, 9, { icon: 'moon', sub: T('savaşa hazırsan · Enter') });
     else {
       const edict = this.game.reg.edict(s.edict);
-      this.button(BTN_NIGHT, s.edictUsed ? 'FERMAN OKUNDU' : `FERMAN: ${edict.name}`, s.phase === 'night' && !s.edictUsed, ui, C.g!, 8, { icon: 'scroll', sub: s.edictUsed ? 'yarın gece yine' : 'gecede bir kez · F' });
+      this.button(BTN_NIGHT, s.edictUsed ? T('FERMAN OKUNDU') : T('FERMAN: {0}', edict.name), s.phase === 'night' && !s.edictUsed, ui, C.g!, 8, { icon: 'scroll', sub: s.edictUsed ? T('yarın gece yine') : T('gecede bir kez · F') });
     }
-    this.button(BTN_SPEED, `HIZ ×${ui.speed}`, true, ui, C.p!, 8, { icon: 'speed' });
-    this.button(BTN_SELL, 'SAT', day && ui.selected !== null, ui, C.n!, 8, { icon: 'sell' });
-    this.button(BTN_FORGE, ui.forgeOpen && day ? 'KAPAT' : 'PAZAR', day, ui, C.m!, 8, { icon: ui.forgeOpen && day ? 'close' : 'anvil' });
+    this.button(BTN_SPEED, T('HIZ ×{0}', ui.speed), true, ui, C.p!, 8, { icon: 'speed' });
+    this.button(BTN_SELL, T('SAT'), day && ui.selected !== null, ui, C.n!, 8, { icon: 'sell' });
+    this.button(BTN_FORGE, ui.forgeOpen && day ? T('KAPAT') : T('PAZAR'), day, ui, C.m!, 8, { icon: ui.forgeOpen && day ? 'close' : 'anvil' });
   }
 
   /** Double-or-nothing: pops up over the reel once a paying spin has been revealed; a coin spins while it flips. */
@@ -388,7 +389,7 @@ export class Renderer {
     x.translate(-(r.x + r.w / 2), -(r.y + r.h));
     if (open && !flipping) {
       const n = s.gambles;
-      this.button(r, `KATLA +${s.wager}`, s.gold >= s.wager, ui, C.g!, 7, { icon: 'die' });
+      this.button(r, T('KATLA +{0}', s.wager), s.gold >= s.wager, ui, C.g!, 7, { icon: 'die' });
       // pips: how many times this pot has already doubled (max 3)
       for (let i = 0; i < 3; i++) diamond(x, r.x + r.w - 10 - i * 6, r.y - 3, 2, i < n ? U.gold : U.slot, U.ink, 0.6);
     } else {
@@ -402,7 +403,7 @@ export class Renderer {
       x.fillStyle = spin ? (sx > 0 ? U.gold : '#b98a2a') : g.won ? U.gold : '#8a8090';
       x.beginPath(); x.arc(0, 0, 6.8, 0, 7); x.fill();
       x.restore();
-      if (!spin) shadowText(x, g.won ? 'TURA · katlandı' : 'YAZI · gitti', cx + 12, r.y + r.h / 2 + 3, g.won ? U.gold : U.redHi, font(7), 'left');
+      if (!spin) shadowText(x, g.won ? T('TURA · katlandı') : T('YAZI · gitti'), cx + 12, r.y + r.h / 2 + 3, g.won ? U.gold : U.redHi, font(7), 'left');
     }
     x.restore();
   }
@@ -426,7 +427,7 @@ export class Renderer {
       x.save(); x.translate(r.x + r.w / 2, r.y + r.h / 2 - 3); x.rotate(wob);
       glyph(x, 'die', 0, 0, 14, ready ? U.gold : U.mute);
       x.restore();
-      shadowText(x, ready ? 'ZAR' : s.phase === 'day' ? 'atıldı' : 'gündüz', r.x + r.w / 2, r.y + r.h - 4, ready ? U.gold : U.mute, font(6), 'center');
+      shadowText(x, ready ? T('ZAR') : s.phase === 'day' ? T('atıldı') : T('gündüz'), r.x + r.w / 2, r.y + r.h - 4, ready ? U.gold : U.mute, font(6), 'center');
     }
   }
 
@@ -449,8 +450,8 @@ export class Renderer {
     const t = shownFor('scenario', true);
     x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
     x.save(); slideIn(x, t, 'top', 30);
-    const act = ['I', 'II', 'III', 'IV'][(s.scenarioAct ?? 1) - 1] ?? '';
-    flourishTitle(x, `${act}. Perde · Kuşatmayı Seç`, W / 2, 26, 11);
+    const act = ['I', T('II'), T('III'), T('IV')][(s.scenarioAct ?? 1) - 1] ?? '';
+    flourishTitle(x, T('{0}. Perde · Kuşatmayı Seç', act), W / 2, 26, 11);
     x.restore();
     s.scenarioChoices.forEach((id, j) => {
       const def = g.reg.content.scenarios!.find((d) => d.id === id)!;
@@ -475,10 +476,10 @@ export class Renderer {
         y += 8;
         y = this.wrapLeft(text, r.x + 9, y, r.w - 18, 7.5, U.creamDim, 6.5) + 3;
       };
-      line('HEDEF', def.goal, U.gold);
-      line('KURAL', def.rule, '#e8a08a');
-      line('ÖDÜL', def.reward, '#9fd88a');
-      prompt(x, { x: r.x + 38, y: r.y + r.h - 15, w: r.w - 76, h: 11 }, `Seç · ${j + 1}`, hov, `scen${j}`);
+      line(T('HEDEF'), def.goal, U.gold);
+      line(T('KURAL'), def.rule, '#e8a08a');
+      line(T('ÖDÜL'), def.reward, '#9fd88a');
+      prompt(x, { x: r.x + 38, y: r.y + r.h - 15, w: r.w - 76, h: 11 }, T('Seç · {0}', j + 1), hov, `scen${j}`);
       x.restore();
     });
   }
@@ -498,20 +499,20 @@ export class Renderer {
     const r = ABSORB_PANEL;
     panel(x, r);
     const fn = g.reg.unit(from.def).name, inn = g.reg.unit(into.def).name;
-    flourishTitle(x, 'Emdir', W / 2, r.y + 14, 10);
+    flourishTitle(x, T('Emdir'), W / 2, r.y + 14, 10);
     x.textAlign = 'center';
-    shadowText(x, `${fn} gider, ${inn} güçlenir (Sv.${into.lvl ?? 1}).`, W / 2, r.y + 30, U.cream, font(7));
+    shadowText(x, T('{0} gider, {1} güçlenir (Sv.{2}).', fn, inn, into.lvl ?? 1), W / 2, r.y + 30, U.cream, font(7));
     const fz = g.absorbPlan(a.from, a.into, 'fuse');
     const cd = 'combo' in fz && fz.combo ? g.reg.content.combos?.find((c) => c.id === fz.combo) : undefined;
     const tr = [...(from.traits ?? [])].sort((p, q) => q.lv - p.lv)[0];
     const td = tr ? g.reg.content.traits?.find((d) => d.id === tr.id) : undefined;
-    shadowText(x, td ? `Kurbanın izi: ${td.name}${tr!.lv > 1 ? ' II' : ''} · ${td.desc}` : 'Kurbanın izi yok.', W / 2, r.y + 42, U.creamDim, font(6.5));
-    shadowText(x, cd ? `Kaynaşırsa: ${cd.name} · ${cd.desc}` : 'Kaynaşma: farklı türde iki birim yeni bir sınıf doğurur.', W / 2, r.y + 53, cd ? U.gold : U.mute, font(6.5));
+    shadowText(x, td ? T('Kurbanın izi: {0}{1} · {2}', td.name, tr!.lv > 1 ? T(' II') : '', td.desc) : T('Kurbanın izi yok.'), W / 2, r.y + 42, U.creamDim, font(6.5));
+    shadowText(x, cd ? T('Kaynaşırsa: {0} · {1}', cd.name, cd.desc) : T('Kaynaşma: farklı türde iki birim yeni bir sınıf doğurur.'), W / 2, r.y + 53, cd ? U.gold : U.mute, font(6.5));
     const opts: { label: string; sub: string; mode?: AbsorbMode }[] = [
-      { label: 'İZİNİ AL', sub: '', mode: 'trait' },
-      { label: 'GÜCÜNÜ AL', sub: '', mode: 'level' },
-      { label: 'KAYNAŞ', sub: '', mode: 'fuse' },
-      { label: 'VAZGEÇ', sub: 'Esc' },
+      { label: T('İZİNİ AL'), sub: '', mode: 'trait' },
+      { label: T('GÜCÜNÜ AL'), sub: '', mode: 'level' },
+      { label: T('KAYNAŞ'), sub: '', mode: 'fuse' },
+      { label: T('VAZGEÇ'), sub: T('Esc') },
     ];
     opts.forEach((o, k) => {
       const b = absorbBtnRect(k);
@@ -520,7 +521,7 @@ export class Renderer {
         const p = g.absorbPlan(a.from, a.into, o.mode);
         if ('error' in p) { ok = false; o.sub = p.error; }
         else if (p.combo) o.sub = `→ ${g.reg.content.combos?.find((d) => d.id === p.combo)?.name ?? ''}`;
-        else o.sub = `Sv.${into.lvl ?? 1} → Sv.${p.lvl}${p.trait ? ` · ${g.reg.content.traits?.find((d) => d.id === p.trait!.id)?.name ?? ''}${p.trait.lv > 1 ? ' II' : ''}` : ''}`;
+        else o.sub = T('Sv.{0} → Sv.{1}{2}', into.lvl ?? 1, p.lvl, p.trait ? ` · ${g.reg.content.traits?.find((d) => d.id === p.trait!.id)?.name ?? ''}${p.trait.lv > 1 ? T(' II') : ''}` : '');
       }
       this.button(b, o.label, ok, ui, o.mode === 'trait' ? C.p! : o.mode === 'fuse' ? C.g! : o.mode ? C.r! : C.n!, 7);
       shadowText(x, o.sub, b.x + b.w / 2, b.y - 3, ok ? U.creamDim : U.redHi, font(5.5));
@@ -539,7 +540,7 @@ export class Renderer {
     const t = shownFor('promo', true);
     x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
     x.save(); slideIn(x, t, 'top', 30);
-    flourishTitle(x, `${g.reg.unit(u.def).name} Sv.5 · Sınıfını Seç`, W / 2, 26, 11);
+    flourishTitle(x, T('{0} Sv.5 · Sınıfını Seç', g.reg.unit(u.def).name), W / 2, 26, 11);
     x.restore();
     const before = g.unitStats(u);
     p.options.forEach((id, j) => {
@@ -558,7 +559,7 @@ export class Renderer {
       x.lineWidth = 1;
       this.unit(u, r.x + 10, r.y + 8, ui);
       shadowText(x, c.name, r.x + 34, r.y + 18, U.cream, font(10));
-      shadowText(x, c.tag.toUpperCase(), r.x + 34, r.y + 28, U.gold, font(6));
+      shadowText(x, upper(c.tag), r.x + 34, r.y + 28, U.gold, font(6));
       let y = this.wrapLeft(c.desc, r.x + 9, r.y + 44, r.w - 18, 8, U.creamDim, 6.5) + 4;
       // stat arrows: what changes against today
       const after = g.unitStats({ ...u, cls: id });
@@ -568,10 +569,10 @@ export class Renderer {
         if (d) shadowText(x, d > 0 ? `▲ +${d}` : `▼ ${d}`, r.x + 70, y, d > 0 ? U.green : U.redHi, font(7));
         y += 9;
       };
-      row('Can', before.maxHp, after.maxHp);
-      row('Saldırı', before.atk, after.atk);
-      row('Menzil', before.range, after.range);
-      prompt(x, { x: r.x + 38, y: r.y + r.h - 15, w: r.w - 76, h: 11 }, `Seç · ${j + 1}`, hov, `promo${j}`);
+      row(T('Can'), before.maxHp, after.maxHp);
+      row(T('Saldırı'), before.atk, after.atk);
+      row(T('Menzil'), before.range, after.range);
+      prompt(x, { x: r.x + 38, y: r.y + r.h - 15, w: r.w - 76, h: 11 }, T('Seç · {0}', j + 1), hov, `promo${j}`);
       x.restore();
     });
   }
@@ -580,13 +581,7 @@ export class Renderer {
   private wrapLeft(text: string, x0: number, y: number, maxW: number, lineH: number, color: string, size: number): number {
     const x = this.ctx;
     x.font = font(size);
-    let line = '';
-    for (const w of text.split(' ')) {
-      const t = line ? `${line} ${w}` : w;
-      if (x.measureText(t).width > maxW && line) { shadowText(x, line, x0, y, color, font(size)); y += lineH; line = w; }
-      else line = t;
-    }
-    if (line) { shadowText(x, line, x0, y, color, font(size)); y += lineH; }
+    for (const line of breakLines(text, maxW, (s) => x.measureText(s).width)) { shadowText(x, line, x0, y, color, font(size)); y += lineH; }
     return y;
   }
 
@@ -605,25 +600,25 @@ export class Renderer {
     x.beginPath(); x.roundRect(r.x, r.y, r.w, r.h, 3); x.fill();
     x.restore();
     houseGlyph(x, r.x + 7, r.y + 9, up < s.houses.length ? U.red : U.cream);
-    shadowText(x, `KÖY ${up}/${s.houses.length}`, r.x + 14, r.y + 9, up < s.houses.length ? '#e8a08a' : U.cream, font(6.5));
-    shadowText(x, `vergi +${Math.floor(up / b.taxHouses)}`, r.x + r.w - 4, r.y + 9, U.gold, font(6), 'right');
+    shadowText(x, T('KÖY {0}/{1}', up, s.houses.length), r.x + 14, r.y + 9, up < s.houses.length ? '#e8a08a' : U.cream, font(6.5));
+    shadowText(x, T('vergi +{0}', Math.floor(up / b.taxHouses)), r.x + r.w - 4, r.y + 9, U.gold, font(6), 'right');
     s.buildings.forEach((id, i) => drawSprite(x, this.game.reg.relic(id).sprite, r.x + 2 + i * 11, r.y + r.h + 1, 9, 9));
     if (s.phase === 'day' && hurt) {
       const rr = repairRect(s.relics.length, s.buildings.length);
-      this.button(rr, `ONAR · ${b.houseRepair} altın`, s.gold >= b.houseRepair && !s.treasure && !s.buildingChoices.length, ui, C.p!, 6, { sub: '' });
+      this.button(rr, T('ONAR · {0} altın', b.houseRepair), s.gold >= b.houseRepair && !s.treasure && !s.buildingChoices.length, ui, C.p!, 6, { sub: '' });
     }
   }
 
   // ---------- Relics ----------
 
-  private relicChoice(ui: UiState, ids = this.game.state.relicChoices, title = 'Sandıktan Rölik · Birini Seç', key = 'relics') {
+  private relicChoice(ui: UiState, ids = this.game.state.relicChoices, title = T('Sandıktan Rölik · Birini Seç'), key = 'relics') {
     const x = this.ctx;
     const t = shownFor(key, true);
     x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
     x.save(); slideIn(x, t, 'top', 30);
     flourishTitle(x, title, W / 2, 32, 11);
     x.restore();
-    if (key === 'relics' && this.game.state.relicChoices.length) this.button(BTN_KOR_REROLL, `YENİDEN ÇEK · 1 KOR (${this.game.state.kor ?? 0})`, (this.game.state.kor ?? 0) >= 1, ui, C.n!, 5);
+    if (key === 'relics' && this.game.state.relicChoices.length) this.button(BTN_KOR_REROLL, T('YENİDEN ÇEK · 1 KOR ({0})', this.game.state.kor ?? 0), (this.game.state.kor ?? 0) >= 1, ui, C.n!, 5);
     ids.forEach((id, j) => {
       const def = this.game.reg.relic(id);
       const base = relicCardRect(j);
@@ -645,10 +640,10 @@ export class Renderer {
       drawSprite(x, def.sprite, r.x + r.w / 2 - 10, r.y + 16, 20, 20);
       shadowText(x, def.name, r.x + r.w / 2, r.y + 57, def.rarity ? RARITY_COLOR[def.rarity] : U.cream, font(9), 'center');
       if (def.rarity && def.rarity !== 'common') shadowText(x, RARITY_NAME[def.rarity], r.x + r.w / 2, r.y + 46, RARITY_COLOR[def.rarity], font(6), 'center');
-      if (def.building) shadowText(x, 'KÖY BİNASI', r.x + r.w / 2, r.y + 46, U.gold, font(6), 'center');
+      if (def.building) shadowText(x, T('KÖY BİNASI'), r.x + r.w / 2, r.y + 46, U.gold, font(6), 'center');
       dots(x, r.x + 30, r.x + r.w - 30, r.y + 62);
       this.wrap(def.desc, r.x + r.w / 2, r.y + 74, r.w - 22, 9, U.creamDim, 7);
-      prompt(x, { x: r.x + 34, y: r.y + r.h - 19, w: r.w - 68, h: 13 }, 'Seç', hov, `relic${j}`);
+      prompt(x, { x: r.x + 34, y: r.y + r.h - 19, w: r.w - 68, h: 13 }, T('Seç'), hov, `relic${j}`);
       x.restore();
     });
   }
@@ -662,12 +657,12 @@ export class Renderer {
     const t = shownFor('odd', true);
     x.save(); x.globalAlpha = easeOut(t / 0.25); this.veil(); x.restore();
     x.save(); slideIn(x, t, 'top', 30);
-    flourishTitle(x, 'Tuhaf Birleşim · Birini Seç', W / 2, 24, 11);
+    flourishTitle(x, T('Tuhaf Birleşim · Birini Seç'), W / 2, 24, 11);
     const [a, b] = pair.symbols;
     drawSprite(x, g.reg.symbol(a).sprite, W / 2 - 23, 31, 10, 10);
     shadowText(x, '+', W / 2, 40, U.gold, font(9), 'center');
     drawSprite(x, g.reg.symbol(b).sprite, W / 2 + 13, 31, 10, 10);
-    this.wrap(`Efendi: ${pair.line}`, W / 2, 49, 400, 8, '#c89cf0', 7);
+    this.wrap(T('Efendi: {0}', pair.line), W / 2, 49, 400, 8, '#c89cf0', 7);
     x.restore();
     pair.options.forEach((opt, j) => {
       const base = { ...oddCardRect(j), y: oddCardRect(j).y + 6 };
@@ -695,10 +690,10 @@ export class Renderer {
         drawSprite(x, def.sprite, r.x + 14, r.y + 15, 18, 18);
       }
       shadowText(x, name, r.x + 42, r.y + 22, U.cream, font(name.length > 18 ? 7 : 8));
-      shadowText(x, 'unit' in opt ? '★1 birim · yedeğe gelir' : 'kalıcı lütuf', r.x + 42, r.y + 32, U.creamDim, font(6));
+      shadowText(x, 'unit' in opt ? T('★1 birim · yedeğe gelir') : T('kalıcı lütuf'), r.x + 42, r.y + 32, U.creamDim, font(6));
       dots(x, r.x + 14, r.x + r.w - 14, r.y + 46);
       this.wrap(text, r.x + r.w / 2, r.y + 57, r.w - 18, 8, U.creamDim, 6.5);
-      prompt(x, { x: r.x + 38, y: r.y + r.h - 17, w: r.w - 76, h: 12 }, 'Seç', hov, `odd${j}`);
+      prompt(x, { x: r.x + 38, y: r.y + r.h - 17, w: r.w - 76, h: 12 }, T('Seç'), hov, `odd${j}`);
       x.restore();
     });
   }
@@ -715,8 +710,8 @@ export class Renderer {
     const rar = gem(t);
     const rarColor = RARITY_COLOR[rar];
     x.save(); slideIn(x, tt, 'top', 30);
-    flourishTitle(x, t.golden ? 'Altın Sandık · Bir Ödül Al' : 'Hazine Sandığı · Bir Ödül Al', W / 2, 20, 11);
-    shadowText(x, s.treasureBoost ? 'Lanet işledi: her ödül bir kopya fazla sayılır' : 'Aynısından 2 ya da 3 gelirse ödül büyür', W / 2, 31, s.treasureBoost ? '#c89cf0' : U.creamDim, font(6.5), 'center');
+    flourishTitle(x, t.golden ? T('Altın Sandık · Bir Ödül Al') : T('Hazine Sandığı · Bir Ödül Al'), W / 2, 20, 11);
+    shadowText(x, s.treasureBoost ? T('Lanet işledi: her ödül bir kopya fazla sayılır') : T('Aynısından 2 ya da 3 gelirse ödül büyür'), W / 2, 31, s.treasureBoost ? '#c89cf0' : U.creamDim, font(6.5), 'center');
     x.restore();
     const settled = spin > 0.5 + 2 * 0.3;
     // the gem: rarity of the best reward on the reels
@@ -728,7 +723,7 @@ export class Renderer {
     }
     const price = rerollPrice(t);
     const canReroll = settled && s.gold >= price;
-    this.button(BTN_TREASURE_REROLL, price ? `YENİDEN ÇEVİR · ${price} altın` : 'YENİDEN ÇEVİR · bedava', canReroll, ui, C.p!, 7, { sub: '' });
+    this.button(BTN_TREASURE_REROLL, price ? T('YENİDEN ÇEVİR · {0} altın', price) : T('YENİDEN ÇEVİR · bedava'), canReroll, ui, C.p!, 7, { sub: '' });
     t.reels.forEach((sym, j) => {
       const base = treasureCardRect(j);
       x.save();
@@ -764,7 +759,7 @@ export class Renderer {
         if (n > 1) shadowText(x, `×${n}`, r.x + r.w - 9, r.y + 14, frame, font(8), 'right');
         shadowText(x, TREASURE[sym].name, r.x + r.w / 2, r.y + 36, U.cream, font(8), 'center');
         this.wrap(treasureText(sym, n), r.x + r.w / 2, r.y + 45, r.w - 14, 7, U.creamDim, 6.5);
-        if (settled && hov) prompt(x, { x: r.x + 30, y: r.y + r.h - 9, w: r.w - 60, h: 10 }, `Al · ${j + 1}`, hov, `chest${j}`);
+        if (settled && hov) prompt(x, { x: r.x + 30, y: r.y + r.h - 9, w: r.w - 60, h: 10 }, T('Al · {0}', j + 1), hov, `chest${j}`);
       }
       x.restore();
     });
@@ -782,7 +777,7 @@ export class Renderer {
     const s = this.game.state;
     const sc = this.game.scenario();
     if (sc && inRect(SCENARIO_CHIP, ui.hoverX, ui.hoverY)) {
-      this.plate({ title: sc.name, lines: [`Hedef: ${sc.goal}`, `Kural: ${sc.rule}`, `Ödül: ${sc.reward}`], color: 'gold' }, ui.hoverX, ui.hoverY);
+      this.plate({ title: sc.name, lines: [T('Hedef: {0}', sc.goal), T('Kural: {0}', sc.rule), T('Ödül: {0}', sc.reward)], color: 'gold' }, ui.hoverX, ui.hoverY);
       return;
     }
     const vr = villageRect(s.relics.length);
@@ -790,13 +785,13 @@ export class Renderer {
       const b = this.game.balance;
       const burnt = s.houses.filter((hp) => hp === 0).length, dmg = s.houses.filter((hp) => hp === 1).length;
       const lines = [
-        `Her kazanılan gece köye bir ev eklenir; her ${b.taxHouses} ayakta ev şafakta 1 altın vergi verir.`,
-        'Kapıdan sızan düşman önce bir evi yakar, sonra krala vurur.',
-        `Her ${b.buildingEvery} evde bir köy binası seçilir.`,
+        T('Her kazanılan gece köye bir ev eklenir; her {0} ayakta ev şafakta 1 altın vergi verir.', b.taxHouses),
+        T('Kapıdan sızan düşman önce bir evi yakar, sonra krala vurur.'),
+        T('Her {0} evde bir köy binası seçilir.', b.buildingEvery),
       ];
-      if (dmg || burnt) lines.push(`Hasarlı ${dmg}, yanık ${burnt}: ONAR ile ${b.houseRepair} altına bir kademe onarılır.`);
+      if (dmg || burnt) lines.push(T('Hasarlı {0}, yanık {1}: ONAR ile {2} altına bir kademe onarılır.', dmg, burnt, b.houseRepair));
       for (const id of s.buildings) { const d = this.game.reg.relic(id); lines.push(`${d.name}: ${d.desc}`); }
-      this.plate({ title: 'Köy', lines, color: 'gold' }, ui.hoverX, ui.hoverY);
+      this.plate({ title: T('Köy'), lines, color: 'gold' }, ui.hoverX, ui.hoverY);
       return;
     }
     const i = s.relics.findIndex((_, k) => inRect(relicIconRect(k), ui.hoverX, ui.hoverY));
@@ -820,14 +815,14 @@ export class Renderer {
     const t = shownFor('forge', true);
     x.save(); x.globalAlpha = easeOut(t / 0.2); this.veil(); x.restore();
     x.save(); slideIn(x, t, 'top', 70);
-    panel(x, p, { title: 'PAZAR', font, fill: 'rgba(16,18,16,0.96)' });
+    panel(x, p, { title: T('PAZAR'), font, fill: 'rgba(16,18,16,0.96)' });
     const tab = ui.shopTab ?? 'items';
-    this.button(SHOP_TABS.items, 'EŞYA', true, ui, tab === 'items' ? C.g! : C.n!, 6);
-    this.button(SHOP_TABS.reel, 'SEMBOL', true, ui, tab === 'reel' ? C.g! : C.n!, 6);
-    this.button(SHOP_TABS.kor, `KOR ${s.kor ?? 0}`, true, ui, tab === 'kor' ? C.g! : C.n!, 6);
+    this.button(SHOP_TABS.items, T('EŞYA'), true, ui, tab === 'items' ? C.g! : C.n!, 6);
+    this.button(SHOP_TABS.reel, T('SEMBOL'), true, ui, tab === 'reel' ? C.g! : C.n!, 6);
+    this.button(SHOP_TABS.kor, T('KOR {0}', s.kor ?? 0), true, ui, tab === 'kor' ? C.g! : C.n!, 6);
     if (tab === 'items') { this.stall(ui); x.restore(); return; }
     if (tab === 'kor') { this.korStall(ui); x.restore(); return; }
-    shadowText(x, `Çarkta ${poolSize(s.pool)} sembol · sök ${g.removeCost()} · varak ${g.gildCost()} altın (2 sayılır)`, 12, p.y + 15, U.creamDim, font(6));
+    shadowText(x, T('Çarkta {0} sembol · sök {1} · varak {2} altın (2 sayılır)', poolSize(s.pool), g.removeCost(), g.gildCost()), 12, p.y + 15, U.creamDim, font(6));
 
     g.reg.content.symbols.forEach((sym, i) => {
       if (i >= FORGE_POOL_CELLS || sym.kind === 'lock') return;
@@ -841,21 +836,21 @@ export class Renderer {
       shadowText(x, `×${count}`, r.cell.x + 21, r.cell.y + 12, count ? U.cream : U.mute, font(7));
       if (gilded) shadowText(x, `★${gilded}`, r.cell.x + 35, r.cell.y + 12, U.gold, font(6));
       shadowText(x, sym.name, r.cell.x + 21, r.cell.y + 19, U.creamDim, font(5));
-      this.button(r.remove, 'SÖK', !removeBlocker(s, b, sym.id), ui, C.n!, 5);
-      if (sym.gildable) this.button(r.gild, 'VARAK', count > 0 && !gildBlocker(s, b, g.reg, sym.id), ui, C.g!, 5);
+      this.button(r.remove, T('SÖK'), !removeBlocker(s, b, sym.id), ui, C.n!, 5);
+      if (sym.gildable) this.button(r.gild, T('VARAK'), count > 0 && !gildBlocker(s, b, g.reg, sym.id), ui, C.g!, 5);
     });
 
     x.fillStyle = U.lineDim; x.fillRect(312, p.y + 18, 1, p.h - 26);
-    if (!s.offers.length) shadowText(x, 'Bugünlük her şey satıldı.', 393, 56, U.mute, font(7), 'center');
+    if (!s.offers.length) shadowText(x, T('Bugünlük her şey satıldı.'), 393, 56, U.mute, font(7), 'center');
     s.offers.forEach((o, j) => {
       const r = forgeOfferRects(j);
       const sym = g.reg.symbol(o.symbol);
       slot(x, r.card, hoverAmt(`offer:${j}`, inRect(r.card, ui.hoverX, ui.hoverY)) * 0.7);
       drawSprite(x, sym.sprite, r.card.x + 5, r.card.y + 6, 20, 20);
       shadowText(x, sym.name, r.card.x + 29, r.card.y + 15, U.cream, font(8));
-      const unit = sym.unit ? g.reg.unit(sym.unit).name : sym.kind === 'gold' ? 'altın getirir' : '';
+      const unit = sym.unit ? g.reg.unit(sym.unit).name : sym.kind === 'gold' ? T('altın getirir') : '';
       shadowText(x, unit, r.card.x + 29, r.card.y + 26, U.creamDim, font(6));
-      this.button(r.buy, `AL ${o.price}`, s.gold >= o.price, ui, C.g!, 7);
+      this.button(r.buy, T('AL {0}', o.price), s.gold >= o.price, ui, C.g!, 7);
     });
     x.restore();
   }
@@ -866,8 +861,8 @@ export class Renderer {
     const g = this.game;
     const s = g.state;
     const p = FORGE_PANEL;
-    shadowText(x, 'Ordu eşyası: tüm orduya işler, III\'e kadar yükselir.', 12, p.y + 15, U.creamDim, font(6));
-    shadowText(x, `Kor nereden gelir: kıl payı +1 · Hücum zaferi +${g.balance.korAssault} · perde sonu +${g.balance.korBoss} · satınca yarısı geri`, W / 2, p.y + p.h - 6, '#c89cf0', font(6), 'center');
+    shadowText(x, T('Ordu eşyası: tüm orduya işler, III\'e kadar yükselir.'), 12, p.y + 15, U.creamDim, font(6));
+    shadowText(x, T('Kor nereden gelir: kıl payı +1 · Hücum zaferi +{0} · perde sonu +{1} · satınca yarısı geri', g.balance.korAssault, g.balance.korBoss), W / 2, p.y + p.h - 6, '#c89cf0', font(6), 'center');
     (g.reg.content.armyGear ?? []).forEach((def, j) => {
       const r = gearCardRect(j);
       const lvl = s.armyGear?.[def.id] ?? 0;
@@ -878,7 +873,7 @@ export class Renderer {
       // level pips
       for (let k = 0; k < def.costs.length; k++) diamond(x, r.card.x + r.card.w / 2 - 10 + k * 10, r.card.y + 45, 3, k < lvl ? '#c89cf0' : U.slot, U.ink, 0.8);
       wrap(def.desc, 22).slice(0, 3).forEach((line, k) => shadowText(x, line, r.card.x + r.card.w / 2, r.card.y + 57 + k * 7, U.creamDim, font(5), 'center'));
-      this.button(r.buy, price === undefined ? 'EN ÜST' : `${lvl ? 'YÜKSELT' : 'AL'} ${price}`, price !== undefined && (s.kor ?? 0) >= price, ui, C.g!, 6);
+      this.button(r.buy, price === undefined ? T('EN ÜST') : `${lvl ? T('YÜKSELT') : T('AL')} ${price}`, price !== undefined && (s.kor ?? 0) >= price, ui, C.g!, 6);
       if (lvl) this.button(r.sell, `+${g.gearRefund(def.id)}`, true, ui, C.n!, 6);
     });
   }
@@ -890,8 +885,8 @@ export class Renderer {
     const s = g.state;
     const p = FORGE_PANEL;
     const sel = ui.selected !== null ? g.unit(ui.selected) : undefined;
-    shadowText(x, sel ? `Seçili: ${g.reg.unit(sel.def).name} — aldığın eşya ona takılır.` : 'Al, sonra kime takılacağını seç. Birleşen asker eşyasını korur.', 12, p.y + 15, U.creamDim, font(6));
-    if (!s.itemOffers.length) shadowText(x, 'Tezgâh boşaldı. Yarın yine gel ya da yenile.', W / 2, 90, U.mute, font(7), 'center');
+    shadowText(x, sel ? T('Seçili: {0} — aldığın eşya ona takılır.', g.reg.unit(sel.def).name) : T('Al, sonra kime takılacağını seç. Birleşen asker eşyasını korur.'), 12, p.y + 15, U.creamDim, font(6));
+    if (!s.itemOffers.length) shadowText(x, T('Tezgâh boşaldı. Yarın yine gel ya da yenile.'), W / 2, 90, U.mute, font(7), 'center');
     s.itemOffers.forEach((id, j) => {
       const it = g.reg.item(id);
       const r = itemCardRect(j);
@@ -903,10 +898,10 @@ export class Renderer {
       shadowText(x, it.name, r.card.x + 55, r.card.y + 42, U.cream, font(7), 'center');
       wrap(it.desc, 26).slice(0, 3).forEach((line, k) => shadowText(x, line, r.card.x + 55, r.card.y + 51 + k * 7, U.creamDim, font(5), 'center'));
       x.globalAlpha = 1;
-      if (it.roles) shadowText(x, it.roles.map((ro) => ROLE_TR[ro]).join(' · ') + ' için', r.card.x + 55, r.card.y + 72, U.mute, font(5), 'center');
-      this.button(r.buy, `AL ${price}`, s.gold >= price && fits && s.units.length > 0, ui, C.g!, 7);
+      if (it.roles) shadowText(x, it.roles.map((ro) => ROLE_TR[ro]).join(' · ') + T(' için'), r.card.x + 55, r.card.y + 72, U.mute, font(5), 'center');
+      this.button(r.buy, T('AL {0}', price), s.gold >= price && fits && s.units.length > 0, ui, C.g!, 7);
     });
-    this.button(BTN_REROLL, `TEZGÂHI YENİLE ${g.rerollCost()}`, s.gold >= g.rerollCost(), ui, C.n!, 6);
+    this.button(BTN_REROLL, T('TEZGÂHI YENİLE {0}', g.rerollCost()), s.gold >= g.rerollCost(), ui, C.n!, 6);
   }
 
   // ---------- HUD + overlays ----------
@@ -930,12 +925,12 @@ export class Renderer {
     }
     // gate
     const gmax = g.gateMax();
-    shadowText(x, 'KAPI', 5, 25, U.creamDim, font(6));
+    shadowText(x, T('KAPI'), 5, 25, U.creamDim, font(6));
     meter(x, { x: 24, y: 20, w: Math.min(80, n * 11 - 16), h: 3 }, s.gateHp / gmax, s.gateHp > gmax * 0.3 ? U.parchmentDim : U.red);
 
     // night title ribbon (top centre)
     const night = g.nightDef() ?? g.reg.content.nights[g.totalNights() - 1];
-    const act = s.endless ? '∞' : ['I', 'II', 'III', 'IV'][(night?.act ?? 1) - 1] ?? '';
+    const act = s.endless ? '∞' : ['I', T('II'), T('III'), T('IV')][(night?.act ?? 1) - 1] ?? '';
     const sc = g.scenario();
     const title = `${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}${sc ? `  ⚔ ${sc.name}` : ''}`;
     x.font = font(8);
@@ -950,8 +945,8 @@ export class Renderer {
     ribbon(x, er);
     if (dayEd && inRect(er, ui.hoverX, ui.hoverY)) { x.fillStyle = 'rgba(255,230,160,0.12)'; x.fillRect(er.x + 3, er.y + 2, er.w - 6, er.h - 4); }
     drawSprite(x, ed.sprite, W - 132, 4, 10, 10);
-    shadowText(x, `Ferman: ${ed.name}`, W - 119, 12, s.edictUsed ? U.mute : U.gold, font(7));
-    if (dayEd) shadowText(x, `↻ değiştir ${g.edictChangePrice()}a · F`, er.x + er.w - 4, er.y + er.h + 7, g.state.gold >= g.edictChangePrice() ? U.creamDim : U.mute, font(5.5), 'right');
+    shadowText(x, T('Ferman: {0}', ed.name), W - 119, 12, s.edictUsed ? U.mute : U.gold, font(7));
+    if (dayEd) shadowText(x, T('↻ değiştir {0}a · F', g.edictChangePrice()), er.x + er.w - 4, er.y + er.h + 7, g.state.gold >= g.edictChangePrice() ? U.creamDim : U.mute, font(5.5), 'right');
     const pb = BTN_PAUSE;
     slot(x, pb, 0);
     x.fillStyle = U.cream; x.fillRect(pb.x + 4, pb.y + 4, 2, 6); x.fillRect(pb.x + 8, pb.y + 4, 2, 6);
@@ -970,7 +965,7 @@ export class Renderer {
     if (rows.length && (s.phase === 'day' || s.phase === 'night')) {
       diamond(x, 8, 37, 2.2, U.red, U.ink, 0.6);
       const raid = !!g.nightDef()?.assault;
-      shadowText(x, s.phase === 'day' ? (raid ? 'HÜCUM: KARAKOLDA' : 'BU GECE') : raid ? 'SAVUNANLAR' : 'KALAN', 13, 40, raid ? U.gold : U.creamDim, font(6));
+      shadowText(x, s.phase === 'day' ? (raid ? T('HÜCUM: KARAKOLDA') : T('BU GECE')) : raid ? T('SAVUNANLAR') : T('KALAN'), 13, 40, raid ? U.gold : U.creamDim, font(6));
       rows.forEach((r, i) => {
         const rect = previewRect(i, rows.length);
         const def = g.reg.enemy(r.enemy);
@@ -984,7 +979,7 @@ export class Renderer {
         shadowText(x, `×${r.count}`, rect.x + 13, rect.y + 12, def.boss ? U.redHi : U.cream, font(7));
         if (fresh.has(r.enemy) && Math.floor(performance.now() / 500) % 4 !== 3) {
           x.fillStyle = U.red; x.fillRect(rect.x - 1, rect.y + 15, 18, 6);
-          shadowText(x, 'YENİ', rect.x, rect.y + 20, U.cream, font(5));
+          shadowText(x, T('YENİ'), rect.x, rect.y + 20, U.cream, font(5));
         }
       });
     }
@@ -1007,8 +1002,8 @@ export class Renderer {
     // Hücum: the fort's gate
     if (s.assault) {
       const night = g.nightDef();
-      const name = (night?.name ?? 'Kale').replace(/^Hücum: /, '');
-      flourishTitle(x, `${name} kapısı`, W / 2, 40, 7, U.cream);
+      const name = (night?.name ?? T('Kale')).replace(/^Hücum: /, '');
+      flourishTitle(x, T('{0} kapısı', name), W / 2, 40, 7, U.cream);
       meter(x, { x: W / 2 - 80, y: 44, w: 160, h: 4 }, s.assault.fortHp / s.assault.fortMax, U.gold);
       const secs = Math.ceil(s.assault.ticksLeft / 10);
       shadowText(x, `${secs} sn`, W / 2 + 86, 48, secs <= 15 ? U.redHi : U.creamDim, font(6));
@@ -1091,7 +1086,7 @@ export class Renderer {
     const fi = FORMATIONS.findIndex((_, i) => inRect(formationRect(i), hx, hy));
     if (fi >= 0 && s.phase === 'day' && g.nightDef()?.assault) {
       const d = FORMATION_DEFS[FORMATIONS[fi]!];
-      return { title: d.name, lines: [d.text, (s.formation ?? 'wall') === FORMATIONS[fi] ? 'Ordu bu düzende yürüyecek.' : 'Tıkla: ordu bu düzende yürüsün.'], color: 'gold' };
+      return { title: d.name, lines: [d.text, (s.formation ?? 'wall') === FORMATIONS[fi] ? T('Ordu bu düzende yürüyecek.') : T('Tıkla: ordu bu düzende yürüsün.')], color: 'gold' };
     }
     const syn = this.synergyRows();
     const si = syn.findIndex((_, i) => inRect(synergyRect(i), hx, hy));
@@ -1111,7 +1106,7 @@ export class Renderer {
       if (i >= 0 && units[i]) return unitInfo(g, units[i]!);
     }
     // while a Dürtme is open the reel is a choice of columns, not a list of symbols
-    if (this.fx.reel.peekShown() && nudgeColAt(hx, hy) >= 0) return { title: 'Dürtme', lines: ['Sütunu bir adım aşağı it: alttaki düşer,', `üstte bekleyen sembol girer. Kalan hak: ${s.nudges ?? 0}.`] };
+    if (this.fx.reel.peekShown() && nudgeColAt(hx, hy) >= 0) return { title: T('Dürtme'), lines: [T('Sütunu bir adım aşağı it: alttaki düşer,'), T('üstte bekleyen sembol girer. Kalan hak: {0}.', s.nudges ?? 0)] };
     for (let i = 0; i < s.grid.length; i++) {
       if (inRect(reelCellRect(i), hx, hy) && s.grid[i]) return symbolInfo(g, s.grid[i]!);
     }
@@ -1125,14 +1120,14 @@ export class Renderer {
     const day = s.phase === 'day';
     const faces = s.die.map((f) => g.reg.symbol(f).name).join(', ');
     const tips: [Rect, Info['title'], string[], Info['color']?][] = [
-      [BTN_SPIN, 'Çevir (Boşluk)', [`${g.spinCost()} altın öde, semboller düşsün.`, `Her yerde ${g.balance.winCount}+ aynı asker (nadirlerde 7) asker çağırır;`, 'kazananlar patlar, yenileri düşer. Rün alametini katlar.', `${g.balance.stormCrowns}+ taç: Lanet Fırtınası, bedava çevirmeler.`]],
-      [BTN_DIE, 'Kader Zarı (Z)', ['Hükümdarın zarı: günde bir kez, bedava.', 'Çıkan sembol sonraki çevirmede ızgaraya 4 kez', 'mühürlenir; kazanmaya çok yaklaştırır.', `Yüzler: ${faces}.`, 'Zar varisten varise geçer: ölürken bir yüzünü kazırsın.'], 'gold'],
-      [BTN_NIGHT, day ? 'Geceyi Başlat (Enter)' : 'Ferman (F)', day ? ['Düşmanlar yoldan gelir; birimlerin kendi savaşır.', 'Hazır değilsen önce çevir ve yerleştir.'] : [g.reg.edict(s.edict).desc, 'Her gece yalnız bir kez okunur.'], day ? 'red' : 'gold'],
-      [BTN_SPEED, 'Savaş Hızı', ['Gecenin akış hızı: ×1 → ×2 → ×4.']],
-      [BTN_SELL, 'Sat (S)', ['Seçili birimi altına çevirir.', 'Önce bir birime tıkla. Sağ tık da satar.']],
-      [BTN_FORGE, 'Pazar (D)', ['Askerlerine eşya al: zırh, bileği taşı, muska…', 'Çark sekmesi: sembol al, sök, varakla.', 'Bir askeri seçip açarsan eşya ona takılır.']],
+      [BTN_SPIN, T('Çevir (Boşluk)'), [T('{0} altın öde, semboller düşsün.', g.spinCost()), T('Her yerde {0}+ aynı asker (nadirlerde 7) asker çağırır;', g.balance.winCount), T('kazananlar patlar, yenileri düşer. Rün alametini katlar.'), T('{0}+ taç: Lanet Fırtınası, bedava çevirmeler.', g.balance.stormCrowns)]],
+      [BTN_DIE, T('Kader Zarı (Z)'), [T('Hükümdarın zarı: günde bir kez, bedava.'), T('Çıkan sembol sonraki çevirmede ızgaraya 4 kez'), T('mühürlenir; kazanmaya çok yaklaştırır.'), T('Yüzler: {0}.', faces), T('Zar varisten varise geçer: ölürken bir yüzünü kazırsın.')], 'gold'],
+      [BTN_NIGHT, day ? T('Geceyi Başlat (Enter)') : T('Ferman (F)'), day ? [T('Düşmanlar yoldan gelir; birimlerin kendi savaşır.'), T('Hazır değilsen önce çevir ve yerleştir.')] : [g.reg.edict(s.edict).desc, T('Her gece yalnız bir kez okunur.')], day ? 'red' : 'gold'],
+      [BTN_SPEED, T('Savaş Hızı'), [T('Gecenin akış hızı: ×1 → ×2 → ×4.')]],
+      [BTN_SELL, T('Sat (S)'), [T('Seçili birimi altına çevirir.'), T('Önce bir birime tıkla. Sağ tık da satar.')]],
+      [BTN_FORGE, T('Pazar (D)'), [T('Askerlerine eşya al: zırh, bileği taşı, muska…'), T('Çark sekmesi: sembol al, sök, varakla.'), T('Bir askeri seçip açarsan eşya ona takılır.')]],
     ];
-    if (s.wager > 0) tips.unshift([BTN_GAMBLE, 'Ya Hep Ya Hiç (K)', [`Son çevirmenin kazancını (${s.wager} altın) yazı-turaya koy.`, 'Tura: ikiye katlanır, istersen yine katlarsın (en çok 3 kez).', 'Yazı: o kazanç gider. Başka bir şey yaparsan kazanç cebine girer.'], 'gold']);
+    if (s.wager > 0) tips.unshift([BTN_GAMBLE, T('Ya Hep Ya Hiç (K)'), [T('Son çevirmenin kazancını ({0} altın) yazı-turaya koy.', s.wager), T('Tura: ikiye katlanır, istersen yine katlarsın (en çok 3 kez).'), T('Yazı: o kazanç gider. Başka bir şey yaparsan kazanç cebine girer.')], 'gold']);
     for (const [r, title, lines, color] of tips) if (inRect(r, hx, hy)) return { title, lines, color: color ?? 'gold' } as Info;
     return null;
   }
@@ -1181,7 +1176,7 @@ export class Renderer {
       if (u) {
         const def = this.game.reg.unit(u.def);
         const st = this.game.unitStats(u);
-        const zones = Object.keys(def.zoneBonus).map((z) => ZONE_ANCHORS[z as ZoneId].label.toLowerCase()).join(', ');
+        const zones = Object.keys(def.zoneBonus).map((z) => lower(ZONE_ANCHORS[z as ZoneId].label)).join(', ');
         const r = { x: 4, y: 108, w: 196, h: 48 };
         panel(x, r);
         socket(x, r.x + 22, r.y + 24, 14, 1);
@@ -1193,15 +1188,15 @@ export class Renderer {
         const nw = x.measureText(def.name).width;
         for (let t = 0; t < u.tier; t++) diamond(x, r.x + 50 + nw + t * 7, r.y + 11, 2.6, U.gold, U.ink, 0.6);
         dots(x, r.x + 44, r.x + r.w - 10, r.y + 19);
-        shadowText(x, `Can ${st.maxHp} · ${def.role === 'healer' ? 'İyileştirme' : 'Saldırı'} ${st.atk} · Menzil ${st.range}`, r.x + 44, r.y + 30, U.cream, font(7));
-        shadowText(x, zones ? `Güçlü olduğu yer: ${zones}` : 'Lanetli: her gece krala 1 hasar', r.x + 44, r.y + 40, def.upkeepKingDamage ? U.redHi : U.creamDim, font(7));
+        shadowText(x, T('Can {0} · {1} {2} · Menzil {3}', st.maxHp, def.role === 'healer' ? T('İyileştirme') : T('Saldırı'), st.atk, st.range), r.x + 44, r.y + 30, U.cream, font(7));
+        shadowText(x, zones ? T('Güçlü olduğu yer: {0}', zones) : T('Lanetli: her gece krala 1 hasar'), r.x + 44, r.y + 40, def.upkeepKingDamage ? U.redHi : U.creamDim, font(7));
         const cb = u.combo ? g0.reg.content.combos?.find((c) => c.id === u.combo) : undefined;
         if (cb) shadowText(x, `✦ ${cb.name}`, r.x + r.w - 6, r.y + 15, U.gold, font(7), 'right');
-        this.button(BTN_ABSORB, ui.absorbPick ? 'KİMİ?' : 'EMDİR · E', true, ui, ui.absorbPick ? C.g! : C.p!, 6.5);
+        this.button(BTN_ABSORB, ui.absorbPick ? T('KİMİ?') : T('EMDİR · E'), true, ui, ui.absorbPick ? C.g! : C.p!, 6.5);
       }
     }
     if (ui.absorbPick && ui.selected !== null && s.phase === 'day') {
-      const text = 'Emdir: gücü alınacak birime tıkla (o gider) · Esc iptal';
+      const text = T('Emdir: gücü alınacak birime tıkla (o gider) · Esc iptal');
       x.font = font(7);
       const w = Math.ceil(x.measureText(text).width) + 24;
       ribbon(x, { x: Math.round(W / 2 - w / 2), y: 20, w, h: 13 }, U.gold, 'rgba(42,29,31,0.35)');
@@ -1212,7 +1207,7 @@ export class Renderer {
     const equipId = ui.equip !== null && ui.equip !== undefined ? s.itemOffers[ui.equip] : undefined;
     if (equipId && s.phase === 'day' && !ui.forgeOpen) {
       const it = g.reg.item(equipId);
-      const text = `${it.name} (${g.itemPrice(equipId)} altın): kime takılsın? Bir askere tıkla · Esc iptal`;
+      const text = T('{0} ({1} altın): kime takılsın? Bir askere tıkla · Esc iptal', it.name, g.itemPrice(equipId));
       x.font = font(7);
       const w = Math.ceil(x.measureText(text).width) + 40;
       const hx = Math.round(W / 2 - w / 2);
@@ -1280,15 +1275,16 @@ export class Renderer {
     const t = shownFor('pause', true);
     x.save(); x.globalAlpha = easeOut(t / 0.18); x.fillStyle = g; x.fillRect(0, 0, W, H); x.restore();
     x.save(); x.translate(-90 * (1 - easeOut(t / 0.28)), 0);
-    flourishTitle(x, 'Duraklatıldı', 110, 56, 14);
+    flourishTitle(x, T('Duraklatıldı'), 110, 56, 14);
     dots(x, 40, 180, 66);
     const labels: Record<(typeof PAUSE_ITEMS)[number], string> = {
-      resume: 'Devam Et',
-      volume: ui.volume === 0 ? 'Ses: kapalı' : 'Ses',
-      speed: `Gece Hızı ×${ui.speed}`,
-      quality: `Grafik: ${ui.quality === 'low' ? 'Düşük' : 'Yüksek'}`,
-      title: 'Kaydet ve Ana Menü',
-      abandon: ui.confirmAbandon ? 'Emin misin? Tekrar tıkla' : 'Tahtı Terk Et',
+      resume: T('Devam Et'),
+      volume: ui.volume === 0 ? T('Ses: kapalı') : T('Ses'),
+      speed: T('Gece Hızı ×{0}', ui.speed),
+      quality: T('Grafik: {0}', ui.quality === 'low' ? T('Düşük') : T('Yüksek')),
+      language: T('Dil: {0}', LANGS.find((l) => l.id === lang)!.name),
+      title: T('Kaydet ve Ana Menü'),
+      abandon: ui.confirmAbandon ? T('Emin misin? Tekrar tıkla') : T('Tahtı Terk Et'),
     };
     PAUSE_ITEMS.forEach((it, i) => {
       const r = pauseRect(i);
@@ -1299,15 +1295,15 @@ export class Renderer {
     x.save(); slideIn(x, t - 0.06, 'bottom', 50);
     // run summary
     const P = { x: 250, y: 56, w: 210, h: 74 + Math.ceil(Math.max(1, s.relics.length) / 9) * 20 };
-    panel(x, P, { title: 'HÜKÜMDARLIK', font });
+    panel(x, P, { title: T('HÜKÜMDARLIK'), font });
     const night = this.game.nightDef() ?? this.game.reg.content.nights[this.game.totalNights() - 1];
-    shadowText(x, `${s.night}. gece · ${night?.name ?? ''}`, P.x + P.w / 2, P.y + 22, U.cream, font(9), 'center');
-    shadowText(x, `${s.stats.kills} düşman · ${s.stats.spins} çevirme · ${s.stats.merges} birleşme`, P.x + P.w / 2, P.y + 34, U.creamDim, font(7), 'center');
+    shadowText(x, T('{0}. gece · {1}', s.night, night?.name ?? ''), P.x + P.w / 2, P.y + 22, U.cream, font(9), 'center');
+    shadowText(x, T('{0} düşman · {1} çevirme · {2} birleşme', s.stats.kills, s.stats.spins, s.stats.merges), P.x + P.w / 2, P.y + 34, U.creamDim, font(7), 'center');
     divider(x, P.x + 14, P.x + P.w - 14, P.y + 42);
     this.relicGrid(s.relics, P.x + P.w / 2, P.y + 52, 9);
-    if (!s.relics.length) shadowText(x, 'Henüz rölik yok.', P.x + P.w / 2, P.y + 62, U.mute, font(7), 'center');
+    if (!s.relics.length) shadowText(x, T('Henüz rölik yok.'), P.x + P.w / 2, P.y + 62, U.mute, font(7), 'center');
     x.restore();
-    shadowText(x, `Seed ${s.seed} · F9: bug kaydı · Esc: devam`, W / 2, H - 8, U.mute, font(6), 'center');
+    shadowText(x, T('Seed {0} · F9: bug kaydı · Esc: devam', s.seed), W / 2, H - 8, U.mute, font(6), 'center');
   }
 
   /** Centred grid of relic icons (pause + end screens). */
@@ -1329,7 +1325,7 @@ export class Renderer {
     const die = inh.die;
     const weakest = weakestFace(die, reg.content);
     const lx = W / 2 - 152;
-    shadowText(x, inh.done ? 'VARİSİN ZARI' : 'ZAR MİRASI · bir yüz kazı', lx, 184, U.creamDim, font(6));
+    shadowText(x, inh.done ? T('VARİSİN ZARI') : T('ZAR MİRASI · bir yüz kazı'), lx, 184, U.creamDim, font(6));
     const hov = inh.done ? -1 : inh.offers.findIndex((_, j) => inRect(inheritRect(j), ui.hoverX, ui.hoverY));
     die.forEach((f, i) => {
       const r = { x: lx + i * 20, y: 188, w: 18, h: 18 };
@@ -1343,7 +1339,7 @@ export class Renderer {
       x.restore();
     });
     if (inh.done) {
-      shadowText(x, `${reg.symbol(inh.done).name} kazındı · varis bu zarla başlar`, W / 2 + 34, 201, U.gold, font(7), 'left');
+      shadowText(x, T('{0} kazındı · varis bu zarla başlar', reg.symbol(inh.done).name), W / 2 + 34, 201, U.gold, font(7), 'left');
       return;
     }
     shadowText(x, '←', W / 2 + 22, 201, U.creamDim, font(9), 'center');
@@ -1353,7 +1349,7 @@ export class Renderer {
       slot(x, r, h);
       drawSprite(x, reg.symbol(id).sprite, r.x + 4, r.y + 3 - h * 2, 18, 18);
     });
-    if (hov >= 0) shadowText(x, `${reg.symbol(inh.offers[hov]!).name} → ${reg.symbol(die[weakest]!).name} yüzünün yerine`, W / 2 + 34, 184, U.gold, font(6), 'left');
+    if (hov >= 0) shadowText(x, T('{0} → {1} yüzünün yerine', reg.symbol(inh.offers[hov]!).name, reg.symbol(die[weakest]!).name), W / 2 + 34, 184, U.gold, font(6), 'left');
   }
 
   private endScreen(ui: UiState) {
@@ -1373,12 +1369,12 @@ export class Renderer {
     x.restore();
     x.save(); slideIn(x, t - 0.15, 'top', 50, 0.45);
     drawSprite(x, win ? 'sym.crown' : 'ui.skull', W / 2 - 14, 18, 28, 28);
-    flourishTitle(x, win ? 'Kale Ayakta!' : 'Kral Düştü', W / 2, 74, 22, win ? U.gold : U.cream);
+    flourishTitle(x, win ? T('Kale Ayakta!') : T('Kral Düştü'), W / 2, 74, 22, win ? U.gold : U.cream);
     x.restore();
     x.save(); x.globalAlpha = easeOut((t - 0.35) / 0.3); slideIn(x, t - 0.35, 'bottom', 40, 0.4);
     dots(x, W / 2 - 80, W / 2 + 80, 82);
     const reached = s.endless ? s.night : Math.min(s.night, this.game.totalNights());
-    const stats: [string, string][] = [['☾', `${reached}. gece`], ['☠', `${s.stats.kills} düşman`], ['⟳', `${s.stats.spins} çevirme`], ['✦', `${s.stats.merges} birleşme`]];
+    const stats: [string, string][] = [['☾', T('{0}. gece', reached)], ['☠', T('{0} düşman', s.stats.kills)], ['⟳', T('{0} çevirme', s.stats.spins)], ['✦', T('{0} birleşme', s.stats.merges)]];
     const P = { x: W / 2 - 150, y: 92, w: 300, h: 74 };
     panel(x, P);
     stats.forEach(([g, t], i) => {
@@ -1393,14 +1389,14 @@ export class Renderer {
     if (ui.endNote) shadowText(x, ui.endNote, W / 2, 177, U.gold, font(8), 'center');
     if (ui.inherit) this.inheritRow(ui);
     if (win && s.lordSlain) {
-      prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, 'Sonu Gör', ui.hoverY > 212, 'back');
-      shadowText(x, 'hikâye burada biter · Kâbus seni bekliyor', W / 2, 246, U.gold, font(7), 'center');
+      prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, T('Sonu Gör'), ui.hoverY > 212, 'back');
+      shadowText(x, T('hikâye burada biter · Kâbus seni bekliyor'), W / 2, 246, U.gold, font(7), 'center');
     } else if (win) {
-      prompt(x, BTN_ENDLESS, 'Sonsuz Moda Devam', inRect(BTN_ENDLESS, ui.hoverX, ui.hoverY), 'endless');
-      shadowText(x, 'ya da hanedana dönmek için başka yere tıkla', W / 2, 246, U.creamDim, font(7), 'center');
+      prompt(x, BTN_ENDLESS, T('Sonsuz Moda Devam'), inRect(BTN_ENDLESS, ui.hoverX, ui.hoverY), 'endless');
+      shadowText(x, T('ya da hanedana dönmek için başka yere tıkla'), W / 2, 246, U.creamDim, font(7), 'center');
     } else {
-      prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, 'Hanedana Dön', ui.hoverY > 212, 'back');
-      shadowText(x, 'varisin tahta çıksın', W / 2, 246, U.creamDim, font(7), 'center');
+      prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, T('Hanedana Dön'), ui.hoverY > 212, 'back');
+      shadowText(x, T('varisin tahta çıksın'), W / 2, 246, U.creamDim, font(7), 'center');
     }
   }
 
@@ -1451,15 +1447,9 @@ function popNumber(x: CanvasRenderingContext2D, t: FloatText) {
   x.restore();
 }
 
-const ROLE_TR: Record<string, string> = { melee: 'yakın', ranged: 'okçu', splash: 'alan', healer: 'şifacı', support: 'destek' };
+const ROLE_TR: Record<string, string> = { melee: T('yakın'), ranged: T('okçu'), splash: 'alan', healer: T('şifacı'), support: 'destek' };
 
 /** Greedy word wrap by character count (the pixel font is near monospace). */
 function wrap(text: string, n: number): string[] {
-  const out: string[] = [];
-  let line = '';
-  for (const w of text.split(' ')) {
-    if (line && (line + ' ' + w).length > n) { out.push(line); line = w; } else line = line ? line + ' ' + w : w;
-  }
-  if (line) out.push(line);
-  return out;
+  return breakLines(text, n, charWidth);
 }

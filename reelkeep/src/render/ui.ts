@@ -5,6 +5,7 @@
 // whole interface can be re-skinned from this one file.
 
 import type { Rect } from './layout';
+import { fontStack } from '../i18n/index';
 
 export const U = {
   ink: '#0b080c',
@@ -228,7 +229,7 @@ export function card(x: CanvasRenderingContext2D, r: Rect, hl: number) {
 
 // ---------- text helpers ----------
 
-const FACE = '"Grenze", Georgia, serif';
+const FACE = fontStack('"Grenze"');
 /** Same metric as draw.ts font(), with a weight (800 for the logo and big titles). */
 export const uiFont = (size: number, weight = 600) => `${weight} ${Math.round(size * 1.18 * 10) / 10}px ${FACE}`;
 

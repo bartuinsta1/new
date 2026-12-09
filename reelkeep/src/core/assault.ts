@@ -14,6 +14,7 @@ import type { Modifiers } from './relics';
 import { synergy } from './synergy';
 import type { EnemyInstance, Formation, NightDef, RunState, UnitInstance } from './types';
 import { effectiveStats, gearOf, wornDef, zoneAura } from './units';
+import { T } from '../i18n/index';
 
 const DT = 1 / TICKS_PER_SECOND;
 /** Where the fort's gate stands, and where its guards and archers wait. */
@@ -28,9 +29,9 @@ const MARCH_SPEED = 11;
 
 /** The day's march order: what each formation trades. */
 export const FORMATION_DEFS: Record<Formation, { name: string; text: string; march: number; atk: number; taken: number; fort: number }> = {
-  wall: { name: 'Kalkan Duvarı', text: 'Kalkanlar önde, oklar arkada. Dengeli yürüyüş.', march: 1, atk: 1, taken: 1, fort: 1 },
-  storm: { name: 'Yıldırım Hücumu', text: 'Koşarak gider, sert vurur (+%20); ama darbeler de sert gelir (+%25).', march: 1.6, atk: 1.2, taken: 1.25, fort: 1 },
-  siege: { name: 'Kuşatma Düzeni', text: 'Yavaş yürür, kapıya %60 fazla vurur; muhafızlara %20 az.', march: 0.75, atk: 0.8, taken: 1, fort: 1.6 },
+  wall: { name: T('Kalkan Duvarı'), text: T('Kalkanlar önde, oklar arkada. Dengeli yürüyüş.'), march: 1, atk: 1, taken: 1, fort: 1 },
+  storm: { name: T('Yıldırım Hücumu'), text: T('Koşarak gider, sert vurur (+%20); ama darbeler de sert gelir (+%25).'), march: 1.6, atk: 1.2, taken: 1.25, fort: 1 },
+  siege: { name: T('Kuşatma Düzeni'), text: T('Yavaş yürür, kapıya %60 fazla vurur; muhafızlara %20 az.'), march: 0.75, atk: 0.8, taken: 1, fort: 1.6 },
 };
 
 const dist2 = (x1: number, z1: number, x2: number, z2: number) => Math.hypot(x1 - x2, (z1 - z2) * LANE_W);

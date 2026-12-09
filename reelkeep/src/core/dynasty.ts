@@ -4,6 +4,7 @@
 // are part of the bug report, so replays stay exact.
 
 import type { Content, RelicId, RulerDef, RunState, SymbolId } from './types';
+import { T } from '../i18n/index';
 
 export const DYNASTY_VERSION = 1;
 
@@ -41,10 +42,10 @@ export const DIE_FACES = 6;
 /** What a new run starts with. Recorded in the bug report. */
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'nightmare';
 export const DIFFICULTIES: Record<Difficulty, { name: string; hp: number; atk: number; glory: number }> = {
-  easy: { name: 'Kolay', hp: 0.8, atk: 0.8, glory: 0.5 },
-  normal: { name: 'Normal', hp: 1, atk: 1, glory: 1 },
-  hard: { name: 'Zor', hp: 1.2, atk: 1.2, glory: 1.5 },
-  nightmare: { name: 'Kâbus', hp: 1.45, atk: 1.35, glory: 2 },
+  easy: { name: T('Kolay'), hp: 0.8, atk: 0.8, glory: 0.5 },
+  normal: { name: T('Normal'), hp: 1, atk: 1, glory: 1 },
+  hard: { name: T('Zor'), hp: 1.2, atk: 1.2, glory: 1.5 },
+  nightmare: { name: T('Kâbus'), hp: 1.45, atk: 1.35, glory: 2 },
 };
 export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
 
@@ -169,9 +170,9 @@ export function lockedRelics(d: Dynasty, content: Content): RelicId[] {
 
 export function unlockRelic(d: Dynasty, content: Content): Dynasty | string {
   const next = lockedRelics(d, content)[0];
-  if (!next) return 'Hazinede açılacak rölik kalmadı.';
+  if (!next) return T('Hazinede açılacak rölik kalmadı.');
   const cost = vaultCost(d);
-  if (d.glory < cost) return `Yetersiz şan (${cost} gerekli).`;
+  if (d.glory < cost) return T('Yetersiz şan ({0} gerekli).', cost);
   return { ...d, glory: d.glory - cost, vault: [...d.vault, next] };
 }
 
@@ -180,9 +181,9 @@ export function treasuryCost(d: Dynasty): number {
 }
 
 export function upgradeTreasury(d: Dynasty): Dynasty | string {
-  if (d.treasury >= DYNASTY_RULES.treasuryMax) return 'Hazine en üst seviyede.';
+  if (d.treasury >= DYNASTY_RULES.treasuryMax) return T('Hazine en üst seviyede.');
   const cost = treasuryCost(d);
-  if (d.glory < cost) return `Yetersiz şan (${cost} gerekli).`;
+  if (d.glory < cost) return T('Yetersiz şan ({0} gerekli).', cost);
   return { ...d, glory: d.glory - cost, treasury: d.treasury + 1 };
 }
 
@@ -210,8 +211,8 @@ export function newlyOpened(before: Dynasty, after: Dynasty, content: Content): 
   return (content.rulers ?? []).filter((r) => !rulerOpen(before, r) && rulerOpen(after, r));
 }
 
-const NAMES = ['Aldric', 'Berengar', 'Cedric', 'Edmund', 'Godfrey', 'Leofric', 'Osric', 'Roderic', 'Theobald', 'Wulfric'];
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const NAMES = [T('Aldric'), T('Berengar'), T('Cedric'), T('Edmund'), T('Godfrey'), T('Leofric'), T('Osric'), T('Roderic'), T('Theobald'), T('Wulfric')];
+const ROMAN = ['I', T('II'), T('III'), T('IV'), 'V', T('VI'), T('VII'), T('VIII'), T('IX'), 'X'];
 /** Flavor: "II. Berengar" style ruler title from the ruler count. */
 export function rulerName(d: Dynasty, content?: Content): string {
   const i = d.ruler - 1;

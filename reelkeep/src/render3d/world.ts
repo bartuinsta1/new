@@ -31,6 +31,7 @@ import { spriteCanvas } from '../render/sprites';
 import { ACTION_DUR, attackStyle, CADENCE, GAIT, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
 import { Vfx, type Flame, xEyeTex } from './vfx';
 import { Debris } from './debris';
+import { T } from '../i18n/index';
 
 const ASPECT = W / SCENE_H;
 /** depth plane of each place an actor can stand */
@@ -796,10 +797,10 @@ export class World3D {
     put('wall_broken_chunk_3', ground(160, -1), { ry: 1.9 });
     // the castle grows with the kingdom: a watchtower in act II, the broken wall rebuilt in act III
     const watch = put('keep_tower', ground(128, -70), { s: 0.55 });
-    this.growth.push({ obj: watch, night: 7, label: 'Batıya bir gözcü kulesi dikildi.' });
+    this.growth.push({ obj: watch, night: 7, label: T('Batıya bir gözcü kulesi dikildi.') });
     const rebuilt = put('wall_straight', new THREE.Vector3(gx - 2 * span, 0, wz));
     const ruinBits = g.children.filter((c) => c.name.startsWith('wall_broken'));
-    this.growth.push({ obj: rebuilt, night: 11, label: 'Yıkık sur yeniden örüldü.', hides: ruinBits });
+    this.growth.push({ obj: rebuilt, night: 11, label: T('Yıkık sur yeniden örüldü.'), hides: ruinBits });
     this.growDirty = true;
     this.applyForts(kit);
     this.buildChest(kit);
