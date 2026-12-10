@@ -211,11 +211,11 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     shadowText(x, `${r.name}${show === v.heirloom ? T(' · miras') : ''}`, P.x + P.w / 2, ty, U.gold, uiFont(8), 'center');
     wrapShadow(x, r.desc, P.x + P.w / 2, ty + 11, P.w - 30, 9, U.cream, 7);
   } else {
-    shadowText(x, d.vault.length ? T('Bir rölike tıkla: yeni hükümdar onunla başlar.') : T('Hazine boş. Gecelerden şan kazan, rölik aç.'), P.x + P.w / 2, ty + 4, U.creamDim, uiFont(7), 'center');
+    shadowText(x, d.vault.length ? T('Bir rölike tıkla: yeni hükümdar onunla başlar.') : T('Hazine boş. Gecelerden şan kazan, rölik aç.'), P.x + P.w / 2, ty + 4, U.creamDim, uiFont(7), 'center', P.w - 16);
   }
   // Kader Zarı: the die this ruler inherits
   const dy = P.y + P.h - 16;
-  shadowText(x, T('KADER ZARI'), P.x + 14, dy + 8, U.creamDim, uiFont(6));
+  shadowText(x, T('KADER ZARI'), P.x + 14, dy + 8, U.creamDim, uiFont(6), 'left', 48);
   d.die.forEach((f, i) => {
     const fx = P.x + 64 + i * 15;
     x.fillStyle = U.cream; x.beginPath(); x.roundRect(fx, dy, 13, 13, 2.5); x.fill();

@@ -126,10 +126,12 @@ export function panel(x: CanvasRenderingContext2D, r: Rect, opts: { title?: stri
 }
 
 /** Text with a 1px ink drop shadow (keeps it readable over the 3D scene). */
-export function shadowText(x: CanvasRenderingContext2D, text: string, px: number, py: number, color: string, font: string, align: CanvasTextAlign = 'left') {
+export function shadowText(x: CanvasRenderingContext2D, text: string, px: number, py: number, color: string, font: string, align: CanvasTextAlign = 'left', maxW?: number) {
   x.font = font;
   x.textAlign = align;
   x.fillStyle = 'rgba(8,5,9,0.85)';
+  // maxW squeezes a too-long translation into its box instead of letting it spill out
+  if (maxW) { x.fillText(text, px + 0.6, py + 0.8, maxW); x.fillStyle = color; x.fillText(text, px, py, maxW); return; }
   x.fillText(text, px + 0.6, py + 0.8);
   x.fillStyle = color;
   x.fillText(text, px, py);

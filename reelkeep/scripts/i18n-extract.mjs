@@ -25,6 +25,7 @@ const src = {};
 const where = {};
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');
+  if (!/from '[./]+i18n\/index'/.test(text)) continue; // a file-local T() is something else
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const v = (n) => {
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && (n.expression.text === 'T' || n.expression.text === 'tx') && n.arguments[0]) {

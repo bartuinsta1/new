@@ -65,19 +65,23 @@ function buttonBody(x: CanvasRenderingContext2D, r: Rect, text: string, enabled:
   if (opts.icon && r.w < 60) {
     // small button: icon on top, tiny caption under it
     glyph(x, opts.icon, r.x + r.w / 2, r.y + r.h / 2 - 4 - lift, 10, ic);
-    shadowText(x, text, r.x + r.w / 2, r.y + r.h - 4, tc, font(Math.min(size, 6)), 'center');
+    shadowText(x, text, r.x + r.w / 2, r.y + r.h - 4, tc, font(Math.min(size, 6)), 'center', r.w - 3);
     return;
   }
   const isz = Math.min(14, r.h - 10);
   x.font = font(size);
-  const tw = x.measureText(text).width;
   const gap = opts.icon ? isz + 5 : 0;
+  const room = r.w - 10 - gap; // longer translations are squeezed to fit, never spill
+  x.font = font(6);
+  const sw = opts.sub ? x.measureText(opts.sub).width : 0;
+  x.font = font(size);
+  const tw = Math.min(room, Math.max(x.measureText(text).width, sw));
   const left = r.x + r.w / 2 - (tw + gap) / 2;
   if (opts.icon) glyph(x, opts.icon, left + isz / 2, r.y + r.h / 2 - lift, isz, ic);
   if (opts.sub) {
-    shadowText(x, text, left + gap, r.y + r.h / 2 - 1 - lift, tc, font(size), 'left');
-    shadowText(x, opts.sub, left + gap, r.y + r.h / 2 + 8 - lift, enabled ? (primary ? U.gold : U.creamDim) : U.mute, font(6), 'left');
-  } else shadowText(x, text, left + gap, r.y + r.h / 2 + Math.round(size * 0.38) - lift, tc, font(size), 'left');
+    shadowText(x, text, left + gap, r.y + r.h / 2 - 1 - lift, tc, font(size), 'left', room);
+    shadowText(x, opts.sub, left + gap, r.y + r.h / 2 + 8 - lift, enabled ? (primary ? U.gold : U.creamDim) : U.mute, font(6), 'left', room);
+  } else shadowText(x, text, left + gap, r.y + r.h / 2 + Math.round(size * 0.38) - lift, tc, font(size), 'left', room);
 }
 
 /** Draw a sprite key: the high-res storybook art when it exists, else the pixel sprite. Size defaults to the pixel sprite's. */

@@ -100,9 +100,9 @@ const PAGES: Page[] = [
       label(x, T('9 kalkan!'), ox + 51, oy + 98);
       arrow(x, ox + 112, oy + 42, ox + 168, t);
       face(x, 'unit.shieldbearer', ox + 200, oy + 42, 40, T('Kalkanlı katıldı'), U.gold);
-      sym(x, 'sym.coin', ox + 262, oy + 20, 18); label(x, 'para', ox + 286, oy + 24, U.creamDim, 6.5);
-      sym(x, 'sym.skull', ox + 262, oy + 48, 18); label(x, 'lanet', ox + 288, oy + 52, U.redHi, 6.5);
-      sym(x, 'sym.crown', ox + 262, oy + 76, 18); label(x, 'hazine', ox + 290, oy + 80, U.gold, 6.5);
+      sym(x, 'sym.coin', ox + 262, oy + 20, 18); label(x, T('para'), ox + 286, oy + 24, U.creamDim, 6.5);
+      sym(x, 'sym.skull', ox + 262, oy + 48, 18); label(x, T('lanet'), ox + 288, oy + 52, U.redHi, 6.5);
+      sym(x, 'sym.crown', ox + 262, oy + 76, 18); label(x, T('hazine'), ox + 290, oy + 80, U.gold, 6.5);
     },
   },
   {
@@ -196,7 +196,7 @@ const PAGES: Page[] = [
       ['item.whetstone', 'item.mail', 'item.boots'].forEach((k, i) => sym(x, k, r.x + 40 + i * 32, cy, 26));
       label(x, T('eşya'), r.x + 72, cy + 26, U.creamDim, 6.5);
       ['sym.sword', 'sym.cross', 'sym.horseshoe'].forEach((k, i) => sym(x, k, r.x + r.w / 2 - 32 + i * 32, cy, 26));
-      label(x, 'binalar', r.x + r.w / 2, cy + 26, U.creamDim, 6.5);
+      label(x, T('binalar'), r.x + r.w / 2, cy + 26, U.creamDim, 6.5);
       sym(x, 'sym.fire', r.x + r.w - 72, cy, 30);
       label(x, T('Kor'), r.x + r.w - 72, cy + 26, U.gold, 7.5);
     },
@@ -215,7 +215,7 @@ const PAGES: Page[] = [
         diamond(x, cx, cy, 9, i < 2 ? U.gold : U.slot, U.line, 1);
         sym(x, 'sym.chain', cx, cy, 12);
       }
-      label(x, 'zincirler', r.x + 100, cy + 26, U.creamDim, 6.5);
+      label(x, T('zincirler'), r.x + 100, cy + 26, U.creamDim, 6.5);
       arrow(x, r.x + 200, cy, r.x + 250, t);
       face(x, 'enemy.reel_lord', r.x + 290, cy, 44, T('Çarkın Efendisi'), U.redHi);
       arrow(x, r.x + 330, cy, r.x + 370, t);

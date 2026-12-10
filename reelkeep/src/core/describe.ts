@@ -10,7 +10,7 @@ import { T } from '../i18n/index';
 
 export const ZONE_NAMES: Record<ZoneId, string> = { wall: T('Sur'), gate: T('Kapı'), courtyard: T('Avlu'), tower: T('Kule') };
 const ROLE_NAMES: Record<UnitRole, string> = { melee: T('Yakın dövüş'), ranged: T('Menzilli'), healer: T('Şifacı'), splash: T('Alan hasarı'), support: T('Destek') };
-const STAT_NAMES = { hp: 'can', atk: T('saldırı'), range: 'menzil' } as const;
+const STAT_NAMES = { hp: T('can'), atk: T('saldırı'), range: T('menzil') } as const;
 
 export interface Info {
   title: string;
@@ -35,7 +35,7 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   lines.push(T('Sv.{0}{1}{2}', lvl, next !== undefined ? T(' ({0}/{1} XP)', xpOf(u), next) : T(' · en yüksek'), cls ? ` · ${cls.name} (${cls.tag})` : ''));
   lines.push(`${ROLE_NAMES[def.role]} · ${'★'.repeat(u.tier)}${def.hero ? T(' · kahraman') : ''}${def.tags ? ' · ' + [...new Set(def.tags)].map((t) => TAGS[t].name).join(', ') : ''}`);
   const perSec = (10 / st.cooldown).toFixed(1);
-  const verb = def.role === 'healer' ? T('iyileştirme') : 'hasar';
+  const verb = def.role === 'healer' ? T('iyileştirme') : T('hasar');
   if (def.role === 'support') {
     lines.push(T('Can {0}/{1} · saldırmaz', Math.max(0, Math.round(u.hp)), st.maxHp));
     lines.push(T('Aynı bölgedeki birimlere +%{0} saldırı.', Math.round((def.aura ?? 0) * u.tier * (1 + g.mods().auraBoost) * 100)));

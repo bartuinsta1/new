@@ -12,7 +12,6 @@ import dieUrl from '../assets/models/die_altar.glb?inline';
 import fortsUrl from '../assets/models/forts_kit.glb?inline';
 import chestUrl from '../assets/models/treasure_chest.glb?inline';
 import villageUrl from '../assets/models/village_kit.glb?inline';
-import { T } from '../i18n/index';
 
 export const KIT_SCALE = 20;
 
@@ -21,7 +20,7 @@ export function outlineMat(width: number): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: '#1b1020', side: THREE.BackSide, fog: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.inkW = { value: width };
-    sh.vertexShader = T('uniform float inkW;\n') + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * inkW;');
+    sh.vertexShader = 'uniform float inkW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * inkW;');
   };
   return m;
 }

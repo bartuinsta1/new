@@ -341,7 +341,7 @@ export class Renderer {
     for (let i = 0; i < this.game.sealMax(); i++) diamond(x, ix + 4 + i * 10, 214, 3.6, i < s.seal ? U.gold : U.slot, i < s.seal ? U.ink : U.line, 0.8);
     this.caps(T('LANET'), ix, 229);
     if (s.lordChains !== undefined) shadowText(x, T('ZİNCİR {0}/{1}', s.lordChains, FINAL_CHAINS), ix + 64, 229, '#b98cff', font(5), 'right');
-    shadowText(x, s.curse ? T('{0} · +%{1} can', s.curse, Math.round(s.curse * this.game.balance.curseHpPerStack * 100)) : 'yok', ix, 239, s.curse ? U.redHi : U.creamDim, font(8));
+    shadowText(x, s.curse ? T('{0} · +%{1} can', s.curse, Math.round(s.curse * this.game.balance.curseHpPerStack * 100)) : T('yok'), ix, 239, s.curse ? U.redHi : U.creamDim, font(8));
     this.caps(T('YEDEK'), ix, 256);
     dots(x, ix + 26, ix + 62, 253, U.lineDim);
 
@@ -898,7 +898,7 @@ export class Renderer {
       shadowText(x, it.name, r.card.x + 55, r.card.y + 42, U.cream, font(7), 'center');
       wrap(it.desc, 26).slice(0, 3).forEach((line, k) => shadowText(x, line, r.card.x + 55, r.card.y + 51 + k * 7, U.creamDim, font(5), 'center'));
       x.globalAlpha = 1;
-      if (it.roles) shadowText(x, it.roles.map((ro) => ROLE_TR[ro]).join(' · ') + T(' için'), r.card.x + 55, r.card.y + 72, U.mute, font(5), 'center');
+      if (it.roles) shadowText(x, T('{0} için', it.roles.map((ro) => ROLE_TR[ro]).join(' · ')), r.card.x + 55, r.card.y + 72, U.mute, font(5), 'center');
       this.button(r.buy, T('AL {0}', price), s.gold >= price && fits && s.units.length > 0, ui, C.g!, 7);
     });
     this.button(BTN_REROLL, T('TEZGÂHI YENİLE {0}', g.rerollCost()), s.gold >= g.rerollCost(), ui, C.n!, 6);
@@ -1447,7 +1447,7 @@ function popNumber(x: CanvasRenderingContext2D, t: FloatText) {
   x.restore();
 }
 
-const ROLE_TR: Record<string, string> = { melee: T('yakın'), ranged: T('okçu'), splash: 'alan', healer: T('şifacı'), support: 'destek' };
+const ROLE_TR: Record<string, string> = { melee: T('yakın'), ranged: T('okçu'), splash: T('alan'), healer: T('şifacı'), support: T('destek') };
 
 /** Greedy word wrap by character count (the pixel font is near monospace). */
 function wrap(text: string, n: number): string[] {

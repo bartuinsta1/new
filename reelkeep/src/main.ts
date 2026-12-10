@@ -36,6 +36,7 @@ void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
 void document.fonts?.load('600 9px "Grenze"', 'şğİı').catch(() => undefined);
 void document.fonts?.load('800 9px "Grenze"', 'şğİı').catch(() => undefined);
 
+document.documentElement.lang = lang;
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 const params = new URLSearchParams(location.search);
