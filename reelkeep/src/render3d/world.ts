@@ -32,6 +32,7 @@ import { ACTION_DUR, attackStyle, CADENCE, GAIT, IMPACT, pose, startAction, type
 import { Vfx, type Flame, xEyeTex } from './vfx';
 import { Debris } from './debris';
 import { T } from '../i18n/index';
+import { drawCrest, rankOf, RANKS } from '../render/rank';
 
 const ASPECT = W / SCENE_H;
 /** depth plane of each place an actor can stand */
@@ -206,6 +207,69 @@ function raysTex(): THREE.Texture {
   x.beginPath(); x.arc(64, 64, 16, 0, 7); x.fill();
   raysCache = new THREE.CanvasTexture(c);
   return raysCache;
+}
+
+// ---- Rütbe: ground rings, head crests, the selection marker
+const ringCache = new Map<string, THREE.CanvasTexture>();
+/** A heraldic ring for the ground: `kind` = a rank (1..6), 'sel' (picked) or 'pick' (an Emdirme target). */
+function ringTex(kind: number | 'sel' | 'pick'): THREE.CanvasTexture {
+  const key = String(kind);
+  const hit = ringCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  const col = kind === 'sel' ? '#ffd45a' : kind === 'pick' ? '#c08cff' : RANKS[kind]!.color;
+  const light = kind === 'sel' ? '#fff6c8' : kind === 'pick' ? '#efe0ff' : RANKS[kind]!.light;
+  x.translate(64, 64);
+  x.shadowColor = col; x.shadowBlur = 10;
+  x.strokeStyle = col; x.lineWidth = kind === 'sel' ? 9 : 7;
+  x.beginPath(); x.arc(0, 0, 50, 0, Math.PI * 2); x.stroke();
+  x.shadowBlur = 0;
+  x.strokeStyle = light; x.lineWidth = 1.6;
+  x.beginPath(); x.arc(0, 0, 50, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = col; x.lineWidth = 2;
+  x.setLineDash([6, 5]); x.beginPath(); x.arc(0, 0, 41, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+  if (kind === 'sel' || kind === 'pick') {
+    // four chevrons pointing in
+    x.fillStyle = light;
+    for (let i = 0; i < 4; i++) {
+      x.save(); x.rotate(i * Math.PI / 2);
+      x.beginPath(); x.moveTo(0, -36); x.lineTo(-9, -58); x.lineTo(0, -52); x.lineTo(9, -58); x.closePath(); x.fill();
+      x.restore();
+    }
+  } else {
+    // studs round the ring, one more per rank
+    const n = 4 + kind * 2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      x.save(); x.rotate(a); x.fillStyle = light;
+      x.beginPath(); x.moveTo(0, -55); x.lineTo(3.5, -50); x.lineTo(0, -45); x.lineTo(-3.5, -50); x.closePath(); x.fill();
+      x.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  ringCache.set(key, t);
+  return t;
+}
+const crestCache = new Map<number, THREE.CanvasTexture>();
+function crestTex(rank: number): THREE.CanvasTexture {
+  const hit = crestCache.get(rank);
+  if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 96;
+  const x = c.getContext('2d')!;
+  x.shadowColor = RANKS[rank]!.glow; x.shadowBlur = 10;
+  drawCrest(x, 64, 50, 92, rank);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  crestCache.set(rank, t);
+  return t;
+}
+function groundRing(tex: THREE.Texture, opacity: number): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  return m;
 }
 
 function partMesh(p: PartTex): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
@@ -420,6 +484,13 @@ interface Actor {
   moodUntil: number;
   /** reaction bubble over the head */
   bubble?: THREE.Sprite;
+  /** Rütbe: the ring under the feet and the crest over the head (units only) */
+  rank?: number;
+  rankRing?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  crest?: THREE.Sprite;
+  crestAt?: number;
+  /** violet ring: a possible Emdirme target */
+  pickRing?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   bubbleAt: number;
   bubbleUntil: number;
   /** merge "grow" moment start time */
@@ -449,6 +520,8 @@ const MAX_PARTICLES = 900;
 export interface WorldUi {
   time: number;
   selected: number | null;
+  /** Emdirme: choosing the unit that takes the selected one's power */
+  absorbPick?: boolean;
 }
 
 export class World3D {
@@ -1939,6 +2012,86 @@ export class World3D {
   }
 
   /** The merge moment: the puppet swells, a sunburst spins behind it, then it settles. */
+  /** Give a unit its Rütbe ring and crest; a rank that rose gets a flourish. */
+  private setRank(a: Actor, rank: number) {
+    if (a.rank === rank) return;
+    const rose = a.rank !== undefined && rank > a.rank;
+    a.rank = rank;
+    for (const o of [a.rankRing, a.crest]) if (o) { this.scene.remove(o); disposeTree(o); }
+    a.rankRing = undefined; a.crest = undefined;
+    if (rank <= 0) return;
+    a.rankRing = groundRing(ringTex(rank), 0.85);
+    this.scene.add(a.rankRing);
+    a.crest = new THREE.Sprite(new THREE.SpriteMaterial({ map: crestTex(rank), transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+    a.crest.renderOrder = 5;
+    this.scene.add(a.crest);
+    a.crestAt = this.now;
+    if (rose) {
+      const r = RANKS[rank]!;
+      this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), [r.color, r.light, '#ffffff'], 26 + rank * 6, { speed: 26, grav: -10, glow: true, size: 2.4 });
+      this.react(a, 'joy', 1.6, 'star');
+      const sp = this.toScreen(a.pos.clone().add(new THREE.Vector3(0, 24 * a.scale, 0)));
+      this.fx?.text(sp.x, sp.y, `${r.name}!`, r.light, 1.6, 0.15);
+    }
+  }
+
+  private selRing?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private selHalo?: THREE.Sprite;
+
+  /** Per frame: the rank ring and crest follow the unit; the picked unit glows; Emdirme targets get a violet ring. */
+  private placeRankFx(a: Actor, sc: number, ui: WorldUi, sel: boolean) {
+    const down = !!a.state.down || !a.root.visible;
+    const t = this.now;
+    if (a.rankRing) {
+      const k = 15 * a.scale * (a.kind === 'humanoid' ? 1 : 1.6);
+      a.rankRing.visible = !down;
+      a.rankRing.position.set(a.pos.x, a.pos.y + 0.15, a.pos.z);
+      a.rankRing.scale.set(k, k, 1);
+      a.rankRing.rotation.z = t * (0.3 + (a.rank ?? 0) * 0.08);
+      a.rankRing.material.opacity = 0.85 + 0.15 * Math.sin(t * 2.5 + a.pos.x);
+    }
+    if (a.crest) {
+      a.crest.visible = !down && !a.bubble;
+      const anchor = a.head ?? a.body;
+      anchor.getWorldPosition(this.tmpV);
+      const age = t - (a.crestAt ?? -9);
+      const pop = age < 0.35 ? 1 + Math.sin((age / 0.35) * Math.PI) * 0.6 : 1;
+      const s = (12 + (a.rank ?? 0) * 0.8) * pop;
+      a.crest.scale.set(s * 1.33, s, 1);
+      a.crest.position.set(this.tmpV.x, this.tmpV.y + (a.head ? 28 : 25) * sc + Math.sin(t * 2 + a.pos.x) * 0.5, this.tmpV.z + 2);
+    }
+    // Emdirme: every other castle unit can take the selected one's power
+    const pick = !!ui.absorbPick && ui.selected !== null && !sel && a.id.startsWith('u') && !down;
+    if (pick && !a.pickRing) { a.pickRing = groundRing(ringTex('pick'), 0.9); this.scene.add(a.pickRing); }
+    if (a.pickRing) {
+      a.pickRing.visible = pick;
+      if (pick) {
+        const k = 19 * a.scale * (1 + 0.08 * Math.sin(t * 6 + a.pos.x));
+        a.pickRing.position.set(a.pos.x, a.pos.y + 0.2, a.pos.z);
+        a.pickRing.scale.set(k, k, 1);
+        a.pickRing.rotation.z = -t * 1.2;
+      }
+    }
+    if (!sel) return;
+    if (!this.selRing) {
+      this.selRing = groundRing(ringTex('sel'), 1);
+      this.selHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDotCache(), color: new THREE.Color(2.2, 1.7, 0.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
+      this.scene.add(this.selRing, this.selHalo);
+    }
+    this.selSeenAt = t;
+    const k = 24 * a.scale * (1 + 0.1 * Math.sin(t * 7));
+    this.selRing.visible = this.selHalo!.visible = !down;
+    this.selRing.position.set(a.pos.x, a.pos.y + 0.25, a.pos.z);
+    this.selRing.scale.set(k, k, 1);
+    this.selRing.rotation.z = t * 2;
+    a.body.getWorldPosition(this.tmpV);
+    const h = 30 * a.scale * (1 + 0.12 * Math.sin(t * 5));
+    this.selHalo!.position.set(this.tmpV.x, this.tmpV.y + 2 * sc, this.tmpV.z - 2);
+    this.selHalo!.scale.set(h, h * 1.25, 1);
+    this.selHalo!.material.opacity = 0.55 + 0.2 * Math.sin(t * 7);
+  }
+  private selSeenAt = -9;
+
   private growMoment(a: Actor) {
     a.growAt = this.now;
     const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: raysTex(), color: new THREE.Color(2.4, 1.8, 0.7), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
@@ -2025,6 +2178,7 @@ export class World3D {
     this.scene.remove(a.shadow);
     disposeTree(a.root);
     disposeTree(a.shadow);
+    for (const o of [a.rankRing, a.crest, a.pickRing]) if (o) { this.scene.remove(o); disposeTree(o); }
   }
 
   /** Death: the puppet comes apart and its pieces tumble (rapier), a soul wisp rises. */
@@ -2170,6 +2324,7 @@ export class World3D {
     this.updateVillage();
     this.updateLordWheel(dt);
     this.animateActors(dt, ui);
+    if (this.selRing && this.selSeenAt !== this.now) { this.selRing.visible = false; this.selHalo!.visible = false; }
     this.updateProjectiles(dt);
     this.kingDie?.update(dt);
     this.updateRays();
@@ -2292,6 +2447,7 @@ export class World3D {
         }
         a.seen = true;
         a.scale = a.rig.scale * PUPPET * (1 + 0.08 * (u.tier - 1));
+        this.setRank(a, rankOf(u));
         if (s.assault && u.x !== undefined) {
           // Hücum: the army marches down the road toward the fort
           const tx = toScreenX(u.x);
@@ -2464,7 +2620,9 @@ export class World3D {
       if (a.poisoned) tint.lerp(new THREE.Color(0.6, 1.25, 0.45), 0.3 + 0.15 * Math.sin(this.now * 6));
       if (a.stunned) tint.lerp(new THREE.Color(1.2, 1.15, 0.7), 0.25);
       const alpha = p.alpha * (a.fade ?? 1) * (a.fade !== undefined && a.fade < 1 ? 0.85 + 0.15 * Math.sin(this.now * 3 + a.pos.x) : 1);
-      if (ui.selected !== null && a.id === `u${ui.selected}`) tint.multiplyScalar(1.15 + 0.1 * Math.sin(this.now * 8));
+      const sel = ui.selected !== null && a.id === `u${ui.selected}`;
+      if (sel) tint.multiplyScalar(1.35 + 0.2 * Math.sin(this.now * 7));
+      this.placeRankFx(a, sc, ui, sel);
       a.pivot.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
         if (m?.uniforms?.tint) { m.uniforms.tint.value.copy(tint); m.uniforms.flash!.value = p.flash; m.uniforms.opacity!.value = alpha; }

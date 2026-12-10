@@ -14,7 +14,7 @@ import { glyph } from './glyphs';
 import { icon, portrait } from './art';
 import type { FloatText, Fx } from './fx';
 import {
-  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, gearCardRect, BTN_KOR_REROLL, formationRect,
+  pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, REEL, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, gearCardRect, BTN_KOR_REROLL, formationRect,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect, nudgeColAt } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
 import { blotches, hpBar, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
@@ -22,6 +22,7 @@ import { blotches, hpBar, uiClock, diamond, divider, dots, flourishTitle, heart,
 import { FONT, font } from './draw';
 import { dealCard, easeBack, easeOut, shownFor, slideIn } from './motion';
 import { copies, gem, rerollPrice, TREASURE, TREASURE_ORDER, treasureText } from '../core/treasure';
+import { RANKS, rankFrame, rankOf } from './rank';
 import { T, breakLines, charWidth, upper, lower, LANGS, lang } from '../i18n/index';
 
 /** A tiny house: roof and walls, for the village chip. */
@@ -84,6 +85,11 @@ export class Renderer {
 
   draw(ui: UiState): void {
     const x = this.ctx;
+    // spin impact: the whole screen jolts for a beat after the lever is pulled
+    const sa = this.fx.spinAnim;
+    const jolt = sa < 0.35 ? (1 - sa / 0.35) ** 2 : 0;
+    x.save();
+    if (jolt > 0) x.translate(Math.round((Math.random() - 0.5) * 7 * jolt), Math.round((Math.random() - 0.5) * 5 * jolt));
     x.save();
     x.imageSmoothingEnabled = false;
     if (this.fx.shake > 0) x.translate(Math.round(Math.sin(ui.time * 90) * 2), 0);
@@ -95,7 +101,9 @@ export class Renderer {
     this.effects();
     x.restore();
     this.panel(ui);
+    this.spinImpact(ui);
     this.fx.reel.drawFlyers(x, ui.time);
+    x.restore();
     this.hud(ui);
     const forgeOn = ui.forgeOpen && this.game.state.phase === 'day';
     const relicOn = this.game.state.relicChoices.length > 0 && this.game.state.phase === 'day';
@@ -283,7 +291,7 @@ export class Renderer {
       // marching: the bar follows the soldier down the road
       if (u.alive && u.hp < st.maxHp) this.hp(`u${u.uid}`, toScreenX(u.x) - 7, GROUND_Y - 30, 14, u.hp, st.maxHp, C.M!);
     } else if (this.game.state.phase === 'night' && u.slot !== 'bench' && u.alive && (!this.world3d || u.hp < st.maxHp)) this.hp(`u${u.uid}`, px - 1, py + 18, 14, u.hp, st.maxHp, C.M!);
-    if (ui.selected === u.uid) {
+    if (ui.selected === u.uid && !this.world3d && u.slot !== 'bench') {
       x.strokeStyle = C.G!;
       x.strokeRect(px - 1.5, py - 3.5, 15, 21);
     }
@@ -327,7 +335,14 @@ export class Renderer {
 
     // reel (the reel show reveals the spin column by column)
     this.fx.reel.drawCabinet(x, { x: 4, y: 163, w: 100, h: 102 }, ui.time);
-    this.fx.reel.drawReel(x, ui.time, nudgeColAt(ui.hoverX, ui.hoverY));
+    {
+      // the reel punches toward the player as it starts to roll
+      const sa = this.fx.spinAnim, k = sa < 0.25 ? 1 + 0.06 * Math.sin((sa / 0.25) * Math.PI) : 1;
+      const cx = REEL.x + 48, cy = REEL.y + 42;
+      x.save(); x.translate(cx, cy); x.scale(k, k); x.translate(-cx, -cy);
+      this.fx.reel.drawReel(x, ui.time, nudgeColAt(ui.hoverX, ui.hoverY));
+      x.restore();
+    }
 
     // info column
     const ix = INFO.x;
@@ -352,15 +367,20 @@ export class Renderer {
     const benchUnits = s.units.filter((u) => u.slot === 'bench').sort((a, b) => a.uid - b.uid);
     bench.forEach((r, i) => {
       const u = benchUnits[i];
-      slot(x, r, hoverAmt(`bench:${i}`, !!u && inRect(r, ui.hoverX, ui.hoverY)) * 0.8 + (u && ui.selected === u.uid ? 1 : 0));
+      const sel = !!u && ui.selected === u.uid;
+      slot(x, r, hoverAmt(`bench:${i}`, !!u && inRect(r, ui.hoverX, ui.hoverY)) * 0.8 + (sel ? 1 : 0));
+      if (sel) selectGlow(x, r, ui.time);
       if (u && !this.fx.reel.hidden(u.uid)) this.unit(u, r.x + 11, r.y + 8, ui);
+      if (u) rankFrame(x, r.x + 1, r.y + 1, r.w - 2, r.h - 2, rankOf(u), ui.time);
+      if (u && !sel && ui.absorbPick && ui.selected !== null && s.phase === 'day') pickFrame(x, r, ui.time);
+      if (sel) selectMarker(x, r, ui.time);
     });
 
     // buttons
     const day = s.phase === 'day';
     const cost = this.game.spinCost();
-    if (s.storm) this.button(BTN_SPIN, T('FIRTINA'), day, ui, C.p!, 10, { icon: 'reel', sub: T('{0} bedava · Boşluk', s.storm.left) });
-    else this.button(BTN_SPIN, T('ÇEVİR'), day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure && !s.buildingChoices.length, ui, C.r!, 10, { icon: 'reel', sub: T('{0} altın · Boşluk', cost) });
+    if (s.storm) this.spinButton(T('FIRTINA'), T('{0} bedava · Boşluk', s.storm.left), day, true, ui);
+    else this.spinButton(T('ÇEVİR'), T('{0} altın · Boşluk', cost), day && s.gold >= cost && !s.oddChoice && !s.relicChoices.length && !s.treasure && !s.buildingChoices.length, false, ui);
     this.dieButton(ui);
     this.gambleButton(ui);
     if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, T('HÜCUMA ÇIK'), !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: T('{0} · Enter', FORMATION_DEFS[s.formation ?? 'wall'].name) });
@@ -1187,6 +1207,9 @@ export class Renderer {
         x.save(); x.imageSmoothingEnabled = true;
         x.drawImage(portrait(def.sprite), r.x + 10, r.y + 8, 24, 28);
         x.restore();
+        const rk = rankOf(u);
+        rankFrame(x, r.x + 9, r.y + 8, 26, 30, rk, ui.time);
+        if (rk) shadowText(x, RANKS[rk]!.name, r.x + 22, r.y + r.h - 3, RANKS[rk]!.light, font(5.5), 'center', 34);
         shadowText(x, def.name, r.x + 44, r.y + 15, U.cream, font(9));
         x.font = font(9);
         const nw = x.measureText(def.name).width;
@@ -1195,7 +1218,9 @@ export class Renderer {
         shadowText(x, T('Can {0} · {1} {2} · Menzil {3}', st.maxHp, def.role === 'healer' ? T('İyileştirme') : T('Saldırı'), st.atk, st.range), r.x + 44, r.y + 30, U.cream, font(7));
         shadowText(x, zones ? T('Güçlü olduğu yer: {0}', zones) : T('Lanetli: her gece krala 1 hasar'), r.x + 44, r.y + 40, def.upkeepKingDamage ? U.redHi : U.creamDim, font(7));
         const cb = u.combo ? g0.reg.content.combos?.find((c) => c.id === u.combo) : undefined;
-        if (cb) shadowText(x, `✦ ${cb.name}`, r.x + r.w - 6, r.y + 15, U.gold, font(7), 'right');
+        const cl = u.cls ? g0.reg.content.classes?.find((c) => c.id === u.cls) : undefined;
+        const tag = [cl ? `♛ ${cl.name}` : '', cb ? `✦ ${cb.name}` : ''].filter(Boolean).join(' ');
+        if (tag) shadowText(x, tag, r.x + r.w - 6, r.y + 15, U.gold, font(7), 'right');
         this.button(BTN_ABSORB, ui.absorbPick ? T('KİMİ?') : T('EMDİR · E'), true, ui, ui.absorbPick ? C.g! : C.p!, 6.5);
       }
     }
@@ -1408,6 +1433,102 @@ export class Renderer {
     }
   }
 
+  /** The lever: a crimson-and-gold plate that breathes when a spin is ready and slams down when pulled. */
+  private spinButton(text: string, sub: string, enabled: boolean, storm: boolean, ui: UiState) {
+    const x = this.ctx, r = BTN_SPIN, t = ui.time;
+    const hov = enabled && inRect(r, ui.hoverX, ui.hoverY);
+    const a = hoverAmt('spin', hov);
+    const sa = this.fx.spinAnim;
+    const press = sa < 0.12 ? Math.sin((sa / 0.12) * Math.PI) : 0; // slams down, springs back
+    const breathe = enabled ? 0.5 + 0.5 * Math.sin(t * 3.2) : 0;
+    const main = storm ? '#7a3cc0' : '#a8182c', dark = storm ? '#2c1244' : '#3e0a14', hi = storm ? '#d0a0ff' : '#ff6a5a';
+    x.save();
+    x.translate(0, press * 2.5 - a * 1);
+    // outer glow when ready
+    if (enabled) { x.shadowColor = storm ? '#b070ff' : '#ff9a40'; x.shadowBlur = 6 + breathe * 6 + a * 6 + press * 12; }
+    x.fillStyle = U.ink; x.beginPath(); x.roundRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, 4); x.fill();
+    x.shadowBlur = 0;
+    // body: deep gradient
+    const g = x.createLinearGradient(0, r.y, 0, r.y + r.h);
+    g.addColorStop(0, enabled ? hi : '#3a3040'); g.addColorStop(0.45, enabled ? main : '#241c28'); g.addColorStop(1, enabled ? dark : '#17121a');
+    x.fillStyle = g; x.beginPath(); x.roundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 3); x.fill();
+    // gold trim
+    x.strokeStyle = enabled ? U.gold : U.lineDim; x.lineWidth = 1.4;
+    x.beginPath(); x.roundRect(r.x + 2.5, r.y + 2.5, r.w - 5, r.h - 5, 2.5); x.stroke();
+    if (enabled) {
+      // a sheen sweeps across every couple of seconds
+      x.save(); x.beginPath(); x.roundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 3); x.clip();
+      const sw = ((t * 0.55) % 1.6) * (r.w + 60) - 30;
+      const sg = x.createLinearGradient(r.x + sw - 18, 0, r.x + sw + 18, 0);
+      sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, `rgba(255,240,200,${0.35 + a * 0.2})`); sg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = sg; x.globalCompositeOperation = 'lighter';
+      x.beginPath(); x.moveTo(r.x + sw - 10, r.y); x.lineTo(r.x + sw + 18, r.y); x.lineTo(r.x + sw + 6, r.y + r.h); x.lineTo(r.x + sw - 22, r.y + r.h); x.closePath(); x.fill();
+      x.restore();
+      // gem studs
+      for (const cx of [r.x + 4, r.x + r.w - 4]) diamond(x, cx, r.y + r.h / 2, 2.6, U.gold, U.ink, 0.6);
+    }
+    // the lever on the right: knob drops when pulled
+    const lx = r.x + r.w - 15, top = r.y + 6, knobY = top + press * 12 + (enabled ? 0 : 10);
+    x.strokeStyle = enabled ? '#e8dcc0' : U.mute; x.lineWidth = 1.6;
+    x.beginPath(); x.moveTo(lx, r.y + r.h - 6); x.lineTo(lx, knobY); x.stroke();
+    x.fillStyle = enabled ? (storm ? '#d0a0ff' : '#ff4a4a') : '#4a3e50'; x.strokeStyle = U.ink; x.lineWidth = 1;
+    x.beginPath(); x.arc(lx, knobY, 3.6, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.fillStyle = 'rgba(255,255,255,0.7)'; x.beginPath(); x.arc(lx - 1, knobY - 1.2, 1.1, 0, Math.PI * 2); x.fill();
+    // text
+    const tc = enabled ? U.cream : U.mute;
+    shadowText(x, text, r.x + (r.w - 18) / 2 + 2, r.y + 14, tc, font(11), 'center', r.w - 30);
+    shadowText(x, sub, r.x + (r.w - 18) / 2 + 2, r.y + 24, enabled ? U.gold : U.mute, font(6), 'center', r.w - 30);
+    x.restore();
+    // embers rising off a ready lever
+    if (enabled) {
+      x.save(); x.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) {
+        const ph = (t * 0.6 + i / 6) % 1;
+        const ex = r.x + 8 + ((i * 37) % (r.w - 16)) + Math.sin(t * 2 + i) * 2, ey = r.y + 2 - ph * 14;
+        x.globalAlpha = (1 - ph) * 0.7;
+        x.fillStyle = storm ? '#c890ff' : '#ffb050';
+        x.fillRect(Math.round(ex), Math.round(ey), 1, 1);
+      }
+      x.restore();
+    }
+  }
+
+  /** Spin impact: speed lines burst out of the reel and a quick flash, as if it all comes at you. */
+  private spinImpact(ui: UiState) {
+    const sa = this.fx.spinAnim;
+    if (sa > 0.45) return;
+    const x = this.ctx;
+    const k = 1 - sa / 0.45;
+    const cx = REEL.x + 48, cy = REEL.y + 42;
+    x.save();
+    x.globalCompositeOperation = 'lighter';
+    // flash
+    if (sa < 0.08) { x.fillStyle = `rgba(255,230,180,${0.22 * (1 - sa / 0.08)})`; x.fillRect(0, 0, W, H); }
+    // speed lines radiating out from the reel
+    const n = 28;
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + (i % 3) * 0.07;
+      const r0 = 50 + sa * 420 + (i % 4) * 14, r1 = r0 + 30 + (i % 5) * 12;
+      x.strokeStyle = i % 2 ? `rgba(255,214,130,${0.75 * k})` : `rgba(255,120,90,${0.55 * k})`;
+      x.lineWidth = 1.5 + (i % 3);
+      x.beginPath();
+      x.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+      x.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+      x.stroke();
+    }
+    // a shock ring
+    x.strokeStyle = `rgba(255,220,150,${0.6 * k})`; x.lineWidth = 2.5 * k + 0.5;
+    x.beginPath(); x.ellipse(cx, cy, 40 + sa * 300, 34 + sa * 250, 0, 0, Math.PI * 2); x.stroke();
+    x.restore();
+    // a dark vignette pulse frames the hit
+    x.save();
+    const vg = x.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(20,0,8,${0.45 * k})`);
+    x.fillStyle = vg; x.fillRect(0, 0, W, H);
+    x.restore();
+    void ui;
+  }
+
   /** Demo build: what the full game holds, after the demo's victory. */
   private demoEnd(ui: UiState) {
     const x = this.ctx;
@@ -1510,4 +1631,38 @@ const ROLE_TR: Record<string, string> = { melee: T('yakın'), ranged: T('okçu')
 /** Greedy word wrap by character count (the pixel font is near monospace). */
 function wrap(text: string, n: number): string[] {
   return breakLines(text, n, charWidth);
+}
+
+/** The picked unit on the bench: a warm pulse behind it. */
+function selectGlow(x: CanvasRenderingContext2D, r: Rect, t: number) {
+  x.save();
+  x.globalCompositeOperation = 'lighter';
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, rad = Math.max(r.w, r.h) * (0.75 + 0.08 * Math.sin(t * 7));
+  const g = x.createRadialGradient(cx, cy, 2, cx, cy, rad);
+  g.addColorStop(0, 'rgba(255,210,90,0.55)'); g.addColorStop(0.6, 'rgba(255,170,50,0.18)'); g.addColorStop(1, 'rgba(255,170,50,0)');
+  x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  x.restore();
+}
+
+/** The picked unit: a thick pulsing gold frame and a bouncing arrow over it. */
+function selectMarker(x: CanvasRenderingContext2D, r: Rect, t: number) {
+  const p = 0.5 + 0.5 * Math.sin(t * 7);
+  x.save();
+  x.shadowColor = '#ffd45a'; x.shadowBlur = 6 + p * 5;
+  x.strokeStyle = '#ffd45a'; x.lineWidth = 2;
+  x.beginPath(); x.roundRect(r.x - 1.5, r.y - 1.5, r.w + 3, r.h + 3, 3); x.stroke();
+  x.shadowBlur = 0;
+  const ay = r.y - 6 - Math.abs(Math.sin(t * 5)) * 3, ax = r.x + r.w / 2;
+  x.fillStyle = '#ffd45a'; x.strokeStyle = '#1a1018'; x.lineWidth = 1;
+  x.beginPath(); x.moveTo(ax - 4.5, ay - 4); x.lineTo(ax + 4.5, ay - 4); x.lineTo(ax, ay + 1.5); x.closePath(); x.fill(); x.stroke();
+  x.restore();
+}
+
+/** Emdirme: a unit that can take the picked one's power. */
+function pickFrame(x: CanvasRenderingContext2D, r: Rect, t: number) {
+  x.save();
+  x.setLineDash([3, 2]); x.lineDashOffset = -t * 12;
+  x.strokeStyle = '#c08cff'; x.lineWidth = 1.4; x.shadowColor = '#c08cff'; x.shadowBlur = 5;
+  x.beginPath(); x.roundRect(r.x - 0.5, r.y - 0.5, r.w + 1, r.h + 1, 3); x.stroke();
+  x.restore();
 }

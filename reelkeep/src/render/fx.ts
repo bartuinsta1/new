@@ -50,6 +50,8 @@ export class Fx {
     });
     bus.on('spun', () => {
       this.spinAnim = 0;
+      // the pull lands like a blow: the camera jolts, the whole screen kicks
+      this.shake = Math.max(this.shake, 0.32);
       this.winCells.clear();
       this.winAge = 0;
     });
@@ -207,7 +209,7 @@ export class Fx {
     this.texts.push({ x, y, text, color, age: 0, life: 0.7, kind: 'pop', size, vx });
   }
 
-  private text(x: number, y: number, text: string, color: string, life: number, delay = 0) {
+  text(x: number, y: number, text: string, color: string, life: number, delay = 0) {
     this.texts.push({ x, y, text, color, age: -delay, life });
   }
 
