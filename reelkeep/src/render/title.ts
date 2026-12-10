@@ -12,6 +12,7 @@ import { portrait } from './art';
 import { sprite, type Pointer } from './draw';
 import { H, inRect, PACT_ROW, rulerRect, TITLE_PANEL, TITLE_LANG, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
 import { diamond, divider, dots, hoverAmt, logo, panel, ribbon, shadowText, slot, U, uiFont } from './ui';
+import { DEMO } from '../app/demo';
 import { T, breakLines, LANGS, lang } from '../i18n/index';
 
 export interface TitleView {
@@ -145,6 +146,14 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   sprite(x, 'sym.crown', STRIP_W / 2 - 11, 8, 22, 22);
   x.font = uiFont(9); x.textAlign = 'center'; x.fillStyle = INK_TEXT;
   x.fillText(T('Kader Kalesi'), STRIP_W / 2, 76);
+  if (DEMO) {
+    // a red wax-seal tag on the logo's corner
+    x.save(); x.translate(STRIP_W / 2 + 52, 36); x.rotate(-0.18 + Math.sin(v.time * 2) * 0.03);
+    x.fillStyle = U.red; x.strokeStyle = U.ink; x.lineWidth = 1;
+    x.beginPath(); x.roundRect(-17, -7, 34, 13, 2); x.fill(); x.stroke();
+    shadowText(x, 'DEMO', 0, 3, U.cream, uiFont(8, 800), 'center');
+    x.restore();
+  }
   dots(x, STRIP_W / 2 - 40, STRIP_W / 2 + 40, 82);
   x.font = uiFont(7); x.fillStyle = '#6a5547';
   const pick = content.rulers?.find((r) => r.id === d.pick);
@@ -258,7 +267,7 @@ function pactRow(x: CanvasRenderingContext2D, d: Dynasty, p: Pointer, t: number)
     }
     x.restore();
   }
-  const label = ready ? (d.final ? T('FİNAL SEFERİ · AÇIK') : T('Final seferi · tıkla')) : T('Sözleşme {0}/{1}', d.chains, PACT_CHAINS);
+  const label = DEMO ? T('Final seferi · tam sürümde') : ready ? (d.final ? T('FİNAL SEFERİ · AÇIK') : T('Final seferi · tıkla')) : T('Sözleşme {0}/{1}', d.chains, PACT_CHAINS);
   const glow = ready && d.final ? 0.7 + Math.sin(t * 4) * 0.3 : 1;
   x.save(); x.globalAlpha = glow;
   shadowText(x, label, r.x + 10 + PACT_CHAINS * 11 + 2, cy + 2.5, ready ? '#d9b8ff' : U.creamDim, uiFont(6), 'left');

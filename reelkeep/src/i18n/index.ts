@@ -30,7 +30,8 @@ function detect(): Lang {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(LANG_KEY) : null;
     if (ok(saved)) return saved;
   } catch { /* storage blocked */ }
-  if (typeof navigator !== 'undefined') {
+  // Node has a navigator too: only a real page (with a document) follows the browser language
+  if (typeof document !== 'undefined' && typeof navigator !== 'undefined') {
     for (const l of navigator.languages ?? [navigator.language]) {
       const p = (l || '').slice(0, 2).toLowerCase();
       if (ok(p)) return p;

@@ -262,6 +262,7 @@ export class Game {
   /** The run's nights: the three acts, plus the fourth on the final run. */
   nights(): NightDef[] {
     const c = this.reg.content;
+    if (this.options.demo) return c.nights.filter((n) => (n.act ?? 1) === 1);
     return this.options.final ? [...c.nights, ...(c.finalNights ?? [])] : c.nights;
   }
 
@@ -433,6 +434,7 @@ export class Game {
       case 'continueEndless':
         if (s.phase !== 'victory') return fail(T('Sonsuz mod sadece zaferden sonra açılır.'));
         if (s.lordSlain) return fail(T('Efendi düştü: hikâye bitti.'));
+        if (this.options.demo) return fail(T('Sonsuz mod tam sürümde.'));
         s.endless = true;
         this.beginDay();
         return OK;

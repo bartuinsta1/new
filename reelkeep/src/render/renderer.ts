@@ -41,6 +41,8 @@ const RARITY_NAME = { common: T('SIRADAN'), rare: T('NADİR'), legendary: T('EFS
 export { FONT };
 
 export interface UiState {
+  /** demo build: the closing "full game" card after the demo's victory screen */
+  demoEnd?: boolean;
   selected: number | null;
   hoverX: number;
   hoverY: number;
@@ -932,7 +934,9 @@ export class Renderer {
     const night = g.nightDef() ?? g.reg.content.nights[g.totalNights() - 1];
     const act = s.endless ? '∞' : ['I', T('II'), T('III'), T('IV')][(night?.act ?? 1) - 1] ?? '';
     const sc = g.scenario();
-    const title = `${s.phase === 'night' ? '☾' : '☀'} ${act} · ${night?.name ?? ''}${sc ? `  ⚔ ${sc.name}` : ''}`;
+    const total = g.totalNights();
+    const count = s.endless ? '' : ` · ${Math.min(s.night, total)}/${total}`;
+    const title = `${s.phase === 'night' ? '☾' : '☀'} ${act}${count} · ${night?.name ?? ''}${sc ? `  ⚔ ${sc.name}` : ''}`;
     x.font = font(8);
     const tw = Math.max(110, x.measureText(title).width + 30);
     ribbon(x, { x: W / 2 - tw / 2, y: 1, w: tw, h: 16 });
@@ -1264,7 +1268,8 @@ export class Renderer {
     }
     this.tooltip(ui);
     if (ui.paused) this.pauseScreen(ui); else shownFor('pause', false);
-    if (s.phase === 'victory' || s.phase === 'defeat') this.endScreen(ui); else shownFor('end', false);
+    if (ui.demoEnd && s.phase === 'victory') this.demoEnd(ui);
+    else if (s.phase === 'victory' || s.phase === 'defeat') this.endScreen(ui); else { shownFor('end', false); shownFor('demoEnd', false); }
   }
 
   private pauseScreen(ui: UiState) {
@@ -1388,7 +1393,10 @@ export class Renderer {
     if (t < 0.55) return;
     if (ui.endNote) shadowText(x, ui.endNote, W / 2, 177, U.gold, font(8), 'center');
     if (ui.inherit) this.inheritRow(ui);
-    if (win && s.lordSlain) {
+    if (win && this.game.options.demo) {
+      prompt(x, BTN_ENDLESS, T('Devam ▶'), inRect(BTN_ENDLESS, ui.hoverX, ui.hoverY), 'demo-next');
+      shadowText(x, T('ilk perde bitti · demo burada sona eriyor'), W / 2, 246, U.gold, font(7), 'center');
+    } else if (win && s.lordSlain) {
       prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, T('Sonu Gör'), ui.hoverY > 212, 'back');
       shadowText(x, T('hikâye burada biter · Kâbus seni bekliyor'), W / 2, 246, U.gold, font(7), 'center');
     } else if (win) {
@@ -1398,6 +1406,56 @@ export class Renderer {
       prompt(x, { x: W / 2 - 70, y: 214, w: 140, h: 18 }, T('Hanedana Dön'), ui.hoverY > 212, 'back');
       shadowText(x, T('varisin tahta çıksın'), W / 2, 246, U.creamDim, font(7), 'center');
     }
+  }
+
+  /** Demo build: what the full game holds, after the demo's victory. */
+  private demoEnd(ui: UiState) {
+    const x = this.ctx;
+    const s = this.game.state;
+    const c = this.game.reg.content;
+    const t = shownFor('demoEnd', true);
+    x.save();
+    x.fillStyle = 'rgba(11,8,12,0.97)'; x.fillRect(0, 0, W, H);
+    x.save(); x.translate(W / 2, 40); x.rotate(ui.time * 0.04);
+    for (let i = 0; i < 20; i++) { x.rotate((Math.PI * 2) / 20); x.fillStyle = i % 2 ? 'rgba(233,185,73,0.08)' : 'rgba(150,20,36,0.06)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(340, -24); x.lineTo(340, 24); x.closePath(); x.fill(); }
+    x.restore();
+    x.globalAlpha = easeOut(t / 0.4);
+    slideIn(x, t, 'top', 30, 0.45);
+    drawSprite(x, 'sym.crown', W / 2 - 11, 8, 22, 22);
+    flourishTitle(x, T('Demoyu Bitirdin!'), W / 2, 46, 18, U.gold);
+    shadowText(x, T('Yağmacı Baron düştü. Ama çark daha yeni dönmeye başladı...'), W / 2, 60, U.cream, font(7.5), 'center', W - 40);
+    x.restore();
+    x.save();
+    x.globalAlpha = easeOut((t - 0.3) / 0.35);
+    slideIn(x, t - 0.3, 'bottom', 30, 0.45);
+    const P = { x: W / 2 - 200, y: 74, w: 400, h: 118 };
+    panel(x, P, { title: T('TAM OYUNDA'), font: (n: number) => font(n), titleColor: U.gold });
+    const bosses = c.enemies.filter((e) => e.boss).length;
+    const rows: [string, string][] = [
+      ['sym.sword', T('{0} perde, {1} gece, {2} başkan', 4, c.nights.length + (c.finalNights?.length ?? 0), bosses)],
+      ['enemy.reel_lord', T('Final: Çarkın Efendisi ve dördüncü perde')],
+      ['sym.shield', T('{0} asker, {1} sınıf, kaynaşma kombinasyonları', c.units.length, c.classes?.length ?? 0)],
+      ['ui.skull', T('{0} düşman türü, Hücum geceleri ve Kâbus modu', c.enemies.length)],
+      ['relic.book', T('{0} rölik, {1} eşya, {2} kuşatma kuralı', c.relics.length, c.items?.length ?? 0, c.scenarios?.length ?? 0)],
+      ['sym.crown', T('{0} hükümdar ve kalıcı hanedan ilerlemesi', c.rulers?.length ?? 0)],
+    ];
+    rows.forEach(([spr, text], i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const rx = P.x + 16 + col * 192, ry = P.y + 16 + row * 34;
+      diamond(x, rx + 11, ry + 11, 12, U.slot, U.line, 1);
+      drawSprite(x, spr, rx + 3, ry + 3, 16, 16);
+      const lines = breakLines(text, 150, (q) => { x.font = font(7); return x.measureText(q).width; }).slice(0, 2);
+      lines.forEach((l, k) => shadowText(x, l, rx + 28, ry + 10 + k * 9 - (lines.length - 1) * 4, U.cream, font(7)));
+    });
+    x.restore();
+    if (t < 0.6) return;
+    shadowText(x, T('Bu sefer: {0} düşman · {1} çevirme · {2} birleşme', s.stats.kills, s.stats.spins, s.stats.merges), W / 2, 212, U.creamDim, font(7), 'center');
+    const r = { x: W / 2 - 70, y: 222, w: 140, h: 18 };
+    prompt(x, r, T('Hanedana Dön'), inRect(r, ui.hoverX, ui.hoverY), 'demo-home');
+    const pulse = 0.75 + 0.25 * Math.sin(ui.time * 3);
+    x.save(); x.globalAlpha = pulse;
+    shadowText(x, T('Beğendiysen istek listene ekle · oynadığın için teşekkürler!'), W / 2, 256, U.gold, font(7.5), 'center', W - 30);
+    x.restore();
   }
 
   /** Displayed "chip" per bar key: drains toward the real value a beat after each hit. */

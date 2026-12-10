@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sim": "vitest run tests/sim.test.ts --reporter=verbose",
-    "build:single": "npm run build && node scripts/build-single.mjs"
+    "build:single": "npm run build && node scripts/build-single.mjs",
+    "build:demo": "VITE_DEMO=1 npm run build && VITE_DEMO=1 node scripts/build-single.mjs"
   },
   "devDependencies": {
     "@types/three": "0.186.0",

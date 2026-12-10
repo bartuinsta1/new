@@ -1,6 +1,7 @@
 // Packs the web build into ONE self-contained HTML file (script, styles and
 // fonts inlined) for sharing the prototype as a single page.
 // Usage: npm run build:single  →  dist-single/reelkeep.html
+//        npm run build:demo    →  dist-single/reelkeep-demo.html (first act only)
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -20,7 +21,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Reelkeep Prototip</title>
+<title>${process.env.VITE_DEMO === '1' ? 'Reelkeep Demo' : 'Reelkeep Prototip'}</title>
 <style>
 ${css}
 :root{color-scheme:dark}
@@ -39,5 +40,6 @@ ${js}
 </html>
 `;
 mkdirSync('dist-single', { recursive: true });
-writeFileSync('dist-single/reelkeep.html', html);
-console.log(`dist-single/reelkeep.html (${(html.length / 1024).toFixed(0)} KB)`);
+const out = `dist-single/${process.env.VITE_DEMO === '1' ? 'reelkeep-demo' : 'reelkeep'}.html`;
+writeFileSync(out, html);
+console.log(`${out} (${(html.length / 1024).toFixed(0)} KB)`);

@@ -66,6 +66,8 @@ export interface RunOptions {
   final?: boolean;
   /** the first run: rigged opening spins for the tutorial */
   tutorial?: boolean;
+  /** demo build: the run is the first act only (no final, no endless) */
+  demo?: boolean;
 }
 
 export const DYNASTY_RULES = {

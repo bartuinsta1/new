@@ -22,6 +22,8 @@ import {
 import { Renderer, type UiState } from './render/renderer';
 import { HintTracker } from './render/hints';
 import { Tutorial } from './render/tutorial';
+import { Guide } from './render/guide';
+import { DEMO } from './app/demo';
 import { CHAIN_CARDS, Intro, type Card } from './render/intro';
 import { drawTitle, type TitleView } from './render/title';
 import { HowTo } from './render/howto';
@@ -73,6 +75,12 @@ const settings = loadSettings();
 ui.speed = settings.speed;
 ui.quality = settings.quality;
 world?.setQuality(settings.quality === 'low');
+// a guide card that was read retires the matching one-line hint
+const guide = new Guide(new Set(load<string[]>(KEYS.guide, [])), (seen) => {
+  save(KEYS.guide, seen);
+  for (const id of seen) hints.seen.add(id);
+  save(KEYS.hints, [...hints.seen]);
+});
 const hints = new HintTracker(new Set(load<string[]>(KEYS.hints, [])));
 const sfx = new Sfx(settings.volume);
 let tutorial = new Tutorial(true, () => {});
@@ -169,6 +177,7 @@ function toTitleNow() {
   screen = 'title';
   if (story.length) { intro = new Intro(story); story = []; screen = 'intro'; }
   paused = false;
+  ui.demoEnd = false;
   title.message = '';
   title.canResume = !!savedRun();
 }
@@ -222,7 +231,7 @@ function resumeRunNow() {
 function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'debug') {
   // a new player's first run is the tutorial: its opening spins are rigged
   const first = !report && !tutorialDone() && !params.get('seed');
-  game = report ? Game.replay(report) : new Game(seed, DEFAULT_CONTENT, { ...runOptions(title.dynasty, title.heirloom), ...(first ? { tutorial: true } : {}) });
+  game = report ? Game.replay(report) : new Game(seed, DEFAULT_CONTENT, { ...runOptions(title.dynasty, title.heirloom), ...(first ? { tutorial: true } : {}), ...(DEMO ? { demo: true, final: false } : {}) });
   credited = 0;
   savedLogLength = game.log.length;
   ui.endNote = '';
@@ -331,6 +340,7 @@ function titleClick(px: number, py: number) {
   const d = title.dynasty;
   const relics = DEFAULT_CONTENT.relics;
   if (inRect(PACT_ROW, px, py)) {
+    if (DEMO) return void (title.message = T('Final seferi ve Çarkın Efendisi tam sürümde.'));
     if (d.chains < PACT_CHAINS) return void (title.message = T('Sözleşmenin {0} zinciri daha kırılmalı: her zafer birini kırar.', PACT_CHAINS - d.chains));
     title.dynasty = { ...d, final: !d.final };
     saveDynasty();
@@ -419,8 +429,11 @@ canvas.addEventListener('click', (e) => {
   if (screen === 'title') return titleClick(p.x, p.y);
   if (paused) return pauseClick(p.x, p.y);
   if (tutorial.click(p.x, p.y, game)) return;
+  if (guide.click()) return;
   const s = game.state;
   if (inRect(BTN_PAUSE, p.x, p.y) && s.phase !== 'victory' && s.phase !== 'defeat') return void (paused = true, ui.confirmAbandon = false);
+  // demo: the victory screen leads on to the demo's closing card, then home
+  if (s.phase === 'victory' && game.options.demo) return void (ui.demoEnd ? toTitle() : (ui.demoEnd = true));
   if (s.phase === 'victory' && inRect(BTN_ENDLESS, p.x, p.y)) return void game.dispatch({ type: 'continueEndless' });
   if ((s.phase === 'victory' || s.phase === 'defeat') && ui.inherit && !ui.inherit.done) {
     const j = ui.inherit.offers.findIndex((_, k) => inRect(inheritRect(k), p.x, p.y));
@@ -584,10 +597,12 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (!paused && tutorial.key(e.key)) { e.preventDefault(); return; }
+  if (!paused && guide.key(e.key)) { e.preventDefault(); return; }
   if (paused) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === ' ') { e.preventDefault(); paused = false; }
     return;
   }
+  if (game.state.phase === 'victory' && game.options.demo && !ui.demoEnd && (e.key === 'Enter' || e.key === ' ')) return void (ui.demoEnd = true);
   if ((game.state.phase === 'victory' || game.state.phase === 'defeat') && (e.key === 'Enter' || e.key === 'Escape')) return toTitle();
   if (e.key === ' ') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
   else if (e.key === 'Enter') game.dispatch({ type: 'startNight' });
@@ -675,9 +690,10 @@ function frame(now: number) {
   }
   tutorial.forgeOpen = ui.forgeOpen;
   tutorial.update(dt, game, fx.reel.busy());
+  guide.update(dt, game, tutorial.active || paused || howto.open || fx.reel.busy() || !!replayParam);
   // the camera pulls back a little more each night (eased, so dawn reveals it)
   sceneZoom.s += (zoomForNight(game.state.night) - sceneZoom.s) * Math.min(1, dt * 0.8);
-  if (game.state.phase === 'night' && !paused && !howto.open && !tutorial.modal) {
+  if (game.state.phase === 'night' && !paused && !howto.open && !tutorial.modal && !guide.modal) {
     acc += dt * ui.speed * TICKS_PER_SECOND;
     const ticks = Math.floor(acc);
     if (ticks > 0) {
@@ -696,6 +712,7 @@ function frame(now: number) {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   renderer.draw(ui);
   if (!paused) tutorial.draw(ctx, game, ui.time);
+  if (!paused) guide.draw(ctx, ui.hoverX, ui.hoverY, ui.time);
   howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
   drawWipe(ctx);
   requestAnimationFrame(frame);
