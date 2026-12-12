@@ -1032,7 +1032,7 @@ export class Renderer {
       flourishTitle(x, T('{0} kapısı', name), W / 2, 40, 7, U.cream);
       meter(x, { x: W / 2 - 80, y: 44, w: 160, h: 4 }, s.assault.fortHp / s.assault.fortMax, U.gold);
       const secs = Math.ceil(s.assault.ticksLeft / 10);
-      shadowText(x, `${secs} sn`, W / 2 + 86, 48, secs <= 15 ? U.redHi : U.creamDim, font(6));
+      shadowText(x, T('{0} sn', secs), W / 2 + 86, 48, secs <= 15 ? U.redHi : U.creamDim, font(6));
       const a = s.assault;
       if (a.waves) {
         const next = a.nextWaveTick !== undefined && a.fortHp > 0 ? Math.max(0, Math.ceil((a.nextWaveTick - s.tick) / 10)) : null;
