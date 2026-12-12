@@ -158,11 +158,17 @@ export class Fx {
     bus.on('relicGained', (e) => this.flashScreen('#c9a227', T('{0} kazanıldı.', game.reg.relic(e.relic).name)));
     bus.on('edictUsed', (e) => {
       const ed = game.reg.edict(e.edict);
-      this.flashScreen(ed.effect.type === 'oil' ? '#c94a3a' : '#f2d45c', T('FERMAN: {0}!', ed.name));
-      if (ed.effect.type === 'oil') this.shake = 0.3;
+      const hard = ed.effect.type === 'oil' || ed.effect.type === 'volley' || ed.effect.type === 'ram';
+      this.flashScreen(hard ? '#c94a3a' : '#f2d45c', T('FERMAN: {0}!', ed.name));
+      if (hard) this.shake = 0.3;
     });
     bus.on('commandRejected', (e) => this.say(e.error));
     bus.on('assaultStarted', () => this.flashScreen('#c9a227', `${game.nightDef()?.name ?? T('Hücum')}!`));
+    bus.on('assaultWave', (e) => {
+      if (e.wave === 1) return; // the first one comes out with the march's own banner
+      this.text(240, 62, T('DALGA {0}/{1} · {2} savunucu', e.wave, e.waves, e.count), '#ff9a4a', 1.6);
+    });
+    bus.on('assaultWaveBroken', (e) => this.text(240, 74, T('Dalga {0} kırıldı! +1 altın', e.wave), '#f2d45c', 1.4));
     bus.on('fortSpoils', () => this.say(T('Lordun hazine odası açıldı: bir rölik seç.')));
     bus.on('fortFallen', (e) => this.flashScreen('#f2d45c', T('Karakol düştü! Hazine +{0} altın', e.treasury)));
     bus.on('assaultFailed', (e) => this.flashScreen('#c94a3a', e.captured.length ? T('Geri çekildik. {0} asker esir düştü.', e.captured.length) : T('Geri çekildik.')));

@@ -22,7 +22,7 @@ export function createRegistry(content: Content): Registry {
   const units = new Map(content.units.map((u) => [u.id, u]));
   const enemies = new Map(content.enemies.map((e) => [e.id, e]));
   const relics = new Map(content.relics.map((r) => [r.id, r]));
-  const edicts = new Map(content.edicts.map((e) => [e.id, e]));
+  const edicts = new Map([...content.edicts, ...(content.assaultEdicts ?? [])].map((e) => [e.id, e]));
   const items = new Map(content.items.map((i) => [i.id, i]));
   const get = <T>(m: Map<string, T>, kind: string, id: string): T => {
     const v = m.get(id);
@@ -96,7 +96,7 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
     if (n.assault && !(n.assault.fortHp > 0)) errs.push(`night "${n.id}" fort needs a gate`);
   }
   dup('relic', c.relics.map((r) => r.id));
-  dup('edict', c.edicts.map((e) => e.id));
+  dup('edict', [...c.edicts, ...(c.assaultEdicts ?? [])].map((e) => e.id));
   for (const r of c.relics) {
     if (spriteKeys && !spriteKeys.has(r.sprite)) errs.push(`relic "${r.id}" → missing sprite "${r.sprite}"`);
     if (!r.effects.length) errs.push(`relic "${r.id}" has no effects`);
@@ -114,8 +114,9 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
     }
   }
   if (c.edicts.length === 0) errs.push('no edicts defined');
-  for (const e of c.edicts) {
+  for (const e of [...c.edicts, ...(c.assaultEdicts ?? [])]) {
     if (spriteKeys && !spriteKeys.has(e.sprite)) errs.push(`edict "${e.id}" → missing sprite "${e.sprite}"`);
+    if (e.assault && !(c.assaultEdicts ?? []).some((a) => a.id === e.assault)) errs.push(`edict "${e.id}" → missing assault edict "${e.assault}"`);
   }
   const b = c.balance;
   for (const [sym, n] of Object.entries(b.startingPool)) {

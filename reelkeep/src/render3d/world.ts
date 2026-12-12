@@ -20,7 +20,7 @@ import {
 import type { Game } from '../core/game';
 import type { UnitInstance, ZoneId } from '../core/types';
 import { ZONES } from '../core/types';
-import { GLOW_EYES, MOODS, rigFor, type Mood, type PartTex, type Rig } from '../render/art';
+import { GLOW_EYES, MOODS, rigFor, unitLook, type Mood, type PartTex, type Rig } from '../render/art';
 import type { Fx } from '../render/fx';
 import { FORT_X, marchZ } from '../core/assault';
 
@@ -1299,6 +1299,24 @@ export class World3D {
   }
   private campFire?: Flame;
 
+  /**
+   * A new run (an heir, a resumed save) must never inherit the last run's scene: the camp, a falling
+   * fort or a half-finished travel would otherwise leave the castle packed away for good.
+   */
+  private resetScene() {
+    const s = this.game.state;
+    this.fortFall = -1;
+    this.fortKick = 0;
+    if (this.fort) { this.fort.position.set(0, 0, 0); this.fort.rotation.z = 0; }
+    const camp = !!s.assault;
+    this.atCamp = camp;
+    this.home.visible = !camp;
+    if (this.camp) this.camp.visible = camp;
+    this.travel = 0;
+    this.travelDir = 0;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
   /** Swap home and camp behind a quick dip to dark when a Hücum begins or ends. */
   private updateCamp(dt: number) {
     const s = this.game.state;
@@ -1318,6 +1336,8 @@ export class World3D {
       if (this.travel <= 0) this.travelDir = 0;
     }
     if (this.campFire && this.atCamp) this.vfx.flicker(this.campFire, this.now);
+    // safety net: outside a Hücum night the castle is home, whatever happened before
+    if (!want && this.travelDir === 0 && (this.atCamp || !this.home.visible)) { this.atCamp = false; this.home.visible = true; if (this.camp) this.camp.visible = false; }
   }
 
   /** The fort the army storms on Hücum nights: a timber palisade facing the camera, two watchtowers and a gatehouse on the road. */
@@ -1409,7 +1429,7 @@ export class World3D {
       const t = Math.min(1, this.fortFall / 1.2);
       f.position.set(shake, -t * t * 30, 0);
       f.rotation.z = -t * 0.15;
-      if (this.fortFall > 3 && s.phase === 'day') { this.fortFall = -1; f.position.set(0, 0, 0); f.rotation.z = 0; }
+      if (this.fortFall > 3 && !s.assault) { this.fortFall = -1; f.position.set(0, 0, 0); f.rotation.z = 0; }
     } else { f.position.set(shake, 0, 0); f.rotation.z = 0; }
     const door = (theme ?? f).getObjectByName('fortDoor');
     if (door && s.assault) door.scale.y = 0.4 + 0.6 * (s.assault.fortHp / s.assault.fortMax);
@@ -1639,6 +1659,7 @@ export class World3D {
     };
     this.game = game;
     this.fx = fx;
+    this.resetScene();
     const bus = game.bus;
     const on = <T extends Parameters<typeof bus.on>[0]>(t: T, f: Parameters<typeof bus.on<T>>[1]) => this.unsub.push(bus.on(t, f));
 
@@ -2432,7 +2453,7 @@ export class World3D {
         if (!r) return;
         const id = `u${u.uid}`;
         let a = this.actors.get(id);
-        const key = g.reg.unit(u.def).sprite;
+        const key = unitLook(g.reg.unit(u.def).sprite, u.combo);
         if (a && a.rig.key !== key) { this.removeActor(a); this.actors.delete(id); a = undefined; }
         if (!a) {
           a = this.makeActor(id, key, -1, false);

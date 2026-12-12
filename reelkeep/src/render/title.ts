@@ -170,7 +170,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   entry(x, tm.howto, T('Nasıl Oynanır · H'), p, true, 'howto');
   entry(x, tm.treasury, tmax ? T('Hazine {0}/{1}', d.treasury, DYNASTY_RULES.treasuryMax) : T('Hazine +{0} altın · {1} şan', DYNASTY_RULES.treasuryGold, tc), p, !tmax && d.glory >= tc, 'treasury');
 
-  // ---- language chip (top right): click or L cycles the five languages
+  // ---- language chip (top right): click or L opens the language menu
   {
     const r = TITLE_LANG, hov = inRect(r, p.hoverX, p.hoverY);
     x.save();
@@ -178,7 +178,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     x.strokeStyle = hov ? U.gold : 'rgba(233,215,180,0.35)'; x.lineWidth = 1;
     x.beginPath(); x.roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 3); x.fill(); x.stroke();
     x.restore();
-    shadowText(x, `◐ ${LANGS.find((l) => l.id === lang)!.name} · L`, r.x + r.w / 2, r.y + 10, hov ? U.gold : U.cream, uiFont(7), 'center');
+    shadowText(x, `◐ ${LANGS.find((l) => l.id === lang)!.name} ▾`, r.x + r.w / 2, r.y + 10, hov ? U.gold : U.cream, uiFont(7), 'center');
   }
 
   // ---- right: dynasty panel + vault

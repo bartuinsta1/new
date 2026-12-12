@@ -54,6 +54,8 @@ export type GameEvent =
   | { type: 'unitRevived'; uid: number }
   | { type: 'assaultStarted'; fortHp: number }
   | { type: 'fortHit'; uid: number; damage: number; fortHp: number }
+  | { type: 'assaultWave'; wave: number; waves: number; count: number }
+  | { type: 'assaultWaveBroken'; wave: number }
   | { type: 'fortFallen'; treasury: number }
   | { type: 'fortSpoils'; grade: number }
   | { type: 'formationSet'; formation: Formation }

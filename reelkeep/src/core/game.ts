@@ -11,14 +11,14 @@ import { TUTORIAL_KOR, TUTORIAL_RIG } from './data/tutorial';
 import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
 import { EventBus, type GameEvent } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers } from './forge';
-import { setupAssault, stepAssault } from './assault';
+import { assaultWaves, setupAssault, stepAssault } from './assault';
 import { cascade, COLS, coinPay, countGrid, findWins, ROWS, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
 import { createRegistry, type Registry } from './registry';
 import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
-import type { AbsorbMode, Command, CommandResult, Content, Formation, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
+import type { AbsorbMode, Command, CommandResult, Content, EdictDef, Formation, NightDef, RelicEffect, PendingSpawn, RulerDef, RunState, ScenarioDef, Slot, UnitInstance } from './types';
 import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf, comboFor } from './units';
 import { T } from '../i18n/index';
@@ -1084,7 +1084,8 @@ export class Game {
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);
-    s.pending = pending;
+    // a Hücum night: the fort answers with reinforcement waves instead of the night's groups
+    s.pending = night.assault ? assaultWaves(night, hpMult, atkMult) : pending;
     s.enemies = [];
     for (const u of s.units) u.revived = undefined;
     s.graves = [];
@@ -1339,9 +1340,17 @@ export class Game {
     return 2 + 2 * (this.state.edictChanges ?? 0);
   }
 
-  private useEdict(): void {
+  /** The edict as it reads tonight: on a Hücum night the marching counterpart of the day's edict. */
+  edictDef(): EdictDef {
     const s = this.state;
     const def = this.reg.edict(s.edict);
+    const march = s.assault || (s.phase === 'day' && this.nightDef()?.assault);
+    return march && def.assault ? this.reg.edict(def.assault) : def;
+  }
+
+  private useEdict(): void {
+    const s = this.state;
+    const def = this.edictDef();
     const e = def.effect;
     s.edictUsed = true;
     this.bus.emit({ type: 'edictUsed', edict: def.id });
@@ -1354,6 +1363,16 @@ export class Game {
         if (en.hp > 0 && gx - en.x <= e.reach && en.x <= this.balance.zoneX.courtyard) en.hp -= e.damage;
       }
       collectDead(s, this.reg, this.bus);
+    } else if (e.type === 'volley') {
+      for (const en of s.enemies) if (en.hp > 0) en.hp -= e.damage;
+      collectDead(s, this.reg, this.bus);
+    } else if (e.type === 'ram') {
+      const a = s.assault;
+      if (a) {
+        const dmg = Math.round(a.fortMax * e.fraction);
+        a.fortHp = Math.max(0, a.fortHp - dmg);
+        this.bus.emit({ type: 'fortHit', uid: -1, damage: dmg, fortHp: a.fortHp });
+      }
     } else {
       const max = this.gateMax();
       s.gateHp = Math.min(max, s.gateHp + Math.round(max * e.fraction));

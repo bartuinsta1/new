@@ -13,11 +13,11 @@ import zh from './zh.json';
 
 export type Lang = 'tr' | 'en' | 'de' | 'ja' | 'zh';
 export const LANGS: { id: Lang; name: string }[] = [
-  { id: 'tr', name: 'Türkçe' },
   { id: 'en', name: 'English' },
+  { id: 'zh', name: '简体中文' },
+  { id: 'tr', name: 'Türkçe' },
   { id: 'de', name: 'Deutsch' },
   { id: 'ja', name: '日本語' },
-  { id: 'zh', name: '简体中文' },
 ];
 const DICTS: Record<Lang, Record<string, string> | null> = { tr: null, en, de, ja, zh };
 export const LANG_KEY = 'reelkeep.lang';
@@ -30,14 +30,8 @@ function detect(): Lang {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(LANG_KEY) : null;
     if (ok(saved)) return saved;
   } catch { /* storage blocked */ }
-  // Node has a navigator too: only a real page (with a document) follows the browser language
-  if (typeof document !== 'undefined' && typeof navigator !== 'undefined') {
-    for (const l of navigator.languages ?? [navigator.language]) {
-      const p = (l || '').slice(0, 2).toLowerCase();
-      if (ok(p)) return p;
-    }
-    return 'en';
-  }
+  // a real page starts in English until the player picks another language from the menu
+  if (typeof document !== 'undefined') return 'en';
   return 'tr'; // tests and tools
 }
 

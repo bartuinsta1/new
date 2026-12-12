@@ -421,7 +421,9 @@ export type OddOption = { unit: UnitId } | { relic: RelicId };
 export type EdictEffect =
   | { type: 'rally'; atk: number; seconds: number } // full heal + atk buff
   | { type: 'oil'; damage: number; reach: number } // damage every enemy within `reach` px of the gate
-  | { type: 'repair'; fraction: number }; // restore gate hp (also rebuilds a broken gate)
+  | { type: 'repair'; fraction: number } // restore gate hp (also rebuilds a broken gate)
+  | { type: 'volley'; damage: number } // Hücum: damage every living fort defender
+  | { type: 'ram'; fraction: number }; // Hücum: the fort's gate loses this share of its max hp
 
 export interface EdictDef {
   id: EdictId;
@@ -429,6 +431,8 @@ export interface EdictDef {
   desc: string;
   effect: EdictEffect;
   sprite: SpriteKey;
+  /** what this edict becomes on a Hücum night (an id in content.assaultEdicts) */
+  assault?: EdictId;
 }
 
 /** A siege scenario: chosen at the start of an act; a goal, a rule and a reward. */
@@ -482,6 +486,8 @@ export interface Content {
   relics: RelicDef[];
   oddPairs: OddPairDef[];
   edicts: EdictDef[];
+  /** edicts read while storming a fort: each defence edict names its counterpart */
+  assaultEdicts?: EdictDef[];
   items: ItemDef[];
   traits?: TraitDef[];
   /** Kor tezgâhı: army-wide gear bought with Kor, levelled by buying again */
@@ -531,6 +537,8 @@ export interface UnitInstance {
 }
 
 export interface EnemyInstance {
+  /** Hücum: the reinforcement wave it came out with */
+  wave?: number;
   eid: number;
   /** Demir Yürüyüş: the first wound already glanced off */
   dented?: boolean;
@@ -565,6 +573,8 @@ export interface PendingSpawn {
   hpMult: number;
   /** how hard it hits, against its base attack */
   atkMult?: number;
+  /** Hücum: which reinforcement wave this defender belongs to (1-based) */
+  wave?: number;
 }
 
 export interface ForgeOffer {
@@ -686,7 +696,7 @@ export interface RunState {
   nextUid: number;
   stats: RunStats;
   /** Hücum in progress: the fort's gate and the time left */
-  assault?: { fortHp: number; fortMax: number; ticksLeft: number } | null;
+  assault?: { fortHp: number; fortMax: number; ticksLeft: number; wave?: number; waves?: number; nextWaveTick?: number } | null;
   /** How the army marches on a Hücum (chosen by day; kept between forts). */
   formation?: Formation;
   /** A fallen fort's treasury holds a relic: offered at the next dawn (grade). */

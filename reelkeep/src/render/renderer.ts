@@ -11,7 +11,7 @@ import { enemyInfo, nightPreview, newcomers, sortPreview, symbolInfo, unitInfo, 
 import { gildBlocker, poolSize, removeBlocker } from '../core/forge';
 import { button as drawButton, label as drawLabel, sprite as drawSprite, wrap as drawWrap, type ButtonOpts } from './draw';
 import { glyph } from './glyphs';
-import { icon, portrait } from './art';
+import { icon, portrait, unitLook } from './art';
 import type { FloatText, Fx } from './fx';
 import {
   pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, REEL, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, gearCardRect, BTN_KOR_REROLL, formationRect,
@@ -67,6 +67,8 @@ export interface UiState {
   absorb?: { from: number; into: number } | null;
   /** Emdir pressed: the next unit clicked is given up into the selected one */
   absorbPick?: boolean;
+  /** language drop-down open (title chip or pause menu) */
+  langMenu?: 'title' | 'pause' | null;
   quality?: 'high' | 'low';
 }
 
@@ -267,7 +269,7 @@ export class Renderer {
       const bob = Math.sin(ui.time * 2.4 + u.uid) * 0.8;
       x.save();
       x.imageSmoothingEnabled = true;
-      x.drawImage(portrait(def.sprite), px + 6 - bw / 2, py + 33 - bh + bob, bw, bh);
+      x.drawImage(portrait(unitLook(def.sprite, u.combo)), px + 6 - bw / 2, py + 33 - bh + bob, bw, bh);
       x.restore();
     } else if (!this.world3d || u.slot === 'bench') {
       const w = Math.round(spr.width * k), h = Math.round(spr.height * k);
@@ -386,7 +388,7 @@ export class Renderer {
     if (day && this.game.nightDef()?.assault) this.button(BTN_NIGHT, T('HÜCUMA ÇIK'), !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.r!, 9, { icon: 'moon', sub: T('{0} · Enter', FORMATION_DEFS[s.formation ?? 'wall'].name) });
     else if (day) this.button(BTN_NIGHT, T('GECEYİ BAŞLAT'), !s.relicChoices.length && !s.storm && !s.oddChoice && !s.treasure, ui, C.p!, 9, { icon: 'moon', sub: T('savaşa hazırsan · Enter') });
     else {
-      const edict = this.game.reg.edict(s.edict);
+      const edict = this.game.edictDef();
       this.button(BTN_NIGHT, s.edictUsed ? T('FERMAN OKUNDU') : T('FERMAN: {0}', edict.name), s.phase === 'night' && !s.edictUsed, ui, C.g!, 8, { icon: 'scroll', sub: s.edictUsed ? T('yarın gece yine') : T('gecede bir kez · F') });
     }
     this.button(BTN_SPEED, T('HIZ ×{0}', ui.speed), true, ui, C.p!, 8, { icon: 'speed' });
@@ -963,7 +965,7 @@ export class Renderer {
     shadowText(x, title, W / 2, 12, s.endless ? U.gold : U.cream, font(8), 'center');
 
     // edict ribbon + pause (top right), relics underneath
-    const ed = g.reg.edict(s.edict);
+    const ed = g.edictDef();
     const er = EDICT_RIBBON;
     const dayEd = s.phase === 'day';
     ribbon(x, er);
@@ -1031,6 +1033,12 @@ export class Renderer {
       meter(x, { x: W / 2 - 80, y: 44, w: 160, h: 4 }, s.assault.fortHp / s.assault.fortMax, U.gold);
       const secs = Math.ceil(s.assault.ticksLeft / 10);
       shadowText(x, `${secs} sn`, W / 2 + 86, 48, secs <= 15 ? U.redHi : U.creamDim, font(6));
+      const a = s.assault;
+      if (a.waves) {
+        const next = a.nextWaveTick !== undefined && a.fortHp > 0 ? Math.max(0, Math.ceil((a.nextWaveTick - s.tick) / 10)) : null;
+        const label = next !== null ? T('Dalga {0}/{1} · sonraki {2} sn', a.wave ?? 0, a.waves, next) : T('Dalga {0}/{1}', a.wave ?? 0, a.waves);
+        shadowText(x, label, W / 2, 56, next !== null && next <= 3 ? U.redHi : U.creamDim, font(6), 'center');
+      }
     }
 
     // boss bar (bottom centre of the scene)
@@ -1146,7 +1154,7 @@ export class Renderer {
     const tips: [Rect, Info['title'], string[], Info['color']?][] = [
       [BTN_SPIN, T('Çevir (Boşluk)'), [T('{0} altın öde, semboller düşsün.', g.spinCost()), T('Her yerde {0}+ aynı asker (nadirlerde 7) asker çağırır;', g.balance.winCount), T('kazananlar patlar, yenileri düşer. Rün alametini katlar.'), T('{0}+ taç: Lanet Fırtınası, bedava çevirmeler.', g.balance.stormCrowns)]],
       [BTN_DIE, T('Kader Zarı (Z)'), [T('Hükümdarın zarı: günde bir kez, bedava.'), T('Çıkan sembol sonraki çevirmede ızgaraya 4 kez'), T('mühürlenir; kazanmaya çok yaklaştırır.'), T('Yüzler: {0}.', faces), T('Zar varisten varise geçer: ölürken bir yüzünü kazırsın.')], 'gold'],
-      [BTN_NIGHT, day ? T('Geceyi Başlat (Enter)') : T('Ferman (F)'), day ? [T('Düşmanlar yoldan gelir; birimlerin kendi savaşır.'), T('Hazır değilsen önce çevir ve yerleştir.')] : [g.reg.edict(s.edict).desc, T('Her gece yalnız bir kez okunur.')], day ? 'red' : 'gold'],
+      [BTN_NIGHT, day ? T('Geceyi Başlat (Enter)') : T('Ferman (F)'), day ? [T('Düşmanlar yoldan gelir; birimlerin kendi savaşır.'), T('Hazır değilsen önce çevir ve yerleştir.')] : [g.edictDef().desc, T('Her gece yalnız bir kez okunur.')], day ? 'red' : 'gold'],
       [BTN_SPEED, T('Savaş Hızı'), [T('Gecenin akış hızı: ×1 → ×2 → ×4.')]],
       [BTN_SELL, T('Sat (S)'), [T('Seçili birimi altına çevirir.'), T('Önce bir birime tıkla. Sağ tık da satar.')]],
       [BTN_FORGE, T('Pazar (D)'), [T('Askerlerine eşya al: zırh, bileği taşı, muska…'), T('Çark sekmesi: sembol al, sök, varakla.'), T('Bir askeri seçip açarsan eşya ona takılır.')]],
@@ -1205,7 +1213,7 @@ export class Renderer {
         panel(x, r);
         socket(x, r.x + 22, r.y + 24, 14, 1);
         x.save(); x.imageSmoothingEnabled = true;
-        x.drawImage(portrait(def.sprite), r.x + 10, r.y + 8, 24, 28);
+        x.drawImage(portrait(unitLook(def.sprite, u.combo)), r.x + 10, r.y + 8, 24, 28);
         x.restore();
         const rk = rankOf(u);
         rankFrame(x, r.x + 9, r.y + 8, 26, 30, rk, ui.time);

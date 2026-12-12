@@ -31,7 +31,8 @@ import { setUiClock } from './render/ui';
 import { drawWipe, inkWipe, notePress, shownFor, wiping } from './render/motion';
 import { World3D } from './render3d/world';
 import { rulerLook } from './render/art';
-import { T, LANGS, lang, chooseLang } from './i18n/index';
+import { T, LANGS, lang, chooseLang, type Lang } from './i18n/index';
+import { drawLangMenu, langAt } from './render/langmenu';
 
 // canvas text does not trigger @font-face loading by itself on every browser
 void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
@@ -385,7 +386,7 @@ function titleClick(px: number, py: number) {
     return void (title.message = T('{0}: düşman canı ×{1}, şan ×{2}', df.name, df.hp, df.glory));
   }
   if (inRect(tm.howto, px, py)) return void howto.show();
-  if (inRect(TITLE_LANG, px, py)) return void switchLanguage();
+  if (inRect(TITLE_LANG, px, py)) return void (ui.langMenu = 'title');
   if (inRect(tm.treasury, px, py)) return buy(upgradeTreasury(d), T('Hazine büyüdü: her hükümdar daha zengin başlar.'));
   if (tm.resume && inRect(tm.resume, px, py)) return resumeRun();
   if (inRect(tm.start, px, py)) {
@@ -397,10 +398,11 @@ function titleClick(px: number, py: number) {
   }
 }
 
-/** Next language; the page reloads because content tables are translated when they load. */
-function switchLanguage() {
-  const i = LANGS.findIndex((l) => l.id === lang);
-  chooseLang(LANGS[(i + 1) % LANGS.length]!.id);
+/** Pick a language; the page reloads because content tables are translated when they load. */
+function switchLanguage(to: Lang) {
+  ui.langMenu = null;
+  if (to === lang) return;
+  chooseLang(to);
   if (screen === 'game' && game.state.phase !== 'victory' && game.state.phase !== 'defeat') saveRun();
   location.reload();
 }
@@ -412,7 +414,7 @@ function pauseClick(px: number, py: number) {
   else if (item === 'volume') cycleVolume();
   else if (item === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; saveSettings(); }
   else if (item === 'quality') { ui.quality = ui.quality === 'low' ? 'high' : 'low'; world?.setQuality(ui.quality === 'low'); saveSettings(); }
-  else if (item === 'language') switchLanguage();
+  else if (item === 'language') ui.langMenu = 'pause';
   else if (item === 'title') toTitle();
   else if (item === 'abandon') {
     if (!ui.confirmAbandon) return void (ui.confirmAbandon = true);
@@ -424,6 +426,12 @@ function pauseClick(px: number, py: number) {
 canvas.addEventListener('click', (e) => {
   const p = toLogical(e);
   if (wiping()) return;
+  if (ui.langMenu) {
+    const l = langAt(ui.langMenu, p.x, p.y);
+    if (l) return switchLanguage(l);
+    ui.langMenu = null;
+    return;
+  }
   if (howto.click(p.x, p.y)) return;
   if (screen === 'intro') return void intro.skip();
   if (screen === 'title') return titleClick(p.x, p.y);
@@ -591,7 +599,16 @@ addEventListener('keydown', (e) => {
   if (howto.key(e.key)) { e.preventDefault(); return; }
   if ((e.key === 'h' || e.key === 'H') && screen !== 'intro') return void howto.show();
   if (screen === 'intro') return void intro.skip();
-  if (screen === 'title' && (e.key === 'l' || e.key === 'L')) return void switchLanguage();
+  if (ui.langMenu) {
+    if (e.key === 'Escape') ui.langMenu = null;
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const i = LANGS.findIndex((l) => l.id === lang);
+      const n = LANGS[(i + (e.key === 'ArrowDown' ? 1 : LANGS.length - 1)) % LANGS.length]!.id;
+      switchLanguage(n);
+    }
+    return void e.preventDefault();
+  }
+  if (screen === 'title' && (e.key === 'l' || e.key === 'L')) return void (ui.langMenu = 'title');
   if (screen === 'title') {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (title.canResume) resumeRun(); else startRun(); }
     return;
@@ -672,6 +689,7 @@ function frame(now: number) {
     ctx.setTransform(k0, 0, 0, k0, 0, 0);
     drawTitle(ctx, DEFAULT_CONTENT, title, ui, !!world);
     howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
+    if (ui.langMenu) drawLangMenu(ctx, ui.langMenu, ui.hoverX, ui.hoverY);
     drawWipe(ctx);
     return void requestAnimationFrame(frame);
   }
@@ -714,6 +732,8 @@ function frame(now: number) {
   if (!paused) tutorial.draw(ctx, game, ui.time);
   if (!paused) guide.draw(ctx, ui.hoverX, ui.hoverY, ui.time);
   howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
+  if (ui.langMenu && paused) drawLangMenu(ctx, ui.langMenu, ui.hoverX, ui.hoverY);
+  else ui.langMenu = null;
   drawWipe(ctx);
   requestAnimationFrame(frame);
 }

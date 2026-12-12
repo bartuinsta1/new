@@ -12,7 +12,7 @@ import type { EventBus } from './events';
 import type { Registry } from './registry';
 import type { Modifiers } from './relics';
 import { synergy } from './synergy';
-import type { EnemyInstance, Formation, NightDef, RunState, UnitInstance } from './types';
+import type { EnemyInstance, Formation, NightDef, PendingSpawn, RunState, UnitInstance } from './types';
 import { effectiveStats, gearOf, wornDef, zoneAura } from './units';
 import { T } from '../i18n/index';
 
@@ -26,6 +26,37 @@ const SALLY = 60;
 export const MARCH_FROM = 176;
 export const ASSAULT_SECONDS = 100;
 const MARCH_SPEED = 11;
+
+/**
+ * Reinforcement waves. While the fort stands it keeps sending defenders out of its gate, wave
+ * after wave, on a fixed and announced rhythm, so the march is a race: break the gate before
+ * the waves wear the army down. Kept fair three ways: the rhythm never speeds up, a wave is never
+ * more than WAVE_MAX strong, and the more the gate is cracked the weaker the defenders it can
+ * still send (see waveHp). Breaking a whole wave pays a little gold.
+ */
+export const WAVE_FIRST = 8;
+export const WAVE_EVERY = 13;
+export const WAVE_MAX = 4;
+/** Reinforcements are lighter than the posted guards. */
+const WAVE_HP = 0.6;
+export const WAVE_BOUNTY = 1;
+
+/** The night's reinforcement waves: the enemy kinds of its groups (and gate posts), in turn. */
+export function assaultWaves(night: NightDef, hpMult: number, atkMult: number): PendingSpawn[] {
+  const a = night.assault!;
+  const kinds = [...new Set([...night.groups.map((g) => g.enemy), ...a.posts.filter((p) => p.post === 'gate').map((p) => p.enemy)])];
+  const out: PendingSpawn[] = [];
+  for (let k = 0; WAVE_FIRST + k * WAVE_EVERY <= ASSAULT_SECONDS - 15; k++) {
+    const n = Math.min(WAVE_MAX, 2 + Math.floor(k / 2));
+    for (let i = 0; i < n; i++) {
+      out.push({ enemy: kinds[(k + i) % kinds.length]!, atTick: Math.round((WAVE_FIRST + k * WAVE_EVERY + i * 0.7) * TICKS_PER_SECOND), hpMult: hpMult * WAVE_HP, atkMult, wave: k + 1 });
+    }
+  }
+  return out;
+}
+
+/** A cracked gate sends weaker defenders: full strength at a whole gate, 60% at a broken one. */
+export const waveHp = (fortHp: number, fortMax: number) => 0.6 + 0.4 * Math.max(0, fortHp) / Math.max(1, fortMax);
 
 /** The day's march order: what each formation trades. */
 export const FORMATION_DEFS: Record<Formation, { name: string; text: string; march: number; atk: number; taken: number; fort: number }> = {
@@ -59,7 +90,8 @@ export function setupAssault(s: RunState, reg: Registry, night: NightDef, hpMult
     }
   }
   const fortMax = Math.round(a.fortHp * hpMult);
-  s.assault = { fortHp: fortMax, fortMax, ticksLeft: ASSAULT_SECONDS * TICKS_PER_SECOND };
+  const waves = s.pending.reduce((n, p) => Math.max(n, p.wave ?? 0), 0);
+  s.assault = { fortHp: fortMax, fortMax, ticksLeft: ASSAULT_SECONDS * TICKS_PER_SECOND, wave: 0, waves, nextWaveTick: s.pending[0]?.atTick };
   // melee lead, shooters behind, healers and banners at the rear
   const back = { gate: 0, courtyard: 6, wall: 22, tower: 30 } as const;
   for (const u of s.units) if (u.slot !== 'bench') u.x = MARCH_FROM + back[u.slot];
@@ -85,17 +117,25 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     if (u.hp <= 0) { u.hp = 0; u.alive = false; bus.emit({ type: 'unitFell', uid: u.uid }); }
   };
 
-  // reinforcements from the fort (the night's groups) take up the gate
-  while (s.pending.length && s.pending[0]!.atTick <= s.tick) {
+  // reinforcement waves pour out of the fort's gate while it stands
+  while (a.fortHp > 0 && s.pending.length && s.pending[0]!.atTick <= s.tick) {
     const p = s.pending.shift()!;
     const def = reg.enemy(p.enemy);
     const eid = s.nextUid++;
-    const hp = Math.round(def.hp * p.hpMult);
+    const hp = Math.max(1, Math.round(def.hp * p.hpMult * waveHp(a.fortHp, a.fortMax)));
     const e: EnemyInstance = { eid, def: def.id, x: FORT_X + 4, z: ((eid * 7919) % 13) / 6 - 1, hp, maxHp: hp, cd: 0, post: 'gate' };
     if (p.atkMult && p.atkMult !== 1) e.pow = p.atkMult;
+    if (p.wave) {
+      e.wave = p.wave;
+      if (p.wave > (a.wave ?? 0)) {
+        a.wave = p.wave;
+        bus.emit({ type: 'assaultWave', wave: p.wave, waves: a.waves ?? p.wave, count: s.pending.filter((q) => q.wave === p.wave).length + 1 });
+      }
+    }
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid, def: def.id });
   }
+  a.nextWaveTick = s.pending.find((q) => (q.wave ?? 0) > (a.wave ?? 0))?.atTick;
 
   const army = () => s.units.filter((u) => u.alive && u.slot !== 'bench' && u.x !== undefined);
   const living = () => s.enemies.filter((e) => e.hp > 0);
@@ -165,7 +205,14 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     }
     if (acted) u.cd = st.cooldown;
   }
+  const before = new Set(s.enemies.filter((e) => e.wave).map((e) => e.wave!));
   collectDead(s, reg, bus);
+  for (const w of before) {
+    if (s.enemies.some((e) => e.wave === w) || s.pending.some((p) => p.wave === w)) continue;
+    s.gold += WAVE_BOUNTY;
+    bus.emit({ type: 'goldChanged', gold: s.gold, delta: WAVE_BOUNTY, reason: 'wave' });
+    bus.emit({ type: 'assaultWaveBroken', wave: w });
+  }
 
   // 2. the fort's guards
   for (const e of living()) {

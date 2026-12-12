@@ -80,4 +80,48 @@ describe('Hücum', () => {
     g.dispatch({ type: 'startNight' });
     expect(g.dispatch({ type: 'formation', id: 'siege' }).ok).toBe(false); // not at night
   });
+
+  it('the fort answers with announced reinforcement waves while it stands', () => {
+    const g = new Game(2, contentWith({ startGold: 300, startingPool: { shield: 3, bow: 3 } }, { nights: fort(1e7) }));
+    army(g);
+    const waves: number[] = [];
+    g.bus.on('assaultWave', (e) => { waves.push(e.wave); expect(e.count).toBeLessThanOrEqual(4); });
+    g.dispatch({ type: 'startNight' });
+    expect(g.state.assault!.waves).toBeGreaterThanOrEqual(5);
+    expect(g.state.pending.every((p) => p.wave)).toBe(true);
+    run(g);
+    expect(waves.length).toBeGreaterThanOrEqual(5);
+    expect(waves).toEqual([...waves].sort((a, b) => a - b));
+  });
+
+  it('a fallen gate sends no more waves, and a cracked one sends weaker defenders', async () => {
+    const { waveHp } = await import('../src/core/assault');
+    expect(waveHp(100, 100)).toBe(1);
+    expect(waveHp(0, 100)).toBeCloseTo(0.6);
+    const g = new Game(2, contentWith({ startGold: 300, startingPool: { shield: 3, bow: 3 } }, { nights: fort(1e7) }));
+    army(g);
+    g.dispatch({ type: 'startNight' });
+    g.dispatch({ type: 'advance', ticks: g.state.pending[0]!.atTick - 1 });
+    let spawned = 0;
+    g.bus.on('enemySpawned', () => spawned++);
+    g.state.assault!.fortHp = 0;
+    g.dispatch({ type: 'advance', ticks: 5 });
+    expect(spawned).toBe(0);
+  });
+
+  it('on a Hücum night the edict is read as its marching counterpart', () => {
+    const g = new Game(2, contentWith({ startGold: 300, startingPool: { shield: 3, bow: 3 } }, { nights: fort(1e7) }));
+    army(g);
+    g.state.edict = 'oil';
+    expect(g.edictDef().id).toBe('volley'); // shown by day before the march, too
+    g.state.edict = 'repair';
+    g.dispatch({ type: 'startNight' });
+    const a = g.state.assault!;
+    let used = '';
+    g.bus.on('edictUsed', (e) => { used = e.edict; });
+    expect(g.dispatch({ type: 'edict' }).ok).toBe(true);
+    expect(used).toBe('ram');
+    expect(a.fortHp).toBe(a.fortMax - Math.round(a.fortMax * 0.2));
+  });
 });
+

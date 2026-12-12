@@ -94,6 +94,18 @@ const LOOKS: Record<string, Look> = {
   'unit.poet': { skin: P.skin, helm: 'bandana', helmC: P.red, eyes: 'cute', blush: true, hair: P.hair, body: P.red, bodyS: P.redS, trim: P.gold, belt: P.gold, weapon: 'staff', back: 'cape', backC: P.gold, feet: P.redS },
   'unit.princess': { skin: P.skin, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, hair: P.ginger, body: '#e88bb0', bodyS: '#b85f85', trim: P.gold, robe: true, weapon: 'bow', back: 'quiver', backC: P.gold, feet: '#b85f85' },
 
+  // ---- kaynaşma (combo) classes: a fused unit takes on its new class's own look
+  'combo.pikethrower': { skin: P.skin, helm: 'kettle', helmC: P.steel, plume: P.moss, eyes: 'cute', blush: true, body: P.moss, bodyS: P.mossS, trim: P.steel, emblem: 'tower', belt: P.brownS, weapon: 'spear', weaponC: P.steel, back: 'quiver', backC: P.brown, feet: P.dark, scale: 1.04 },
+  'combo.templar': { skin: P.skin, helm: 'great', helmC: P.cream, plume: P.gold, eyes: 'glow', eyeC: '#fff2b0', body: P.cream, bodyS: P.creamS, trim: P.red, emblem: 'cross', weapon: 'sword', weaponC: P.cream, off: 'kite', offC: P.cream, offE: P.red, back: 'cape', backC: P.red, feet: P.goldS, scale: 1.08 },
+  'combo.crusher': { skin: '#e3ad8a', beard: P.ginger, helm: 'round', helmC: P.steelS, plume: P.red, eyes: 'angry', body: P.brown, bodyS: P.brownS, trim: P.steel, belt: P.black, weapon: 'hammer', weaponC: P.steel, back: 'cape', backC: P.blueS, feet: P.black, scale: 1.14 },
+  'combo.standardbearer': { skin: P.skin, helm: 'round', helmC: P.gold, plume: P.blue, eyes: 'cute', blush: true, body: P.blue, bodyS: P.blueS, trim: P.gold, emblem: 'tower', weapon: 'banner', off: 'buckler', offC: P.blue, offE: P.gold, back: 'cape', backC: P.gold, feet: P.dark, scale: 1.06 },
+  'combo.blessedbow': { skin: P.skin, hair: P.ginger, helm: 'halo', helmC: P.gold, eyes: 'cute', blush: true, body: P.cream, bodyS: P.creamS, trim: P.gold, emblem: 'cross', belt: P.goldS, weapon: 'bow', weaponC: P.gold, back: 'quiver', backC: P.gold, feet: P.creamS },
+  'combo.firearcher': { skin: P.skin, helm: 'bandana', helmC: P.red, eyes: 'cute', blush: true, body: '#c25a1a', bodyS: '#8a3a12', trim: P.gold, emblem: 'star', belt: P.black, weapon: 'bow', weaponC: '#ff9a3a', back: 'quiver', backC: P.redS, feet: P.black },
+  'combo.scout': { skin: P.skin, hair: P.hair, helm: 'cap', helmC: P.moss, plume: P.gold, eyes: 'cute', blush: true, body: P.brown, bodyS: P.brownS, trim: P.moss, belt: P.black, weapon: 'crossbow', back: 'cape', backC: P.moss, feet: P.brownS, scale: 0.98 },
+  'combo.alchemist': { skin: P.skin, helm: 'beak', helmC: P.dark, eyes: 'cute', body: P.dark, bodyS: P.black, trim: P.green, emblem: 'star', robe: true, belt: P.brownS, weapon: 'flask', weaponC: '#9fe07a', back: 'cape', backC: P.plagueS, feet: P.black },
+  'combo.siegemaster': { skin: P.skin, beard: '#d8d2c4', helm: 'kettle', helmC: P.brownS, eyes: 'cute', body: P.brown, bodyS: P.brownS, trim: P.gold, emblem: 'tower', belt: P.black, weapon: 'hammer', weaponC: P.steel, back: 'quiver', backC: P.woodS, feet: P.brownS, scale: 1.08 },
+  'combo.abbot': { skin: P.skin, beard: '#efe9dc', helm: 'mitre', helmC: P.gold, eyes: 'cute', blush: true, body: P.wine, bodyS: '#5e1e33', trim: P.gold, emblem: 'cross', robe: true, weapon: 'crossstaff', weaponC: P.gold, back: 'cape', backC: P.gold, feet: '#5e1e33', scale: 1.06 },
+
   // ---- the ruler (one look per generation, cycling; see rulerLook)
   'unit.ruler0': { skin: P.skin, beard: P.hair, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, body: P.wine, bodyS: '#5e1e33', trim: P.gold, emblem: 'tower', robe: true, weapon: 'mace', weaponC: P.gold, back: 'cape', backC: P.red, feet: P.black, scale: 1.12 },
   'unit.ruler1': { skin: P.skin, beard: P.ginger, helm: 'crown', helmC: P.gold, eyes: 'cute', blush: true, body: P.blue, bodyS: P.blueS, trim: P.gold, emblem: 'cross', robe: true, weapon: 'mace', weaponC: P.gold, back: 'cape', backC: P.wine, feet: P.black, scale: 1.12 },
@@ -638,6 +650,9 @@ export function rigFor(key: string): Rig {
 
 export const RIG_KEYS = Object.keys(LOOKS);
 
+/** The look a unit wears: its kaynaşma class's own design once fused, else its unit's. */
+export const unitLook = (sprite: string, combo?: string | null) => (combo && LOOKS[`combo.${combo}`] ? `combo.${combo}` : sprite);
+
 /** Glow-eye positions on the head texture (0..1 from left/bottom) for the additive bloom layer. */
 export const GLOW_EYES: [number, number][] = [[(62 + 14 + 10) / 148, 1 - (72 + 2 + 44) / 187], [(62 + 38 + 10) / 148, 1 - (72 + 2 + 44) / 187]];
 
@@ -650,7 +665,7 @@ export function portrait(key: string): HTMLCanvasElement {
   const k = rig.machine ? 1 : 1;
   const W = 26 * RES, H = 30 * RES;
   const [c, x] = canvas(W, H);
-  const flip = key.startsWith('unit.');
+  const flip = key.startsWith('unit.') || key.startsWith('combo.');
   x.translate(W / 2, H - 2 * RES);
   if (flip) x.scale(-1, 1);
   const draw = (p: PartTex | undefined, ax: number, ay: number, rot = 0) => {

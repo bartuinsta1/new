@@ -501,9 +501,16 @@ export const SCENARIOS: ScenarioDef[] = [
 ];
 
 export const EDICTS: EdictDef[] = [
-  { id: 'rally', name: T('Seferberlik'), desc: T('Tüm birimler tam iyileşir, 8 sn boyunca +%50 saldırı.'), effect: { type: 'rally', atk: 0.5, seconds: 8 }, sprite: 'relic.flag' },
-  { id: 'oil', name: T('Kaynar Yağ'), desc: T('Kapının önündeki tüm düşmanlara 70 hasar.'), effect: { type: 'oil', damage: 70, reach: 45 }, sprite: 'relic.cauldron' },
-  { id: 'repair', name: T('Marangozlar'), desc: T('Kapı canının %50’si onarılır (kırıksa yeniden kurulur).'), effect: { type: 'repair', fraction: 0.5 }, sprite: 'relic.hinge' },
+  { id: 'rally', name: T('Seferberlik'), desc: T('Tüm birimler tam iyileşir, 8 sn boyunca +%50 saldırı.'), effect: { type: 'rally', atk: 0.5, seconds: 8 }, sprite: 'relic.flag', assault: 'horn' },
+  { id: 'oil', name: T('Kaynar Yağ'), desc: T('Kapının önündeki tüm düşmanlara 70 hasar.'), effect: { type: 'oil', damage: 70, reach: 45 }, sprite: 'relic.cauldron', assault: 'volley' },
+  { id: 'repair', name: T('Marangozlar'), desc: T('Kapı canının %50’si onarılır (kırıksa yeniden kurulur).'), effect: { type: 'repair', fraction: 0.5 }, sprite: 'relic.hinge', assault: 'ram' },
+];
+
+/** On a Hücum night the day's edict is read as its marching counterpart. */
+export const ASSAULT_EDICTS: EdictDef[] = [
+  { id: 'horn', name: T('Hücum Borusu'), desc: T('Ordu tam iyileşir, 8 sn boyunca +%50 saldırı.'), effect: { type: 'rally', atk: 0.5, seconds: 8 }, sprite: 'relic.horn' },
+  { id: 'volley', name: T('Ok Yağmuru'), desc: T('Kaledeki tüm savunuculara 60 hasar.'), effect: { type: 'volley', damage: 60 }, sprite: 'sym.bow' },
+  { id: 'ram', name: T('Koçbaşı'), desc: T('Kale kapısı canının %20’sini kaybeder.'), effect: { type: 'ram', fraction: 0.2 }, sprite: 'relic.hinge' },
 ];
 
 export const BALANCE: Balance = {
@@ -644,6 +651,7 @@ export const DEFAULT_CONTENT: Content = {
   oddPairs: ODD_PAIRS,
   scenarios: SCENARIOS,
   edicts: EDICTS,
+  assaultEdicts: ASSAULT_EDICTS,
   items: ITEMS,
   armyGear: ARMY_GEAR,
   rulers: RULERS,

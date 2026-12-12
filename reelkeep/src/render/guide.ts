@@ -68,7 +68,7 @@ export const GUIDE: GuideCard[] = [
   },
   {
     id: 'assault', title: T('Hücum Gecesi'), sprite: 'sym.sword',
-    lines: [T('Bu gece sen saldırıyorsun: askerlerin düşman kalesine yürür.'), T('Süre bitmeden kalenin canını tüket. Düşen kale Kor ve altın sandık bırakır.')],
+    lines: [T('Bu gece sen saldırıyorsun: askerlerin düşman kalesine yürür.'), T('Süre bitmeden kalenin canını tüket. Düşen kale Kor ve altın sandık bırakır.'), T('Kale ayakta kaldıkça dalga dalga takviye yollar; kapı çatladıkça dalgalar zayıflar.')],
     when: (s) => night(s) && !!s.assault,
   },
   {
