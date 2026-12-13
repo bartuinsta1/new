@@ -19,5 +19,6 @@ npm run dist         # Windows + Linux için paket klasörü üretir: desktop/di
 2. **Steam entegrasyonu (başarımlar, bulut kaydı):** `steamworks.js` paketi eklenir, `main.cjs` içinde `require('steamworks.js').init(APP_ID)`. Başarımlar oyunun olaylarından (EventBus) tetiklenir; ör. `bossDied` → "İlk Boss".
 3. **Bulut kaydı:** Hanedan ve yarım kalan oyun şu an `localStorage`'da. Steam Cloud için `src/app/storage.ts` içindeki `load/save` fonksiyonları dosyaya yazacak şekilde değiştirilir; oyunun geri kalanı değişmez.
 4. **Paket yükleme:** `npm run dist` çıktısı SteamPipe (`steamcmd` + depot betiği) ile yüklenir.
-5. **Mağaza sayfası:** kapsül görselleri (460×215, 616×353, 231×87, 374×448, 1920×620 arka plan), en az 5 ekran görüntüsü, fragman.
+5. **Mağaza sayfası:** kapsül görselleri (başlık 920×430, küçük 462×174, ana 1232×706, dikey 748×896), kütüphane görselleri (kapsül 600×900, hero 3840×1240, logo en fazla 1280×720), en az 5 ekran görüntüsü (1920×1080), fragman. Güncel ölçüler: partner.steamgames.com/doc/store/assets
+7. **Yapay zekâ beyanı:** Steamworks içerik anketinde, oyuncunun gördüğü yapay zekâ destekli içerik (çizimleri üreten kod, metinler) beyan edilir.
 6. **Demo / Next Fest:** 1. Perde (5 gece) demo olarak ayrı bir App ID ile.
