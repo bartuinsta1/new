@@ -5,9 +5,12 @@
 //
 // ?only=unit | enemy | <rig key>  narrows the sheet; ?scale=N sets px per world unit.
 
+import { loadPuppets } from '../render/puppets3d';
 import { MOODS, RIG_KEYS, rigFor, type PartTex, type Rig } from '../render/art';
 import { ACTION_DUR, attackStyle, GAIT, pose, type ActionKind, type Pose, type PuppetState, type RigKind } from '../render3d/puppet';
 import { ENEMIES, UNITS } from '../core/data/content';
+
+await loadPuppets();
 
 const HEAD_BIG = 1.3; // world.ts
 const q = new URLSearchParams(location.search);
