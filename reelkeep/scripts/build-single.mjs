@@ -33,6 +33,7 @@ body{display:grid;place-items:center;overflow:hidden;padding:env(safe-area-inset
 </head>
 <body>
 <canvas id="game"></canvas>
+<script src="ses.js"></script>
 <script type="module">
 ${js}
 </script>

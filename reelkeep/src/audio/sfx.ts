@@ -6,6 +6,22 @@ import type { Game } from '../core/game';
 import { COOLDOWN, cueFor, RECIPES, type CueId } from './cues';
 import { Ambience, hallImpulse, type Mood } from './ambience';
 
+/**
+ * Recorded sounds and music (public/ses.js + public/ses/*.mp3), loaded as a
+ * plain script before the game. Every hook is optional: when the script or a
+ * file is missing, the synthesized cues and ambience below play instead.
+ */
+interface RecordedSounds {
+  kur(ctx: AudioContext, out: AudioNode): void;
+  olay(e: unknown, game: Game): void;
+  /** true = played a recording, skip the synth cue */
+  cal(cue: CueId): boolean;
+  /** true = recorded music is on, the synth music stays silent */
+  tick(mood: Mood, act: number, synth: unknown): boolean;
+}
+const recorded = (): RecordedSounds | undefined =>
+  typeof window === 'undefined' ? undefined : (window as unknown as { RKSes?: RecordedSounds }).RKSes;
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -35,6 +51,7 @@ export class Sfx {
     if (!AC) return;
     this.ctx = new AC();
     this.wire(this.ctx);
+    if (this.master) try { recorded()?.kur(this.ctx, this.master); } catch { /* keep the synth */ }
   }
 
   /**
@@ -64,7 +81,9 @@ export class Sfx {
   tick(mode: Mood, act = 1) {
     const ac = this.ctx;
     if (!ac || ac.state !== 'running' || !this.amb) return;
-    this.amb.update(mode, act);
+    let rec = false;
+    try { rec = !!recorded()?.tick(mode, act, this.amb); } catch { rec = false; }
+    if (!rec) this.amb.update(mode, act);
   }
 
   /** Listen to a game's events (replaces the previous game). */
@@ -72,6 +91,7 @@ export class Sfx {
     this.unsub?.();
     const isBoss = (id: string) => !!game.reg.content.enemies.find((e) => e.id === id)?.boss;
     this.unsub = game.bus.onAny((e) => {
+      try { recorded()?.olay(e, game); } catch { /* sounds never break the game */ }
       const cue = cueFor(e, isBoss);
       if (cue && !this.gate(cue)) this.play(cue);
     });
@@ -80,6 +100,7 @@ export class Sfx {
   play(cue: CueId) {
     const ac = this.ctx;
     if (!ac || !this.master || this.vol <= 0 || ac.state !== 'running') return;
+    try { if (recorded()?.cal(cue)) return; } catch { /* fall back to the synth */ }
     this.playAt(ac, cue, ac.currentTime);
   }
 
