@@ -679,6 +679,14 @@ export class World3D {
   private baseCam?: THREE.PerspectiveCamera;
   private zoomApplied = 1;
 
+  /**
+   * Trailer camera: when set, it replaces the game camera (position, look-at point, field of view).
+   * Offsets are from the game camera's own base and target, so shots stay framed on the diorama.
+   */
+  cine: { pos: [number, number, number]; look: [number, number, number]; fov?: number; aspect?: number } | null = null;
+  /** The game camera's resting position and target, for framing trailer shots. */
+  cineBase() { return { pos: this.camBase.toArray(), look: this.camTarget.toArray(), fov: this.baseCam?.fov ?? this.camera.fov }; }
+
   /** Widen the view by the scene zoom, keeping the ground line's centre fixed on screen. */
   private applyZoom() {
     const s = sceneZoom.s;
@@ -2369,7 +2377,19 @@ export class World3D {
       this.camBase.z,
     );
     this.camera.lookAt(this.camTarget.x + this.pan + Math.sin(this.now * 0.21) * 1.2, this.camTarget.y, this.camTarget.z);
-    this.applyZoom();
+    if (this.cine) {
+      const c = this.cine;
+      const jx = shake > 0 ? (Math.random() - 0.5) * shake * 4 : 0, jy = shake > 0 ? (Math.random() - 0.5) * shake * 3 : 0;
+      this.camera.position.set(c.pos[0] + jx, c.pos[1] + jy, c.pos[2]);
+      this.camera.fov = c.fov ?? this.baseCam!.fov;
+      this.camera.aspect = c.aspect ?? ASPECT;
+      this.camera.updateProjectionMatrix();
+      this.camera.lookAt(c.look[0], c.look[1], c.look[2]);
+      this.zoomApplied = -1; // re-apply the game zoom once the trailer camera lets go
+    } else {
+      if (this.camera.aspect !== ASPECT) { this.camera.aspect = ASPECT; this.camera.updateProjectionMatrix(); this.zoomApplied = -1; }
+      this.applyZoom();
+    }
     this.chromaKick = Math.max(0, this.chromaKick - dt * 2.5);
     this.chroma.offset.set(0.004 * this.chromaKick, 0.002 * this.chromaKick);
     this.mood += (this.moodTarget - this.mood) * Math.min(1, dt * 7);

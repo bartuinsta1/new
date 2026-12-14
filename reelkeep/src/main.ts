@@ -296,6 +296,14 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+/** Trailer recording: the 3D world fills the whole frame and the UI layer is hidden (or shown again). */
+(window as unknown as { __cine?: (on: boolean) => void }).__cine = (on) => {
+  worldCanvas.style.height = on ? '100%' : `${(SCENE_H / H) * 100}%`;
+  canvas.style.visibility = on ? 'hidden' : 'visible';
+  world?.resize(W * scale, (on ? H : SCENE_H) * scale, devicePixelRatio || 1);
+  if (world && !on) world.cine = null;
+};
+
 // ---------- input → commands ----------
 function toLogical(e: MouseEvent) {
   const r = canvas.getBoundingClientRect();
