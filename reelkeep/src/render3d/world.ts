@@ -2017,7 +2017,7 @@ export class World3D {
     const g = new THREE.Group();
     const hp = a.rig.head!;
     const mat = new THREE.MeshBasicMaterial({ map: xEyeTex(), transparent: true, depthWrite: false });
-    for (const [u, v] of GLOW_EYES) {
+    for (const [u, v] of a.rig.eyes ?? GLOW_EYES) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), mat);
       m.position.set((u - hp.px) * hp.w, (v - hp.py) * hp.h, 0.5);
       g.add(m);
@@ -2179,7 +2179,7 @@ export class World3D {
     if (rig.glow && head) {
       glow = new THREE.Group();
       const g = new THREE.SpriteMaterial({ map: softDotCache(), color: new THREE.Color(rig.glow).multiplyScalar(3), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-      for (const [u, v] of GLOW_EYES) {
+      for (const [u, v] of rig.eyes ?? GLOW_EYES) {
         const sp = new THREE.Sprite(g);
         const hp = rig.head!;
         sp.position.set((u - hp.px) * hp.w, (v - hp.py) * hp.h, 0.4);

@@ -31,6 +31,8 @@ export interface Rig {
   /** hand grip for the weapon, neck for the head, relative to the feet (world units, unscaled) */
   hand: [number, number];
   neck: [number, number];
+  /** eye positions on the head texture (0..1 from left/bottom); GLOW_EYES when missing */
+  eyes?: [number, number][];
 }
 
 type Helm = 'round' | 'kettle' | 'great' | 'hood' | 'pointy' | 'mitre' | 'crown' | 'horned' | 'coif' | 'skull' | 'beak' | 'spiky' | 'bandana' | 'cap' | 'halo' | 'none';
@@ -628,6 +630,9 @@ function ram(): Pick<Rig, 'body'> {
 
 const rigCache = new Map<string, Rig>();
 
+/** Blender-rendered parts per look (filled by puppets3d.ts before the game starts); they replace the drawn ones. */
+export const PUPPETS = new Map<string, Partial<Rig>>();
+
 export function rigFor(key: string): Rig {
   const hit = rigCache.get(key);
   if (hit) return hit;
@@ -644,6 +649,7 @@ export function rigFor(key: string): Rig {
     hand: L.weapon === 'bow' ? [4.2, 6.4] : L.weapon === 'crossbow' ? [3.2, 6] : [4.4, 4.6],
     neck: [0.2, 9.8],
   };
+  Object.assign(rig, PUPPETS.get(key));
   rigCache.set(key, rig);
   return rig;
 }

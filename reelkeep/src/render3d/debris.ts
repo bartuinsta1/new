@@ -19,6 +19,14 @@ interface Piece {
 
 const MAX_PIECES = 70;
 
+/** clone() leaves the shader patch behind, so carry it over by hand. */
+function ownCopy(src: THREE.Material): THREE.Material {
+  const m = src.clone();
+  m.onBeforeCompile = src.onBeforeCompile;
+  m.customProgramCacheKey = src.customProgramCacheKey;
+  return m;
+}
+
 export class Debris {
   private R: RapierModule | null = null;
   private world: import('@dimforge/rapier3d-compat').World | null = null;
@@ -49,6 +57,12 @@ export class Debris {
   /** Hand a mesh (already in the scene, world transform set) over to physics. */
   throw(mesh: THREE.Object3D, impulse: THREE.Vector3, life = 2.2) {
     const piece: Piece = { mesh, age: 0, life };
+    // kit pieces share one material with the whole castle: fade a copy, or the castle fades away with the rubble
+    mesh.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!o.userData.shared || !m.material) return;
+      m.material = Array.isArray(m.material) ? m.material.map(ownCopy) : ownCopy(m.material);
+    });
     if (this.world && this.R) {
       const R = this.R;
       const q = mesh.quaternion;
@@ -116,9 +130,8 @@ export class Debris {
   private drop(p: Piece, scene: THREE.Object3D | null) {
     (p.mesh.parent ?? scene)?.remove(p.mesh);
     p.mesh.traverse((c) => {
-      if (c.userData.shared) return; // kit pieces share geometry and materials with the castle
       const m = c as THREE.Mesh;
-      m.geometry?.dispose();
+      if (!c.userData.shared) m.geometry?.dispose(); // kit pieces share their geometry with the castle
       (m.material as THREE.Material | undefined)?.dispose?.();
     });
     if (p.body && this.world) this.world.removeRigidBody(p.body);
