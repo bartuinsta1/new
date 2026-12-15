@@ -65,6 +65,9 @@ export function T(src: string, ...args: unknown[]): string {
   return args.length ? s.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? '')) : s;
 }
 
+/** A percentage written the local way: Turkish puts the sign first (%50), the others after (50%). */
+export const pct = (n: number | string): string => (lang === 'tr' ? `%${n}` : `${n}%`);
+
 /** CJK text has no spaces: wrap it per character instead of per word. */
 export const cjk = lang === 'ja' || lang === 'zh';
 

@@ -285,12 +285,14 @@ addEventListener('visibilitychange', () => {
 // ---------- scaling: integer scale for crisp pixels ----------
 let scale = 1;
 function resize() {
-  scale = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
+  // whole-number steps keep the pixel art crisp; a window narrower than 480 px (a phone held upright) shrinks to fit instead
+  const fit = Math.min(innerWidth / W, innerHeight / H);
+  scale = fit >= 1 ? Math.floor(fit) : fit;
   const dpr = devicePixelRatio || 1;
   stage.style.width = `${W * scale}px`;
   stage.style.height = `${H * scale}px`;
-  canvas.width = W * scale * dpr;
-  canvas.height = H * scale * dpr;
+  canvas.width = Math.round(W * scale * dpr);
+  canvas.height = Math.round(H * scale * dpr);
   world?.resize(W * scale, SCENE_H * scale, dpr);
 }
 addEventListener('resize', resize);
@@ -412,7 +414,9 @@ function switchLanguage(to: Lang) {
   if (to === lang) return;
   chooseLang(to);
   if (screen === 'game' && game.state.phase !== 'victory' && game.state.phase !== 'defeat') saveRun();
-  location.reload();
+  // a ?lang= in the address wins over the saved choice, so it has to follow the switch too
+  const url = new URL(location.href);
+  if (url.searchParams.has('lang')) { url.searchParams.set('lang', to); location.replace(url.href); } else location.reload();
 }
 
 function pauseClick(px: number, py: number) {

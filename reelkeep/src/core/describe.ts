@@ -6,7 +6,7 @@ import { XP_AT, xpOf } from './units';
 import type { Game } from './game';
 import type { EnemyId, NightDef, SymbolId, UnitInstance, UnitRole, ZoneId } from './types';
 import { ZONES } from './types';
-import { T } from '../i18n/index';
+import { pct, T } from '../i18n/index';
 
 export const ZONE_NAMES: Record<ZoneId, string> = { wall: T('Sur'), gate: T('Kapı'), courtyard: T('Avlu'), tower: T('Kule') };
 const ROLE_NAMES: Record<UnitRole, string> = { melee: T('Yakın dövüş'), ranged: T('Menzilli'), healer: T('Şifacı'), splash: T('Alan hasarı'), support: T('Destek') };
@@ -21,7 +21,7 @@ export interface Info {
 /** "+30% saldırı" style text for a zone bonus. */
 function bonusText(b: Partial<Record<'hp' | 'atk' | 'range', number>>): string {
   return (Object.entries(b) as ['hp' | 'atk' | 'range', number][])
-    .map(([k, v]) => (k === 'range' ? `+${v} ${STAT_NAMES[k]}` : `+%${Math.round(v * 100)} ${STAT_NAMES[k]}`))
+    .map(([k, v]) => (k === 'range' ? `+${v} ${STAT_NAMES[k]}` : `+${pct(Math.round(v * 100))} ${STAT_NAMES[k]}`))
     .join(', ');
 }
 

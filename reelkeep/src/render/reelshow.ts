@@ -626,7 +626,9 @@ export class ReelShow {
     if (st.storm || (stormNow && this.stormLeft > 0)) {
       const left = this.t > this.tallyAt ? (st.storm?.left ?? 0) : this.stormLeft;
       const mult = this.t > this.tallyAt ? (st.storm?.mult ?? 0) : this.stormMult;
-      shadowText(x, tx('FIRTINA {0} kaldı{1}', left, mult ? ` · ×${mult}` : ''), head.x, head.y, '#c89cf0', uiFont(6, 800), 'center');
+      // split around the Lord's eye in the middle of the frame: count on its left, multiplier on its right
+      shadowText(x, tx('FIRTINA {0} kaldı{1}', left, ''), head.x - 15, head.y, '#c89cf0', uiFont(6, 800), 'right');
+      if (mult) shadowText(x, `×${mult}`, head.x + 15, head.y, '#c89cf0', uiFont(6, 800), 'left');
     } else if (fate && this.fateShown() && !this.busy()) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 5);
       x.save();
@@ -637,7 +639,7 @@ export class ReelShow {
     } else if (this.streak >= 2 && this.t > this.tallyAt) {
       const a = Math.min(1, (this.t - this.tallyAt) * 4);
       x.save(); x.globalAlpha = a;
-      shadowText(x, tx('SERİ ×{0}', this.streak), head.x, head.y, this.streak >= 4 ? U.redHi : U.gold, uiFont(6, 800), 'center');
+      shadowText(x, tx('SERİ ×{0}', this.streak), head.x + 15, head.y, this.streak >= 4 ? U.redHi : U.gold, uiFont(6, 800), 'left');
       x.restore();
     }
 

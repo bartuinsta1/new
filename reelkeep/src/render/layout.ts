@@ -158,17 +158,18 @@ export const PACT_ROW: Rect = { x: 226 + 123 - 70, y: 88 + 36, w: 140, h: 11 };
 export function rulerRect(i: number): Rect {
   return { x: 12 + i * 32, y: 224, w: 28, h: 42 };
 }
-const TITLE_ITEM = (k: number): Rect => ({ x: 22, y: 112 + k * 22, w: 168, h: 18 });
+/** Six entries (with "resume") sit a little tighter so the last one stays clear of the rulers. */
+const TITLE_ITEM = (k: number, tight: boolean): Rect => ({ x: 22, y: tight ? 106 + k * 19 : 112 + k * 22, w: 168, h: 18 });
 /** Menu entries top to bottom; "resume" only exists when there is a saved run. */
 export function titleMenu(canResume: boolean) {
   const o = canResume ? 1 : 0;
   return {
-    resume: canResume ? TITLE_ITEM(0) : null,
-    start: TITLE_ITEM(o),
-    difficulty: TITLE_ITEM(o + 1),
-    unlock: TITLE_ITEM(o + 2),
-    treasury: TITLE_ITEM(o + 3),
-    howto: TITLE_ITEM(o + 4),
+    resume: canResume ? TITLE_ITEM(0, true) : null,
+    start: TITLE_ITEM(o, canResume),
+    difficulty: TITLE_ITEM(o + 1, canResume),
+    unlock: TITLE_ITEM(o + 2, canResume),
+    treasury: TITLE_ITEM(o + 3, canResume),
+    howto: TITLE_ITEM(o + 4, canResume),
   };
 }
 

@@ -2080,7 +2080,7 @@ export class World3D {
       a.rankRing.material.opacity = 0.85 + 0.15 * Math.sin(t * 2.5 + a.pos.x);
     }
     if (a.crest) {
-      a.crest.visible = !down && !a.bubble;
+      a.crest.visible = !down && !a.bubble && !this.cine;
       const anchor = a.head ?? a.body;
       anchor.getWorldPosition(this.tmpV);
       const age = t - (a.crestAt ?? -9);

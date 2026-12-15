@@ -734,8 +734,8 @@ export class Renderer {
     const rar = gem(t);
     const rarColor = RARITY_COLOR[rar];
     x.save(); slideIn(x, tt, 'top', 30);
-    flourishTitle(x, t.golden ? T('Altın Sandık · Bir Ödül Al') : T('Hazine Sandığı · Bir Ödül Al'), W / 2, 20, 11);
-    shadowText(x, s.treasureBoost ? T('Lanet işledi: her ödül bir kopya fazla sayılır') : T('Aynısından 2 ya da 3 gelirse ödül büyür'), W / 2, 31, s.treasureBoost ? '#c89cf0' : U.creamDim, font(6.5), 'center');
+    flourishTitle(x, t.golden ? T('Altın Sandık · Bir Ödül Al') : T('Hazine Sandığı · Bir Ödül Al'), W / 2, 26, 11);
+    shadowText(x, s.treasureBoost ? T('Lanet işledi: her ödül bir kopya fazla sayılır') : T('Aynısından 2 ya da 3 gelirse ödül büyür'), W / 2, 37, s.treasureBoost ? '#c89cf0' : U.creamDim, font(6.5), 'center');
     x.restore();
     const settled = spin > 0.5 + 2 * 0.3;
     // the gem: rarity of the best reward on the reels
@@ -1166,7 +1166,7 @@ export class Renderer {
 
   private tooltip(ui: UiState) {
     const s = this.game.state;
-    if (ui.forgeOpen || s.relicChoices.length || ui.absorb || s.promotion || (s.phase !== 'day' && s.phase !== 'night')) return;
+    if (ui.paused || ui.forgeOpen || s.relicChoices.length || ui.absorb || s.promotion || (s.phase !== 'day' && s.phase !== 'night')) return;
     if (this.fx.reel.busy() && ui.hoverY > SCENE_H && ui.hoverX < 104) return;
     const info = this.hoverInfo(ui);
     if (info) this.plate(info, ui.hoverX, ui.hoverY);
