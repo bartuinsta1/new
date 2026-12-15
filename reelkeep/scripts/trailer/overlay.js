@@ -113,19 +113,26 @@
       x.fillStyle = g; x.fillRect(0, 0, W, H);
     },
     /** lower-third caption: a big line and a smaller one; t is the shot time, a0..a1 its window */
-    caption(big, small, t, a0, a1) {
+    caption(big, small, t, a0, a1, top = false, cx = W / 2) {
       const fin = E.out(ramp(t, a0, a0 + 0.6)), fout = 1 - ramp(t, a1 - 0.5, a1);
       const a = Math.min(fin, fout); if (a <= 0) return;
-      const y = H - 150 + (1 - fin) * 30;
+      const y = top ? 130 - (1 - fin) * 30 : H - 150 + (1 - fin) * 30;
       x.save(); x.globalAlpha = a;
-      const g = x.createLinearGradient(0, y - 150, 0, H);
-      g.addColorStop(0, 'rgba(10,5,12,0)'); g.addColorStop(0.5, 'rgba(10,5,12,0.55)'); g.addColorStop(1, 'rgba(10,5,12,0.7)');
-      x.fillStyle = g; x.fillRect(0, y - 150, W, H - y + 150);
-      text(big, W / 2, y, 84, '#f3e6c8', 'center', 800, 'rgba(20,8,12,0.9)', 12);
+      if (top) {
+        const g = x.createLinearGradient(0, 0, 0, 300);
+        g.addColorStop(0, 'rgba(10,5,12,0.75)'); g.addColorStop(0.6, 'rgba(10,5,12,0.5)'); g.addColorStop(1, 'rgba(10,5,12,0)');
+        const x0 = cx === W / 2 ? 0 : Math.max(0, cx - 560);
+        x.fillStyle = g; x.fillRect(x0, 0, W - x0, 300);
+      } else {
+        const g = x.createLinearGradient(0, y - 150, 0, H);
+        g.addColorStop(0, 'rgba(10,5,12,0)'); g.addColorStop(0.5, 'rgba(10,5,12,0.55)'); g.addColorStop(1, 'rgba(10,5,12,0.7)');
+        x.fillStyle = g; x.fillRect(0, y - 150, W, H - y + 150);
+      }
+      text(big, cx, y, 84, '#f3e6c8', 'center', 800, 'rgba(20,8,12,0.9)', 12);
       if (small) {
-        x.fillStyle = '#c9a227'; x.fillRect(W / 2 - 120, y + 22, 240, 3);
-        x.beginPath(); x.moveTo(W / 2, y + 14); x.lineTo(W / 2 + 10, y + 23); x.lineTo(W / 2, y + 32); x.lineTo(W / 2 - 10, y + 23); x.fill();
-        text(small, W / 2, y + 78, 46, '#e2b24a', 'center', 600, 'rgba(20,8,12,0.9)', 8);
+        x.fillStyle = '#c9a227'; x.fillRect(cx - 120, y + 22, 240, 3);
+        x.beginPath(); x.moveTo(cx, y + 14); x.lineTo(cx + 10, y + 23); x.lineTo(cx, y + 32); x.lineTo(cx - 10, y + 23); x.fill();
+        text(small, cx, y + 78, 46, '#e2b24a', 'center', 600, 'rgba(20,8,12,0.9)', 8);
       }
       x.restore();
     },
