@@ -539,6 +539,8 @@ export class World3D {
   /** procedural castle parts, hidden once the Blender ruins kit has loaded */
   private procCastle: THREE.Object3D[] = [];
   private kit: RuinsKit | null = null;
+  /** The walkable roof of the kit keep tower (world space): tower defenders stand here, not at the old tower's screen spot. */
+  private towerDeck: { x0: number; x1: number; y: number; z: number } | null = null;
   private doorMats: THREE.MeshToonMaterial[] = [];
   /** where the die lands: the top of the Kader Sunağı altar (null until the kit loads) */
   private altarTop: THREE.Vector3 | null = null;
@@ -720,6 +722,15 @@ export class World3D {
     return out;
   }
 
+  /** Where the screen point (sx, sy) meets the horizontal plane at height y. */
+  atHeight(sx: number, sy: number, y: number): THREE.Vector3 {
+    const ndc = new THREE.Vector2((sx / W) * 2 - 1, 1 - (sy / SCENE_H) * 2);
+    this.ray.setFromCamera(ndc, this.baseCam ?? this.camera);
+    const out = new THREE.Vector3();
+    this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), out);
+    return out;
+  }
+
   /** Logical screen pixel of a world point (for 2D overlays). */
   toScreen(p: THREE.Vector3): { x: number; y: number } {
     const v = p.clone().project(this.camera);
@@ -842,6 +853,7 @@ export class World3D {
     // keep tower: front face at z = -10, centred where the old tower stood on screen
     const tz = -10 - 2.39 * M;
     const tower = put('keep_tower', ground(416, tz), { s: 0.92 });
+    this.towerDeck = this.deckOf(tower);
     // the king's window glows (and flashes red when he is hurt) through the old glow material
     const win = tower.getObjectByName('keep_tower_window_glow') as THREE.Mesh | undefined;
     if (win) { win.material = this.kingGlow.material; this.kingGlow.visible = false; }
@@ -2460,6 +2472,19 @@ export class World3D {
     });
   }
 
+  /** Finds a tower's roof floor: the middle third of its footprint, a little behind the front merlons, height by a ray cast down. */
+  private deckOf(tower: THREE.Object3D) {
+    tower.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(tower);
+    const w = box.max.x - box.min.x, d = box.max.z - box.min.z;
+    const x0 = box.min.x + w * 0.16, x1 = box.max.x - w * 0.18;
+    const z = box.max.z - d * 0.34;
+    this.ray.set(new THREE.Vector3((x0 + x1) / 2, box.max.y + 50, z), new THREE.Vector3(0, -1, 0));
+    const hit = this.ray.intersectObject(tower, true)[0];
+    if (!hit) return null;
+    return { x0, x1, y: hit.point.y, z };
+  }
+
   private syncActors(dt: number) {
     const g = this.game;
     const s = g.state;
@@ -2503,6 +2528,12 @@ export class World3D {
           if (moving) this.footfall(a, st0);
           a.state.walking = moving;
           a.state.speed = 12;
+        } else if (z === 'tower' && this.towerDeck) {
+          // stand on the keep tower's roof: under the slot on screen, kept on the roof floor
+          a.dispX = NaN;
+          const d = this.towerDeck;
+          const p = this.atHeight(r.x + r.w / 2, r.y + r.h, d.y);
+          a.pos.set(THREE.MathUtils.clamp(p.x, d.x0, d.x1), d.y, THREE.MathUtils.clamp(p.z, d.z - 12, d.z + 6) + (i % 2 ? -2.5 : 2.5));
         } else {
           a.dispX = NaN;
           a.pos.copy(this.at(r.x + r.w / 2, r.y + r.h, ZONE_Z[z] + (i % 2 ? -2.5 : 2.5)));

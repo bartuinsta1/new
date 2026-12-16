@@ -116,14 +116,14 @@ export function slotRects(slot: Slot, b: Balance, capacity?: number): Rect[] {
 }
 
 /** Distance between neighbouring slots: wide enough that 3D puppets don't merge into one. */
-const SLOT_STEP: Record<ZoneId, number> = { wall: 17, gate: 19, courtyard: 21, tower: 18 };
+const SLOT_STEP: Record<ZoneId, number> = { wall: 17, gate: 19, courtyard: 21, tower: 16 };
 
 /** Top-left of each zone's first slot on screen. */
 export const ZONE_ANCHORS: Record<ZoneId, { x: number; y: number; label: string }> = {
   wall: { x: 252, y: 48, label: T('SUR') },
   gate: { x: 290, y: GROUND_Y - UNIT_H, label: T('KAPI') },
   courtyard: { x: 356, y: GROUND_Y - UNIT_H, label: T('AVLU') },
-  tower: { x: 420, y: 22, label: T('KULE') },
+  tower: { x: 438, y: 37, label: T('KULE') }, // on the keep tower's roof (feet at y 57)
 };
 
 export const inRect = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;

@@ -202,7 +202,8 @@ export class Renderer {
         });
         const a = ZONE_ANCHORS[z];
         // the tower's slots sit right under the HUD bar, so its label goes beside them
-        if (a.y < 30) shadowText(x, a.label, a.x - 4, a.y + 12, good ? U.gold : U.creamDim, font(7), 'right');
+        if (z === 'tower') shadowText(x, a.label, a.x + 16, a.y + 28, good ? U.gold : U.creamDim, font(7), 'center'); // under the slots: the HUD sits above
+        else if (a.y < 30) shadowText(x, a.label, a.x - 4, a.y + 12, good ? U.gold : U.creamDim, font(7), 'right');
         else shadowText(x, a.label, a.x, a.y - 6, good ? U.gold : U.creamDim, font(7));
       }
     }
