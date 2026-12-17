@@ -9,6 +9,7 @@
 //   puppet.ts   → pure pose curves (idle/walk/strike/hurt/...)
 //   world.ts    → scene, lights, castle, actors, projectiles, particles, physics debris
 
+import { comfort } from '../app/prefs';
 import * as THREE from 'three';
 import { KingDie } from './kingdie';
 import { KIT_SCALE, loadRuins, type RuinsKit } from './ruins';
@@ -1966,6 +1967,12 @@ export class World3D {
         this.chromaKick = 0.7;
       } else if (ed.effect.type === 'rally') {
         for (const a of this.actors.values()) if (a.id.startsWith('u')) { this.act(a, 'cheer'); this.react(a, 'joy', 1.6); this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), ['#f2d45c', '#fff2b0'], 8, { speed: 18, grav: -10, glow: true, size: 2 }); }
+      } else if (ed.effect.type === 'frost' || ed.effect.type === 'stun') {
+        const cols = ed.effect.type === 'frost' ? ['#bfe6ff', '#ffffff', '#7fb4e0'] : ['#f2d45c', '#fff2b0'];
+        for (const a of this.actors.values()) if (a.id.startsWith('e')) this.burst(a.pos.clone().add(new THREE.Vector3(0, 10, 0)), cols, 6, { speed: 14, grav: ed.effect.type === 'frost' ? 20 : -6, glow: true, size: 2 });
+        if (ed.effect.type === 'stun') this.chromaKick = 0.4;
+      } else if (ed.effect.type === 'warcry') {
+        for (const a of this.actors.values()) if (a.id.startsWith('u')) { this.act(a, 'cheer'); this.react(a, 'joy', 1.2); }
       } else {
         this.burst(this.gateDoor.position.clone().add(new THREE.Vector3(0, 12, 3)), ['#f2d45c', '#c9a477', '#fff2b0'], 30, { speed: 20, grav: -8, glow: true, size: 2.2 });
       }
@@ -2379,7 +2386,7 @@ export class World3D {
 
     // camera: gentle breathing drift + shake
     this.kick = Math.max(0, this.kick - dt * 3.5);
-    const shake = (this.fx?.shake ?? 0) + this.kick * 0.6;
+    const shake = ((this.fx?.shake ?? 0) + this.kick * 0.6) * comfort.shake;
     // Hücum: the camera slides left so the enemy fort sits in frame instead of under the HUD
     const panTo = s.assault || this.fortFall >= 0 ? FORT_PAN : 0;
     this.pan += (panTo - this.pan) * (1 - Math.exp(-dt * 2.2));

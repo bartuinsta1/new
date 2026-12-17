@@ -3,6 +3,9 @@
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const steam = require('./steam.cjs');
+
+steam.preinit();
 
 const SMOKE = process.env.REELKEEP_SMOKE; // path: save a screenshot after load, then quit (CI check)
 
@@ -16,7 +19,7 @@ function createWindow() {
     title: 'Reelkeep',
     show: !SMOKE,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
@@ -35,5 +38,5 @@ function createWindow() {
   }
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { steam.init(); createWindow(); });
 app.on('window-all-closed', () => app.quit());

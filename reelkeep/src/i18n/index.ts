@@ -44,6 +44,7 @@ export function setLangForTests(l: Lang) { lang = l; dict = DICTS[l]; }
 /** Persist a language choice; the caller reloads the page. */
 export function chooseLang(l: Lang) {
   try { localStorage.setItem(LANG_KEY, l); } catch { /* ignore */ }
+  try { (window as unknown as { reelkeepSave?: { write(k: string, v: string): void } }).reelkeepSave?.write(LANG_KEY, l); } catch { /* browser */ }
 }
 
 /** FNV-1a, base36: the dictionary key of a Turkish source string. */

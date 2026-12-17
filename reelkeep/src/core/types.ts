@@ -250,6 +250,8 @@ export interface AssaultDef {
 export interface NightDef {
   id: string;
   name: string;
+  /** an alternate boss: on some seeds `with` (and `name`) replace `boss` for this night */
+  alt?: { boss: EnemyId; with: EnemyId; name: string };
   /** Act number (default 1). */
   act?: number;
   /** Enemy hp multiplier for this night (default 1). */
@@ -268,6 +270,9 @@ export interface NightDef {
 }
 
 export interface Balance {
+  /** enemies left of this x (beyond every defender's reach) walk approachSprint times faster */
+  approachX?: number;
+  approachSprint?: number;
   startGold: number;
   spinBaseCost: number;
   spinCostPerNight: number; // added per night (floored), e.g. 0.5 = +1 every two nights
@@ -423,7 +428,11 @@ export type EdictEffect =
   | { type: 'oil'; damage: number; reach: number } // damage every enemy within `reach` px of the gate
   | { type: 'repair'; fraction: number } // restore gate hp (also rebuilds a broken gate)
   | { type: 'volley'; damage: number } // Hücum: damage every living fort defender
-  | { type: 'ram'; fraction: number }; // Hücum: the fort's gate loses this share of its max hp
+  | { type: 'ram'; fraction: number } // Hücum: the fort's gate loses this share of its max hp
+  | { type: 'frost'; slow: number; seconds: number } // every enemy slowed
+  | { type: 'stun'; seconds: number } // every enemy stunned (bosses for half as long)
+  | { type: 'gold'; base: number; perNight: number } // gold now
+  | { type: 'warcry'; atk: number; seconds: number }; // attack buff without the heal, longer
 
 export interface EdictDef {
   id: EdictId;
@@ -587,6 +596,8 @@ export interface RunStats {
   summons: number;
   kills: number;
   merges: number;
+  /** damage dealt per unit uid (end-of-run summary) */
+  dmg?: Record<number, number>;
 }
 
 export interface RunState {

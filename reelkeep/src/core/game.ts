@@ -8,7 +8,7 @@
 import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
 import { TUTORIAL_KOR, TUTORIAL_RIG } from './data/tutorial';
-import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, type RunOptions } from './dynasty';
+import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, ladderMods, type RunOptions } from './dynasty';
 import { EventBus, type GameEvent } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers } from './forge';
 import { assaultWaves, setupAssault, stepAssault } from './assault';
@@ -108,6 +108,10 @@ export class Game {
       nextUid: 1,
       stats: { spins: 0, summons: 0, kills: 0, merges: 0 },
     };
+    // per-unit damage for the end-of-run summary (state, so replays rebuild it)
+    const hit = (uid: number, n: number) => { if (n > 0) { const d = (this.state.stats.dmg ??= {}); d[uid] = (d[uid] ?? 0) + n; } };
+    this.bus.on('unitAttacked', (e) => hit(e.uid, e.damage));
+    this.bus.on('fortHit', (e) => hit(e.uid, e.damage));
     if (this.options.tutorial) {
       this.state.rig = TUTORIAL_RIG.map((r) => ({ grid: [...r.grid], ...(r.peek ? { peek: [...r.peek] } : {}) }));
       this.state.kor = TUTORIAL_KOR;
@@ -127,6 +131,12 @@ export class Game {
     if (ruler) {
       if (ruler.startGold) this.state.gold += ruler.startGold;
       if (ruler.core) { this.reg.relic(ruler.core); this.state.relics.push(ruler.core); }
+      this.state.gateHp = this.gateMax();
+      this.state.kingHp = this.kingMax();
+    }
+    if (options.ladder) {
+      const L = ladderMods(options.ladder);
+      this.state.gold = Math.max(0, this.state.gold + L.gold);
       this.state.gateHp = this.gateMax();
       this.state.kingHp = this.kingMax();
     }
@@ -211,11 +221,13 @@ export class Game {
   }
 
   gateMax(): number {
-    return gateMax(this.reg, this.mods());
+    const g = gateMax(this.reg, this.mods());
+    return this.options.ladder ? Math.max(1, Math.round(g * ladderMods(this.options.ladder).gate)) : g;
   }
 
   kingMax(): number {
-    return kingMax(this.reg, this.mods());
+    const k = kingMax(this.reg, this.mods());
+    return this.options.ladder ? Math.max(3, k + ladderMods(this.options.ladder).king) : k;
   }
 
   /** Stats as they fight right now: zone, relics and banner auras included. */
@@ -229,7 +241,7 @@ export class Game {
   /** What an item costs today: dearer every act. */
   itemPrice(id: string): number {
     const act = this.nightDef()?.act ?? 3;
-    return Math.max(1, Math.round(this.reg.item(id).price * (1 + this.balance.itemPriceAct * (act - 1)) * (this.scenario()?.itemPrice ?? 1)));
+    return Math.max(1, Math.round(this.reg.item(id).price * (1 + this.balance.itemPriceAct * (act - 1)) * (this.scenario()?.itemPrice ?? 1) * (this.options.ladder ? ladderMods(this.options.ladder).price : 1)));
   }
 
   /** Restocking the stall costs a little more each time in a day. */
@@ -266,10 +278,18 @@ export class Game {
     return this.options.final ? [...c.nights, ...(c.finalNights ?? [])] : c.nights;
   }
 
+  /** A night with its boss resolved: an act's alternate boss comes on half the seeds. */
+  private resolveAlt(n: NightDef | undefined): NightDef | undefined {
+    if (!n?.alt) return n;
+    const a = n.alt;
+    if (((this.state.seed >>> ((n.act ?? 1) * 3)) & 1) === 0) return n;
+    return { ...n, name: a.name, groups: n.groups.map((g) => (g.enemy === a.boss ? { ...g, enemy: a.with } : g)) };
+  }
+
   nightDef(): NightDef | undefined {
     const nights = this.nights();
     const s = this.state;
-    if (s.night <= nights.length) return nights[s.night - 1];
+    if (s.night <= nights.length) return this.resolveAlt(nights[s.night - 1]);
     if (!s.endless) return undefined;
     // endless: replay the last act's nights in a loop, getting tougher every night
     const lastAct = nights[nights.length - 1]!.act ?? 1;
@@ -1076,11 +1096,14 @@ export class Game {
     if (s.scenarioChoices.length) this.pickScenario(s.scenarioChoices[0]!);
     const sc = this.scenario();
     const pending: PendingSpawn[] = [];
-    const hpMult = (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp * (sc?.enemyHp ?? 1);
-    const atkMult = (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk;
+    const L = ladderMods(this.options.ladder ?? 0);
+    const hpMult = (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp * (sc?.enemyHp ?? 1) * L.hp;
+    const atkMult = (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk * L.atk;
     for (const g of night.groups) {
-      for (let i = 0; i < g.count; i++) {
-        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every * (sc?.spread ?? 1)) * TICKS_PER_SECOND), hpMult, atkMult });
+      const boss = this.reg.enemy(g.enemy).boss;
+      const n = g.count + (boss ? 0 : L.extra);
+      for (let i = 0; i < n; i++) {
+        pending.push({ enemy: g.enemy, atTick: Math.round((g.start + i * g.every * (sc?.spread ?? 1)) * TICKS_PER_SECOND), hpMult: boss ? hpMult * L.boss : hpMult, atkMult });
       }
     }
     pending.sort((a, c) => a.atTick - c.atTick);
@@ -1366,6 +1389,19 @@ export class Game {
     } else if (e.type === 'volley') {
       for (const en of s.enemies) if (en.hp > 0) en.hp -= e.damage;
       collectDead(s, this.reg, this.bus);
+    } else if (e.type === 'warcry') {
+      s.buff = { atk: e.atk, untilTick: s.tick + Math.round(e.seconds * TICKS_PER_SECOND) };
+    } else if (e.type === 'frost') {
+      const until = s.tick + Math.round(e.seconds * TICKS_PER_SECOND);
+      for (const en of s.enemies) if (en.hp > 0) { en.slowUntil = Math.max(en.slowUntil ?? 0, until); en.slowBy = Math.max(en.slowBy ?? 0, e.slow); }
+    } else if (e.type === 'stun') {
+      for (const en of s.enemies) {
+        if (en.hp <= 0) continue;
+        const sec = this.reg.enemy(en.def).boss ? e.seconds / 2 : e.seconds;
+        en.stunUntil = Math.max(en.stunUntil ?? 0, s.tick + Math.round(sec * TICKS_PER_SECOND));
+      }
+    } else if (e.type === 'gold') {
+      this.addGold(e.base + e.perNight * s.night, 'edict');
     } else if (e.type === 'ram') {
       const a = s.assault;
       if (a) {
@@ -1373,7 +1409,7 @@ export class Game {
         a.fortHp = Math.max(0, a.fortHp - dmg);
         this.bus.emit({ type: 'fortHit', uid: -1, damage: dmg, fortHp: a.fortHp });
       }
-    } else {
+    } else if (e.type === 'repair') {
       const max = this.gateMax();
       s.gateHp = Math.min(max, s.gateHp + Math.round(max * e.fraction));
     }

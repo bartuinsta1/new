@@ -10,9 +10,10 @@ import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
-import { DIFFICULTIES, difficultiesOpen, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
+import { DIFFICULTIES, LADDER, seededOptions, difficultiesOpen, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
 import { FORMATIONS, Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
+import type { RunOptions } from './core/dynasty';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
@@ -33,6 +34,14 @@ import { World3D } from './render3d/world';
 import { rulerLook } from './render/art';
 import { T, LANGS, lang, chooseLang, type Lang } from './i18n/index';
 import { drawLangMenu, langAt } from './render/langmenu';
+import { comfort } from './app/prefs';
+import type { Overlay } from './render/overlay';
+import { SettingsPage, toggleFullscreen } from './render/settings';
+import { AchievementsPage, ChroniclePage, CreditsPage, HistoryPage, SeededPage, drawAchievementToast } from './render/pages';
+import { loadCodex, loadHistory, loadSeeded, pushHistory, recordSeeded, runRecord, trackCodex } from './app/meta';
+import { Achievements } from './app/achievements';
+import { Gamepads } from './app/gamepad';
+import { TITLE_EXTRAS, titleExtraRect, type TitleExtra } from './render/layout';
 
 // canvas text does not trigger @font-face loading by itself on every browser
 void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
@@ -84,6 +93,54 @@ const guide = new Guide(new Set(load<string[]>(KEYS.guide, [])), (seen) => {
 });
 const hints = new HintTracker(new Set(load<string[]>(KEYS.hints, [])));
 const sfx = new Sfx(settings.volume);
+/** Push the saved settings into the mixer, renderers and HUD. */
+function applySettings() {
+  sfx.volume = settings.volume;
+  sfx.music = settings.music;
+  sfx.effects = settings.sfx;
+  comfort.shake = settings.shake;
+  comfort.flash = settings.flash;
+  ui.speed = settings.speed;
+  if (ui.quality !== settings.quality) { ui.quality = settings.quality; world?.setQuality(settings.quality === 'low'); }
+}
+applySettings();
+/** The action bound to this key press, if any (letters compare case-insensitively). */
+function bound(e: KeyboardEvent): string | null {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  for (const [a, key] of Object.entries(settings.keys)) if (key === k) return a;
+  return null;
+}
+// ---------- full-screen pages (settings, credits, chronicle, history, achievements) ----------
+let overlay: Overlay | null = null;
+function openPage(page: Overlay) {
+  page.close = () => { if (overlay === page) overlay = null; };
+  overlay = page;
+}
+const codex = loadCodex();
+const achievements = new Achievements();
+const ALL_BOSSES = DEFAULT_CONTENT.enemies.filter((e) => e.boss).map((e) => e.id);
+let untrack: (() => void)[] = [];
+const pages: Partial<Record<TitleExtra, () => Overlay>> = {
+  settings: () => new SettingsPage(settings, () => { applySettings(); save(KEYS.settings, settings); }),
+  credits: () => new CreditsPage(),
+  history: () => new HistoryPage(loadHistory(), DEFAULT_CONTENT),
+  chronicle: () => new ChroniclePage(codex, DEFAULT_CONTENT, () => game),
+  achievements: () => new AchievementsPage(achievements),
+};
+/** Title chip "Günün Seferi": the daily and weekly seeded runs. */
+function dailyClick() {
+  if (DEMO) return void (title.message = T('Günün seferi tam sürümde.'));
+  const now = new Date();
+  openPage(new SeededPage(loadSeeded(), DEFAULT_CONTENT, now, (k) => seededOptions(k, now, DEFAULT_CONTENT).options.ruler ?? '', (k) => {
+    const run = seededOptions(k, now, DEFAULT_CONTENT);
+    inkWipe(() => {
+      save(KEYS.run, null);
+      screen = 'game';
+      paused = false;
+      newGame(run.seed, undefined, 'debug', run.options);
+    });
+  }));
+}
 let tutorial = new Tutorial(true, () => {});
 const tutorialDone = () => load<boolean>(KEYS.tutorial, false);
 /** The chest's reels have stopped (the renderer spins them for ~1.1 s after each roll). */
@@ -105,6 +162,7 @@ function saveSettings() {
   settings.volume = sfx.volume;
   save(KEYS.settings, settings);
 }
+addEventListener('keydown', (e) => { if (e.key === 'F11' && !e.defaultPrevented) { e.preventDefault(); toggleFullscreen(); } });
 function cycleVolume() {
   sfx.volume = sfx.volume >= 1 ? 0.5 : sfx.volume > 0 ? 0 : 1;
   saveSettings();
@@ -114,7 +172,9 @@ function cycleVolume() {
 }
 
 // ---------- Hanedan: the dynasty lives between runs ----------
-let screen: 'intro' | 'title' | 'game' = 'intro';
+// the opening story cards play on the first launch only
+let screen: 'intro' | 'title' | 'game' = load<boolean>(KEYS.intro, false) && !params.has('intro') ? 'title' : 'intro';
+save(KEYS.intro, true);
 let intro = new Intro();
 /** story cards owed after the run (a chain broken, or the epilogue) */
 let story: Card[] = [];
@@ -145,13 +205,23 @@ function saveRun() {
 function creditRun() {
   const before = title.dynasty;
   const credited0 = credited;
-  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited, game.options.difficulty, game.options.ruler);
+  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited, game.options.difficulty, game.options.ruler, game.options.ladder ?? 0);
   title.dynasty = r.dynasty;
+  if (!credited0) {
+    // first credit of this run: history, seeded best, achievements
+    const rec = runRecord(game);
+    pushHistory(rec);
+    ui.summary = rec;
+    if (game.options.seeded) recordSeeded(game.options.seeded, rec.night - (rec.won ? 0 : 1), rec.won);
+    achievements.runEnded(game, (DEFAULT_CONTENT.rulers ?? []).map((q) => q.id), r.dynasty.ladder);
+    if (DEFAULT_CONTENT.relics.every((q) => r.dynasty.vault.includes(q.id))) achievements.unlock('vault');
+  }
   credited += r.earned;
   saveDynasty();
   const opened = newlyOpened(before, r.dynasty, DEFAULT_CONTENT).map((q) => q.name);
   if (r.dynasty.chains > before.chains) story = [CHAIN_CARDS[r.dynasty.chains - 1]!];
   if (game.state.lordSlain && !credited0) story = epilogue(before);
+  if (r.dynasty.ladder > before.ladder) story.push({ motif: 'chain', text: [T('Kâbus merdiveni: {0}. basamak açıldı.', r.dynasty.ladder), LADDER[r.dynasty.ladder - 1]!.desc] });
   ui.endNote = T('+{0} şan · hanedanın toplam şanı {1}{2}', r.earned, title.dynasty.glory, opened.length ? T(' · yeni hükümdar: {0}', opened.join(', ')) : '');
 }
 
@@ -229,10 +299,13 @@ function resumeRunNow() {
   }
 }
 
-function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'debug') {
+function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'debug', seeded?: RunOptions) {
   // a new player's first run is the tutorial: its opening spins are rigged
-  const first = !report && !tutorialDone() && !params.get('seed');
-  game = report ? Game.replay(report) : new Game(seed, DEFAULT_CONTENT, { ...runOptions(title.dynasty, title.heirloom), ...(first ? { tutorial: true } : {}), ...(DEMO ? { demo: true, final: false } : {}) });
+  const first = !report && !seeded && !tutorialDone() && !params.get('seed');
+  game = report ? Game.replay(report) : new Game(seed, DEFAULT_CONTENT, seeded ?? { ...runOptions(title.dynasty, title.heirloom), ...(first ? { tutorial: true } : {}), ...(DEMO ? { demo: true, final: false } : {}) });
+  for (const off of untrack) off();
+  untrack = [trackCodex(game, codex, (k, id) => { if (k === 'units' && DEFAULT_CONTENT.units.every((u) => codex.units.includes(u.id))) achievements.unlock('chronicle'); void id; }), achievements.watch(game, ALL_BOSSES)];
+  ui.summary = undefined;
   credited = 0;
   savedLogLength = game.log.length;
   ui.endNote = '';
@@ -314,11 +387,20 @@ function toLogical(e: MouseEvent) {
 
 function slotAt(sx: number, sy: number): { slot: Slot; index: number } | null {
   const { x: px, y: py } = toSceneSpace(sx, sy);
+  // exact hit first; otherwise the nearest slot whose box, grown by a few px, holds the point
+  let best: { slot: Slot; index: number } | null = null, bestD = Infinity;
   for (const slot of [...ZONES, 'bench'] as Slot[]) {
-    const i = slotRects(slot, game.balance, game.slotCapacity(slot)).findIndex((r) => inRect(r, px, py));
+    const rects = slotRects(slot, game.balance, game.slotCapacity(slot));
+    const i = rects.findIndex((r) => inRect(r, px, py));
     if (i >= 0) return { slot, index: i };
+    const pad = slot === 'bench' ? 2 : 5;
+    rects.forEach((r, k) => {
+      if (!inRect({ x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 }, px, py)) return;
+      const d = (px - (r.x + r.w / 2)) ** 2 + (py - (r.y + r.h / 2)) ** 2;
+      if (d < bestD) { bestD = d; best = { slot, index: k }; }
+    });
   }
-  return null;
+  return best;
 }
 
 function unitIn(slot: Slot, index: number) {
@@ -334,7 +416,12 @@ canvas.addEventListener('mousemove', (e) => {
   const p = toLogical(e);
   ui.hoverX = p.x;
   ui.hoverY = p.y;
+  pad.active = false;
+  if (overlay instanceof SettingsPage) overlay.pointer(p.x, p.y, (e.buttons & 1) === 1);
 });
+canvas.addEventListener('pointerdown', (e) => { if (overlay instanceof SettingsPage) { const p = toLogical(e); overlay.pointer(p.x, p.y, true); } });
+addEventListener('pointerup', () => { if (overlay instanceof SettingsPage) overlay.pointer(0, 0, false); });
+canvas.addEventListener('wheel', (e) => { if (overlay?.scroll) { e.preventDefault(); overlay.scroll(Math.sign(e.deltaY) * 3); } }, { passive: false });
 
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
@@ -348,6 +435,13 @@ canvas.addEventListener('contextmenu', (e) => {
 });
 
 function titleClick(px: number, py: number) {
+  const ex = TITLE_EXTRAS.findIndex((_, k) => inRect(titleExtraRect(k), px, py));
+  if (ex >= 0) {
+    const id = TITLE_EXTRAS[ex]!;
+    if (id === 'daily') return dailyClick();
+    const make = pages[id];
+    return void (make && openPage(make()));
+  }
   const d = title.dynasty;
   const relics = DEFAULT_CONTENT.relics;
   if (inRect(PACT_ROW, px, py)) {
@@ -388,9 +482,16 @@ function titleClick(px: number, py: number) {
     return buy(r, T('{0} aile hazinesine girdi.', name));
   }
   if (inRect(tm.difficulty, px, py)) {
+    // past Kâbus the ladder's open steps follow, one click each
+    if (d.difficulty === 'nightmare' && d.ladderPick < d.ladder) {
+      title.dynasty = { ...d, ladderPick: d.ladderPick + 1 };
+      saveDynasty();
+      const st = LADDER[title.dynasty.ladderPick - 1]!;
+      return void (title.message = T('Kâbus {0}. basamak: {1}. {2}', title.dynasty.ladderPick, st.name, st.desc));
+    }
     const open = difficultiesOpen(d);
     const i = open.indexOf(d.difficulty);
-    title.dynasty = { ...d, difficulty: open[(i + 1) % open.length]! };
+    title.dynasty = { ...d, difficulty: open[(i + 1) % open.length]!, ladderPick: 0 };
     saveDynasty();
     const df = DIFFICULTIES[title.dynasty.difficulty];
     return void (title.message = T('{0}: düşman canı ×{1}, şan ×{2}', df.name, df.hp, df.glory));
@@ -423,7 +524,7 @@ function pauseClick(px: number, py: number) {
   const i = PAUSE_ITEMS.findIndex((_, k) => inRect(pauseRect(k), px, py));
   const item = PAUSE_ITEMS[i];
   if (item === 'resume') paused = false;
-  else if (item === 'volume') cycleVolume();
+  else if (item === 'settings') openPage(pages.settings!());
   else if (item === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; saveSettings(); }
   else if (item === 'quality') { ui.quality = ui.quality === 'low' ? 'high' : 'low'; world?.setQuality(ui.quality === 'low'); saveSettings(); }
   else if (item === 'language') ui.langMenu = 'pause';
@@ -444,6 +545,7 @@ canvas.addEventListener('click', (e) => {
     ui.langMenu = null;
     return;
   }
+  if (overlay) return overlay.click(p.x, p.y);
   if (howto.click(p.x, p.y)) return;
   if (screen === 'intro') return void intro.skip();
   if (screen === 'title') return titleClick(p.x, p.y);
@@ -605,11 +707,13 @@ function forgeClick(px: number, py: number) {
 }
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'm' || e.key === 'M') return cycleVolume();
+  if (overlay) { if (overlay.key(e)) return; if (e.key === 'Escape') return overlay.close(); return; }
+  const act = bound(e);
+  if (act === 'mute') return cycleVolume();
   if (e.key === 'F9' && screen === 'game') { e.preventDefault(); return exportBugReport(); }
   if (wiping()) return;
   if (howto.key(e.key)) { e.preventDefault(); return; }
-  if ((e.key === 'h' || e.key === 'H') && screen !== 'intro') return void howto.show();
+  if (act === 'howto' && screen !== 'intro') return void howto.show();
   if (screen === 'intro') return void intro.skip();
   if (ui.langMenu) {
     if (e.key === 'Escape') ui.langMenu = null;
@@ -628,17 +732,17 @@ addEventListener('keydown', (e) => {
   if (!paused && tutorial.key(e.key)) { e.preventDefault(); return; }
   if (!paused && guide.key(e.key)) { e.preventDefault(); return; }
   if (paused) {
-    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === ' ') { e.preventDefault(); paused = false; }
+    if (e.key === 'Escape' || act === 'pause' || e.key === ' ') { e.preventDefault(); paused = false; }
     return;
   }
   if (game.state.phase === 'victory' && game.options.demo && !ui.demoEnd && (e.key === 'Enter' || e.key === ' ')) return void (ui.demoEnd = true);
   if ((game.state.phase === 'victory' || game.state.phase === 'defeat') && (e.key === 'Enter' || e.key === 'Escape')) return toTitle();
-  if (e.key === ' ') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
-  else if (e.key === 'Enter') game.dispatch({ type: 'startNight' });
-  else if (e.key === 'f' || e.key === 'F') game.dispatch({ type: game.state.phase === 'day' ? 'changeEdict' : 'edict' });
-  else if ((e.key === 'e' || e.key === 'E') && game.state.phase === 'day' && ui.selected !== null) ui.absorbPick = !ui.absorbPick;
-  else if (e.key === 'z' || e.key === 'Z') game.dispatch({ type: 'throwDie' });
-  else if ((e.key === 'k' || e.key === 'K') && !fx.reel.busy() && fx.gamble.age > 0.9) game.dispatch({ type: 'gamble' });
+  if (act === 'spin') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
+  else if (act === 'night') game.dispatch({ type: 'startNight' });
+  else if (act === 'edict') game.dispatch({ type: game.state.phase === 'day' ? 'changeEdict' : 'edict' });
+  else if (act === 'absorb' && game.state.phase === 'day' && ui.selected !== null) ui.absorbPick = !ui.absorbPick;
+  else if (act === 'die') game.dispatch({ type: 'throwDie' });
+  else if (act === 'gamble' && !fx.reel.busy() && fx.gamble.age > 0.9) game.dispatch({ type: 'gamble' });
   else if (['1', '2'].includes(e.key) && game.state.promotion && !game.state.relicChoices.length && !game.state.treasure) game.dispatch({ type: 'promote', index: Number(e.key) - 1 });
   else if (e.key === 'Escape' && (ui.absorb || ui.absorbPick)) { ui.absorb = null; ui.absorbPick = false; }
   else if (['1', '2', '3'].includes(e.key) && game.state.relicChoices.length) game.dispatch({ type: 'chooseRelic', index: Number(e.key) - 1 });
@@ -646,12 +750,12 @@ addEventListener('keydown', (e) => {
   else if (['1', '2', '3'].includes(e.key) && game.state.buildingChoices.length && !game.state.treasure) game.dispatch({ type: 'chooseBuilding', index: Number(e.key) - 1 });
   else if (['1', '2', '3'].includes(e.key) && game.state.treasure && chestSettled()) game.dispatch({ type: 'takeTreasure', index: Number(e.key) - 1 });
   else if ((e.key === 'r' || e.key === 'R') && game.state.treasure && chestSettled()) game.dispatch({ type: 'rerollTreasure' });
-  else if (e.key === 'Delete' || e.key === 's' || e.key === 'S') sellSelected();
-  else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+  else if (e.key === 'Delete' || act === 'sell') sellSelected();
+  else if (e.key === 'Escape' || act === 'pause') {
     if ((ui.selected !== null || ui.forgeOpen || (ui.equip ?? null) !== null) && e.key === 'Escape') { ui.selected = null; ui.forgeOpen = false; ui.equip = null; }
     else { paused = true; ui.confirmAbandon = false; }
   }
-  else if (e.key === 'd' || e.key === 'D') ui.forgeOpen = game.state.phase === 'day' && !ui.forgeOpen;
+  else if (act === 'forge') ui.forgeOpen = game.state.phase === 'day' && !ui.forgeOpen;
   else if (e.key === 'F9') { e.preventDefault(); exportBugReport(); }
 });
 
@@ -665,6 +769,24 @@ function exportBugReport() {
   console.log('REELKEEP BUG REPORT\n', json, '\nReplay link:\n', link);
 }
 
+// ---------- gamepad: a virtual cursor that clicks like the mouse ----------
+function logicalToClient(lx: number, ly: number) {
+  const r = canvas.getBoundingClientRect();
+  return { clientX: r.left + (lx / W) * r.width, clientY: r.top + (ly / H) * r.height };
+}
+const pad = new Gamepads({
+  move: (x, y) => { ui.hoverX = x; ui.hoverY = y; },
+  click: (x, y) => {
+    const c = logicalToClient(x, y);
+    sfx.unlock();
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { ...c, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('click', { ...c, bubbles: true }));
+    dispatchEvent(new PointerEvent('pointerup', c));
+  },
+  key: (k) => { sfx.unlock(); dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true })); },
+  scroll: (dy) => overlay?.scroll?.(dy * 2),
+}, () => settings.keys);
+
 // ---------- loop: fixed-step simulation, free-running render ----------
 let last = performance.now();
 let acc = 0;
@@ -673,6 +795,7 @@ function frame(now: number) {
   last = now;
   ui.time += dt;
   title.time = ui.time;
+  pad.update(dt);
   setUiClock(ui.time);
   {
     // ambience + music follow where we are and what the night is doing
@@ -691,6 +814,7 @@ function frame(now: number) {
       world?.render(dt, ui);
       ctx.setTransform(k0, 0, 0, k0, 0, 0);
       intro.draw(ctx);
+      pad.draw(ctx);
       drawWipe(ctx);
       return void requestAnimationFrame(frame);
     }
@@ -702,6 +826,9 @@ function frame(now: number) {
     drawTitle(ctx, DEFAULT_CONTENT, title, ui, !!world);
     howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
     if (ui.langMenu) drawLangMenu(ctx, ui.langMenu, ui.hoverX, ui.hoverY);
+    overlay?.draw(ctx, ui.hoverX, ui.hoverY, ui.time);
+    drawAchievementToast(ctx, achievements, now / 1000);
+    pad.draw(ctx);
     drawWipe(ctx);
     return void requestAnimationFrame(frame);
   }
@@ -746,6 +873,9 @@ function frame(now: number) {
   howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
   if (ui.langMenu && paused) drawLangMenu(ctx, ui.langMenu, ui.hoverX, ui.hoverY);
   else ui.langMenu = null;
+  overlay?.draw(ctx, ui.hoverX, ui.hoverY, ui.time);
+  drawAchievementToast(ctx, achievements, now / 1000);
+  pad.draw(ctx);
   drawWipe(ctx);
   requestAnimationFrame(frame);
 }

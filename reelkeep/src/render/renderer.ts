@@ -1,6 +1,7 @@
 // Draws the current RunState. Reads state + layout + sprite manifest; never
 // changes game state. Swap art by editing sprites.ts; swap layout in layout.ts.
 
+import { comfort } from '../app/prefs';
 import { FINAL_CHAINS, FORMATIONS, type Game } from '../core/game';
 import { FORMATION_DEFS } from '../core/assault';
 import type { AbsorbMode, UnitInstance, ZoneId } from '../core/types';
@@ -17,7 +18,7 @@ import {
   pauseRect, PAUSE_ITEMS, BTN_PAUSE, previewRect, relicCardRect, scenarioCardRect, SCENARIO_CHIP, villageRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, relicIconRect, oddCardRect, BTN_ENDLESS, BTN_FORGE, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, REEL, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, fromSceneSpace, ZOOM_C, FORGE_PANEL, synergyRect, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, FORGE_POOL_CELLS, GROUND_Y, H, INFO, inRect, reelCellRect, SCENE_H, ABSORB_PANEL, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, gearCardRect, BTN_KOR_REROLL, formationRect,
   slotRects, toScreenX, W, ZONE_ANCHORS, type Rect, nudgeColAt } from './layout';
 import { flashCanvas, PALETTE as C, spriteCanvas } from './sprites';
-import { blotches, hpBar, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slider, slot, socket, U } from './ui';
+import { blotches, hpBar, uiClock, diamond, divider, dots, flourishTitle, heart, hoverAmt, menuItem, meter, panel, prompt, ribbon, shadowText, slot, socket, U } from './ui';
 
 import { FONT, font } from './draw';
 import { dealCard, easeBack, easeOut, shownFor, slideIn } from './motion';
@@ -69,6 +70,8 @@ export interface UiState {
   absorbPick?: boolean;
   /** language drop-down open (title chip or pause menu) */
   langMenu?: 'title' | 'pause' | null;
+  /** the finished run's record (end screen summary) */
+  summary?: import('../app/meta').RunRecord;
   quality?: 'high' | 'low';
 }
 
@@ -94,7 +97,7 @@ export class Renderer {
     if (jolt > 0) x.translate(Math.round((Math.random() - 0.5) * 7 * jolt), Math.round((Math.random() - 0.5) * 5 * jolt));
     x.save();
     x.imageSmoothingEnabled = false;
-    if (this.fx.shake > 0) x.translate(Math.round(Math.sin(ui.time * 90) * 2), 0);
+    if (this.fx.shake > 0 && comfort.shake > 0.3) x.translate(Math.round(Math.sin(ui.time * 90) * 2), 0);
     const zs = sceneZoom.s;
     if (zs !== 1) { x.translate(ZOOM_C.x, ZOOM_C.y); x.scale(zs, zs); x.translate(-ZOOM_C.x, -ZOOM_C.y); }
     this.scene(ui);
@@ -1198,7 +1201,7 @@ export class Renderer {
     const s = this.game.state;
     const f = this.fx.flash;
     if (f.age < f.life) {
-      x.globalAlpha = 0.35 * (1 - f.age / f.life);
+      x.globalAlpha = 0.35 * comfort.flash * (1 - f.age / f.life);
       x.fillStyle = f.color; x.fillRect(0, 0, W, H);
       x.globalAlpha = 1;
     }
@@ -1318,7 +1321,7 @@ export class Renderer {
     dots(x, 40, 180, 66);
     const labels: Record<(typeof PAUSE_ITEMS)[number], string> = {
       resume: T('Devam Et'),
-      volume: ui.volume === 0 ? T('Ses: kapalı') : T('Ses'),
+      settings: T('Ayarlar'),
       speed: T('Gece Hızı ×{0}', ui.speed),
       quality: T('Grafik: {0}', ui.quality === 'low' ? T('Düşük') : T('Yüksek')),
       language: T('Dil: {0}', LANGS.find((l) => l.id === lang)!.name),
@@ -1328,7 +1331,6 @@ export class Renderer {
     PAUSE_ITEMS.forEach((it, i) => {
       const r = pauseRect(i);
       menuItem(x, r, labels[it], { hovered: inRect(r, ui.hoverX, ui.hoverY), key: `pause:${it}`, size: 9, accent: it === 'abandon' && ui.confirmAbandon });
-      if (it === 'volume') slider(x, r.x + 70, r.y + r.h / 2, 90, ui.volume);
     });
     x.restore();
     x.save(); slideIn(x, t - 0.06, 'bottom', 50);
@@ -1414,7 +1416,8 @@ export class Renderer {
     dots(x, W / 2 - 80, W / 2 + 80, 82);
     const reached = s.endless ? s.night : Math.min(s.night, this.game.totalNights());
     const stats: [string, string][] = [['☾', T('{0}. gece', reached)], ['☠', T('{0} düşman', s.stats.kills)], ['⟳', T('{0} çevirme', s.stats.spins)], ['✦', T('{0} birleşme', s.stats.merges)]];
-    const P = { x: W / 2 - 150, y: 92, w: 300, h: 74 };
+    const sum = ui.summary;
+    const P = { x: W / 2 - 150, y: 88, w: 300, h: sum ? 86 : 74 };
     panel(x, P);
     stats.forEach(([g, t], i) => {
       const cx = P.x + 38 + i * 75;
@@ -1422,7 +1425,21 @@ export class Renderer {
       shadowText(x, g, cx, P.y + 20, U.cream, font(8), 'center');
       shadowText(x, t, cx, P.y + 36, U.cream, font(7), 'center');
     });
-    this.relicGrid(s.relics, W / 2, P.y + 46, 12);
+    if (sum) {
+      // the run's hero and the army that finished it
+      const c = this.game.reg.content;
+      if (sum.top) {
+        const u = c.units.find((q) => q.id === sum.top!.def);
+        if (u) drawSprite(x, u.sprite, P.x + 14, P.y + 42, 14, 14);
+        shadowText(x, T('En çok hasar: {0} · {1}', u?.name ?? '', sum.top.dmg), P.x + 31, P.y + 52, U.gold, font(7), 'left', 120);
+      }
+      shadowText(x, T('Ordu'), P.x + 160, P.y + 52, U.creamDim, font(7));
+      sum.army.slice(0, 8).forEach((a, i) => {
+        const u = c.units.find((q) => q.id === a.def);
+        if (u) drawSprite(x, u.sprite, P.x + 182 + i * 14, P.y + 42, 13, 13);
+      });
+      this.relicGrid(s.relics, W / 2, P.y + 60, 14);
+    } else this.relicGrid(s.relics, W / 2, P.y + 46, 12);
     x.restore();
     if (t < 0.55) return;
     if (ui.endNote) shadowText(x, ui.endNote, W / 2, 177, U.gold, font(8), 'center');

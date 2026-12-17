@@ -10,12 +10,14 @@ import { T } from '../i18n/index';
 export interface Card { text: string[]; motif: 'die' | 'skull' | 'crown' | 'heir' | 'chain' | 'wheel' | 'house' }
 
 const CARDS: Card[] = [
-  { motif: 'die', text: [T('Kader Kalesi\'nde taç'), T('kılıçla değil, zarla devredilir.')] },
-  { motif: 'skull', text: [T('Her gece sınırın ötesinden'), T('yağmacılar gelir.')] },
+  { motif: 'house', text: [T('Kale yanarken kurucu kral'), T('çarkın önünde diz çöktü.')] },
+  { motif: 'wheel', text: [T('Çarkın Efendisi bir pazarlık sundu:'), T('"Krallığın yaşasın. Taç bundan böyle zarla geçsin."')] },
+  { motif: 'die', text: [T('Kral mühürledi. O günden beri Kader Kalesi\'nde taç'), T('kılıçla değil, zarla devredilir.')] },
+  { motif: 'skull', text: [T('Ve borç her gece tahsil edilir:'), T('sınırın ötesinden yağmacılar gelir.')] },
   { motif: 'crown', text: [T('Kral zarını atar, kaderin çarkını çevirir'), T('ve bir gün mutlaka düşer.')] },
-  { motif: 'heir', text: [T('Ama zar düşmez.'), T('Varisten varise geçer.')] },
+  { motif: 'heir', text: [T('Ama zar düşmez. Varisten varise geçer,'), T('ta ki biri pazarlığın beş zincirini kırana dek.')] },
 ];
-const CARD = 2.9; // seconds per card
+const CARD = 3.2; // seconds per card
 const FADE = 0.5;
 
 /** The pact's story: one card for each chain a won run breaks (1..5). */

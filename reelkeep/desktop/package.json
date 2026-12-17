@@ -12,12 +12,30 @@
   "build": {
     "appId": "com.reelkeep.game",
     "productName": "Reelkeep",
-    "files": ["main.cjs", "app/**/*"],
-    "win": { "target": "dir" },
-    "linux": { "target": "dir" }
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "steam.cjs",
+      "app/**/*"
+    ],
+    "win": {
+      "target": "dir"
+    },
+    "linux": {
+      "target": "dir"
+    },
+    "extraFiles": [
+      {
+        "from": "steam_appid.txt",
+        "to": "steam_appid.txt"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "33.2.1",
     "electron-builder": "25.1.8"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "0.4.0"
   }
 }

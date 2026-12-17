@@ -64,6 +64,9 @@ export const SPRITES: Record<string, string[]> = {
   'enemy.man_at_arms': ['...SSSS...', '..SSSSSS..', '..SkkkkS..', '..SSSSSS..', '.SSSSSSSS.', 'SSSrrrSSSS', 'SSSrrrSSS.', 'wSSSSSSSS.', '.SSSSSSSS.', '.ss....ss.', '.ss....ss.', 'kkk....kkk'],
   'enemy.plague_mother': ['...mmmm...', '..mmmmmm..', '.mmMRRMmm.', '.mmRkRkmm.', '..mmmmmm.G', '.mmmmmmmmg', 'mmMmmmmMmg', 'mmmmMmmmmg', 'mmmmmmmmmg', 'mmmmmmmmm.', '.mmm..mmm.', 'kkkk..kkkk'],
   'enemy.reel_lord': ['.G.G.G.G..', '.GGGGGGG..', '.kPPPPPk..', '.kRkPkRk..', '.kPPPPPk.G', 'PPPgPgPPPG', 'PpPPGPPpPG', 'PPgGGGgPPG', 'wPPPGPPPPG', '.PPPPPPPP.', '.PPP..PPP.', 'kkkk..kkkk'],
+  'enemy.siege_master': ['..x.SS.x..', '..xSSSSSx.', '..xSkkkSx.', '..xSSSSSx.', '..xxRRxx..', 'nnnnnnnnnn', 'nNNnnnnNNS', 'nNnnGnnnSS', 'wnnnGGnnSn', '.nnnnnnnnn', '.xxx..xxx.', 'kkkk..kkkk'],
+  'enemy.rat_king': ['..G.G.G...', '..GGGGG...', '.mmmmmmm..', '.mRkmmRkm.', '..mmwwmm..', '.nnnnnnnn.', 'nnmnnnnmnn', 'nnnnGnnnnn', 'wnnnnnnnnn', '.nnnnnnnn.', '.mmm..mmm.', 'kkkk..kkkk'],
+  'enemy.raven_queen': ['..k.k.k...', '..kkkkk...', '..kwwwwk..', '..kBkkBk..', '..kwwwwk..', 'kppppppppk', 'kpPpppppkk', 'kppppMppkk', 'wppppppppk', '.pppppppp.', '.ppp..ppp.', 'kkkk..kkkk'],
   'enemy.black_knight': ['..k.kk.k..', '..kkkkkk..', '..kpppPk..', '..kRkkRk..', '..kkkkkk..', 'kpppppppkS', 'kpPpppppkS', 'kpppRpppSS', 'wppppppppS', '.pppppppp.', '.ppp..ppp.', 'kkkk..kkkk'],
 
   // ---- props

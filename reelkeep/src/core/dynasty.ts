@@ -31,6 +31,42 @@ export interface Dynasty {
   slainBy: string[];
   /** times the Lord fell: each fall ends the story and binds the pact again, harder (Kâbus) */
   cycle: number;
+  /** Kâbus ladder: highest step opened (0..LADDER.length) and the step picked for the next run */
+  ladder: number;
+  ladderPick: number;
+}
+
+/**
+ * The Kâbus ladder: ten steps past Kâbus, each adding one curse on top of the
+ * ones below it. A won run on the highest open step opens the next.
+ */
+export const LADDER: { name: string; desc: string }[] = [
+  { name: T('Kalın Deri'), desc: T('Düşman canı +%10.') },
+  { name: T('Yoksul Hazine'), desc: T('3 altın eksik başlarsın.') },
+  { name: T('Keskin Kılıç'), desc: T('Düşman saldırısı +%10.') },
+  { name: T('Dev Efendiler'), desc: T('Bossların canı +%25.') },
+  { name: T('Pahalı Pazar'), desc: T('Pazar eşyaları %25 daha pahalı.') },
+  { name: T('Yorgun Kral'), desc: T('Kralın canı 2 eksik.') },
+  { name: T('Çürük Kapı'), desc: T('Kapının canı %20 eksik.') },
+  { name: T('Kalabalık Gece'), desc: T('Her düşman bölüğüne bir asker daha katılır.') },
+  { name: T('Kara Büyü'), desc: T('Düşman canı +%15 daha.') },
+  { name: T('Çarkın Gazabı'), desc: T('Düşman saldırısı +%15, kralın canı 2 eksik daha.') },
+];
+
+/** The combined effect of ladder steps 1..level. */
+export function ladderMods(level: number) {
+  const on = (k: number) => level >= k;
+  return {
+    hp: (on(1) ? 1.1 : 1) * (on(9) ? 1.15 : 1),
+    atk: (on(3) ? 1.1 : 1) * (on(10) ? 1.15 : 1),
+    boss: on(4) ? 1.25 : 1,
+    gold: on(2) ? -3 : 0,
+    price: on(5) ? 1.25 : 1,
+    king: (on(6) ? -2 : 0) + (on(10) ? -2 : 0),
+    gate: on(7) ? 0.8 : 1,
+    extra: on(8) ? 1 : 0,
+    glory: 1 + 0.1 * level,
+  };
 }
 
 export const PACT_CHAINS = 5;
@@ -68,6 +104,10 @@ export interface RunOptions {
   tutorial?: boolean;
   /** demo build: the run is the first act only (no final, no endless) */
   demo?: boolean;
+  /** Kâbus ladder step (1..10), only on Kâbus */
+  ladder?: number;
+  /** a shared seeded run ('d:2026-12-17' daily, 'w:2026-51' weekly): no dynasty perks, same for everyone */
+  seeded?: string;
 }
 
 export const DYNASTY_RULES = {
@@ -85,7 +125,7 @@ export const DYNASTY_RULES = {
 };
 
 export function newDynasty(): Dynasty {
-  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar', chains: 0, final: false, slainBy: [], cycle: 0 };
+  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar', chains: 0, final: false, slainBy: [], cycle: 0, ladder: 0, ladderPick: 0 };
 }
 
 /** Accept anything (old save, garbage) and return a valid dynasty. */
@@ -102,6 +142,8 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.bestNight = num(r.bestNight) ?? 0;
   d.treasury = Math.min(DYNASTY_RULES.treasuryMax, num(r.treasury) ?? 0);
   d.cycle = num(r.cycle) ?? 0;
+  d.ladder = Math.min(LADDER.length, num(r.ladder) ?? 0);
+  d.ladderPick = Math.min(d.ladder, num(r.ladderPick) ?? 0);
   d.difficulty = r.difficulty && r.difficulty in DIFFICULTIES && difficultiesOpen(d).includes(r.difficulty) ? r.difficulty : 'normal';
   const syms = new Set(content.symbols.map((x) => x.id));
   if (Array.isArray(r.die) && r.die.length === DIE_FACES && r.die.every((f) => typeof f === 'string' && syms.has(f))) d.die = [...r.die];
@@ -122,19 +164,19 @@ export function nightsSurvived(s: RunState): number {
 }
 
 /** Total glory a run is worth so far (call again later and pay the difference). */
-export function gloryFor(s: RunState, totalNights: number, difficulty: Difficulty = 'normal'): number {
+export function gloryFor(s: RunState, totalNights: number, difficulty: Difficulty = 'normal', ladder = 0): number {
   const R = DYNASTY_RULES;
   const survived = nightsSurvived(s);
   const campaign = Math.min(survived, totalNights);
   const endless = Math.max(0, survived - totalNights);
   const won = survived >= totalNights;
   const base = campaign * R.gloryPerNight + Math.floor(campaign / R.actLength) * R.gloryPerAct + (won ? R.gloryVictory : 0) + endless * R.gloryPerEndlessNight;
-  return Math.floor(base * DIFFICULTIES[difficulty].glory);
+  return Math.floor(base * DIFFICULTIES[difficulty].glory * ladderMods(ladder).glory);
 }
 
 /** Credit a finished (or paused-at-victory) run. `already` is glory credited earlier for the same run. */
-export function recordRun(d: Dynasty, s: RunState, totalNights: number, already = 0, difficulty: Difficulty = 'normal', ruler?: string): { dynasty: Dynasty; earned: number } {
-  const total = gloryFor(s, totalNights, difficulty);
+export function recordRun(d: Dynasty, s: RunState, totalNights: number, already = 0, difficulty: Difficulty = 'normal', ruler?: string, ladder = 0): { dynasty: Dynasty; earned: number } {
+  const total = gloryFor(s, totalNights, difficulty, ladder);
   const earned = Math.max(0, total - already);
   const first = already === 0;
   const won = nightsSurvived(s) >= totalNights;
@@ -156,6 +198,9 @@ export function recordRun(d: Dynasty, s: RunState, totalNights: number, already 
       final: s.lordSlain ? false : d.final,
       cycle: s.lordSlain && first ? d.cycle + 1 : d.cycle,
       difficulty: s.lordSlain && first ? 'nightmare' : d.difficulty,
+      // a won Kâbus run on the highest open step opens the next one
+      ladder: first && won && difficulty === 'nightmare' && ladder >= d.ladder ? Math.min(LADDER.length, d.ladder + 1) : d.ladder,
+      ladderPick: d.ladderPick,
       slainBy: s.lordSlain && ruler && !d.slainBy.includes(ruler) ? [...d.slainBy, ruler] : [...d.slainBy],
     },
   };
@@ -195,6 +240,7 @@ export function runOptions(d: Dynasty, heirloom?: RelicId): RunOptions {
   if (heirloom && d.vault.includes(heirloom)) o.heirloom = heirloom;
   if (d.treasury) o.bonusGold = d.treasury * DYNASTY_RULES.treasuryGold;
   if (d.difficulty !== 'normal') o.difficulty = d.difficulty;
+  if (d.difficulty === 'nightmare' && d.ladderPick > 0) o.ladder = d.ladderPick;
   if (d.die.join() !== DEFAULT_DIE.join()) o.die = [...d.die];
   o.ruler = d.pick;
   if (d.final && d.chains >= PACT_CHAINS) o.final = true;
@@ -258,4 +304,38 @@ export function engraveDie(d: Dynasty, symbol: SymbolId, content: Content): Dyna
   const die = [...d.die];
   die[weakestFace(die, content)] = symbol;
   return { ...d, die };
+}
+
+// ---------- shared seeded runs (daily / weekly) ----------
+
+/** FNV-1a: a stable seed from a string. */
+export function seedOf(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) % 1e9;
+}
+
+/** The day key (UTC) and its ISO week key. */
+export function dayKey(now: Date): string { return now.toISOString().slice(0, 10); }
+export function weekKey(now: Date): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const y = d.getUTCFullYear();
+  const week = Math.ceil(((d.getTime() - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return `${y}-W${String(week).padStart(2, '0')}`;
+}
+
+/**
+ * Options of a seeded run: the same for every player that day or week. The
+ * ruler rotates with the seed; the weekly run is fought on Zor.
+ */
+export function seededOptions(kind: 'daily' | 'weekly', now: Date, content: Content): { seed: number; options: RunOptions } {
+  const key = kind === 'daily' ? `d:${dayKey(now)}` : `w:${weekKey(now)}`;
+  const seed = seedOf(`reelkeep:${key}`);
+  const rulers = content.rulers ?? [];
+  const o: RunOptions = { seeded: key };
+  if (rulers.length) o.ruler = rulers[seed % rulers.length]!.id;
+  if (kind === 'weekly') o.difficulty = 'hard';
+  return { seed, options: o };
 }

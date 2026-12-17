@@ -12,7 +12,7 @@ import { Ambience, hallImpulse, type Mood } from './ambience';
  * file is missing, the synthesized cues and ambience below play instead.
  */
 interface RecordedSounds {
-  kur(ctx: AudioContext, out: AudioNode): void;
+  kur(ctx: AudioContext, out: AudioNode, music?: AudioNode): void;
   olay(e: unknown, game: Game): void;
   /** true = played a recording, skip the synth cue */
   cal(cue: CueId): boolean;
@@ -25,6 +25,10 @@ const recorded = (): RecordedSounds | undefined =>
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  private musBus: GainNode | null = null;
+  private mus = 1;
+  private fxv = 1;
   private verb: ConvolverNode | null = null;
   private amb: Ambience | null = null;
   private noise: AudioBuffer | null = null;
@@ -37,6 +41,13 @@ export class Sfx {
   constructor(volume = 1) {
     this.vol = volume;
   }
+
+  /** music bus level 0..1 (recorded music + synth ambience) */
+  get music() { return this.mus; }
+  set music(v: number) { this.mus = v; if (this.musBus) this.musBus.gain.value = v; }
+  /** sound-effect bus level 0..1 */
+  get effects() { return this.fxv; }
+  set effects(v: number) { this.fxv = v; if (this.sfxBus) this.sfxBus.gain.value = v; }
 
   get volume() { return this.vol; }
   set volume(v: number) {
@@ -51,7 +62,7 @@ export class Sfx {
     if (!AC) return;
     this.ctx = new AC();
     this.wire(this.ctx);
-    if (this.master) try { recorded()?.kur(this.ctx, this.master); } catch { /* keep the synth */ }
+    if (this.sfxBus && this.musBus) try { recorded()?.kur(this.ctx, this.sfxBus, this.musBus); } catch { /* keep the synth */ }
   }
 
   /**
@@ -66,15 +77,17 @@ export class Sfx {
     this.master = ac.createGain();
     this.master.gain.value = 0.8 * this.vol;
     this.master.connect(comp);
+    this.sfxBus = ac.createGain(); this.sfxBus.gain.value = this.fxv; this.sfxBus.connect(this.master);
+    this.musBus = ac.createGain(); this.musBus.gain.value = this.mus; this.musBus.connect(this.master);
     this.verb = ac.createConvolver();
     this.verb.buffer = hallImpulse(ac, 1.7);
     const wet = ac.createGain(); wet.gain.value = 0.9;
-    this.verb.connect(wet).connect(this.master);
+    this.verb.connect(wet).connect(this.sfxBus);
     const len = ac.sampleRate * 2;
     this.noise = ac.createBuffer(1, len, ac.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1; // audio only, not game logic
-    this.amb = new Ambience(ac, this.master, this.verb, this.noise);
+    this.amb = new Ambience(ac, this.musBus, this.verb, this.noise);
   }
 
   /** Per frame: the ambience and music follow the game's mood. */
@@ -119,7 +132,7 @@ export class Sfx {
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.d);
       let out: AudioNode = g;
       if (n.pan) { const p = ac.createStereoPanner(); p.pan.value = n.pan; g.connect(p); out = p; }
-      out.connect(this.master);
+      out.connect(this.sfxBus ?? this.master);
       if (this.verb) { const send = ac.createGain(); send.gain.value = n.rev ?? 0.15; out.connect(send).connect(this.verb); }
       if (n.wave === 'noise') {
         const src = ac.createBufferSource();

@@ -17,7 +17,7 @@ export type Gait = 'hop' | 'march' | 'trudge' | 'scurry' | 'glide' | 'roll';
 export const GAIT: Record<string, Gait> = {
   'enemy.raider': 'march', 'enemy.runner': 'scurry', 'enemy.brute': 'trudge', 'enemy.man_at_arms': 'march',
   'enemy.crossbow': 'march', 'enemy.shaman': 'glide', 'enemy.plague_mother': 'glide', 'enemy.ram': 'roll',
-  'enemy.black_knight': 'trudge', 'enemy.baron': 'trudge',
+  'enemy.black_knight': 'trudge', 'enemy.baron': 'trudge', 'enemy.siege_master': 'trudge', 'enemy.rat_king': 'glide', 'enemy.raven_queen': 'glide',
   'enemy.wolf': 'scurry', 'enemy.bomber': 'scurry', 'enemy.thief': 'scurry', 'enemy.shieldwall': 'trudge', 'enemy.necro': 'glide',
   'enemy.skeleton': 'march', 'enemy.standard': 'march', 'enemy.berserker': 'hop', 'enemy.ogre': 'trudge', 'enemy.witch': 'glide',
   'enemy.harpy': 'glide', 'enemy.sapper': 'march', 'enemy.mangonel': 'roll', 'enemy.ghost': 'glide', 'enemy.troll': 'trudge',
@@ -90,7 +90,7 @@ export const STYLE: Record<string, ActionKind> = {
   'combo.firearcher': 'bow', 'combo.scout': 'xbow', 'combo.alchemist': 'throw', 'combo.siegemaster': 'slam', 'combo.abbot': 'cast',
   'enemy.raider': 'chop', 'enemy.runner': 'stab', 'enemy.brute': 'slam', 'enemy.man_at_arms': 'slash',
   'enemy.crossbow': 'xbow', 'enemy.shaman': 'cast', 'enemy.plague_mother': 'cast', 'enemy.ram': 'ram',
-  'enemy.black_knight': 'chop', 'enemy.baron': 'slam',
+  'enemy.black_knight': 'chop', 'enemy.baron': 'slam', 'enemy.siege_master': 'slam', 'enemy.rat_king': 'cast', 'enemy.raven_queen': 'cast',
   'enemy.wolf': 'stab', 'enemy.bomber': 'throw', 'enemy.thief': 'stab', 'enemy.shieldwall': 'thrust', 'enemy.necro': 'cast',
   'enemy.skeleton': 'slash', 'enemy.standard': 'banner', 'enemy.berserker': 'chop', 'enemy.ogre': 'slam', 'enemy.witch': 'cast',
   'enemy.harpy': 'lunge', 'enemy.sapper': 'slam', 'enemy.mangonel': 'fling', 'enemy.ghost': 'lunge', 'enemy.troll': 'slam',

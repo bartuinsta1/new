@@ -47,8 +47,9 @@ export const SCENARIO_CHIP: Rect = { x: W / 2 - 90, y: 1, w: 180, h: 16 };
 export const relicCardRect = (j: number): Rect => ({ x: 22 + j * 148, y: 40, w: 140, h: 112 });
 /** Owned relics: a row under the edict ribbon, top right (fills right to left, 8 per row). */
 /** Village chip (top right, under the relic rows) and its mend button (under the building icons). */
-export const villageRect = (relics: number): Rect => ({ x: W - 98, y: 21 + Math.max(1, Math.ceil(relics / 8)) * 13, w: 96, h: 12 });
-export const repairRect = (relics: number, buildings: number): Rect => ({ x: W - 98, y: villageRect(relics).y + (buildings ? 26 : 14), w: 70, h: 12 });
+/** Village chip: top left under the night preview, clear of the tower's defenders on the right. */
+export const villageRect = (_relics: number): Rect => ({ x: 4, y: 64, w: 96, h: 12 });
+export const repairRect = (relics: number, _buildings: number): Rect => ({ x: 104, y: villageRect(relics).y, w: 70, h: 12 });
 export const relicIconRect = (i: number): Rect => ({ x: W - 20 - (i % 8) * 13, y: 20 + Math.floor(i / 8) * 13, w: 12, h: 12 });
 
 // ---- Blacksmith overlay (covers the scene during the day)
@@ -67,7 +68,8 @@ export function forgePoolRects(i: number) {
 
 /** Synergy chip i in the HUD list (left edge, under tonight's raiders). */
 export function synergyRect(i: number): Rect {
-  return { x: 4, y: 70 + i * 10, w: 62, h: 9 };
+  // under the village chip and its row of buildings
+  return { x: 4, y: 90 + i * 10, w: 62, h: 9 };
 }
 
 /** Pazar tabs: gear for the army, or the reel's symbols. */
@@ -175,11 +177,18 @@ export function titleMenu(canResume: boolean) {
 
 // ---------- pause menu ----------
 export const BTN_PAUSE: Rect = { x: W - 16, y: 2, w: 14, h: 14 };
-export const PAUSE_ITEMS = ['resume', 'volume', 'speed', 'quality', 'language', 'title', 'abandon'] as const;
+export const PAUSE_ITEMS = ['resume', 'settings', 'speed', 'quality', 'language', 'title', 'abandon'] as const;
 export type PauseItem = (typeof PAUSE_ITEMS)[number];
 export const pauseRect = (i: number): Rect => ({ x: 22, y: 80 + i * 22, w: 176, h: 19 });
 /** Language chip in the title screen's top-right corner. */
 export const TITLE_LANG: Rect = { x: W - 74, y: 4, w: 70, h: 14 };
+/** Small chips along the top of the title screen that open the extra pages. */
+export const TITLE_EXTRAS = ['settings', 'credits', 'chronicle', 'history', 'achievements', 'daily'] as const;
+export type TitleExtra = (typeof TITLE_EXTRAS)[number];
+export function titleExtraRect(i: number): Rect {
+  if (i < 2) return { x: W - 74 - 62 * (i + 1), y: 4, w: 58, h: 14 };
+  return { x: 226 + (i - 2) * 62, y: 21, w: 58, h: 14 };
+}
 
 // ---------- night preview (top left: enemies come from the left) ----------
 export function previewRect(i: number, _n: number): Rect {

@@ -177,6 +177,10 @@ export const ENEMIES: EnemyDef[] = [
     summon: { enemy: 'ghost', every: 8, count: 2, reel: ['ghost', 'harpy', 'berserker', 'assassin', 'skeleton', 'wolf'] }, sprite: 'enemy.reel_lord',
     lore: T('Hanedanın kurucusuyla anlaşmayı yapan varlık. Kendi çarkını çevirir, çıkanı sahaya salar. Her kırılmamış zinciri onu korur.') },
   { id: 'black_knight', name: T('Kara Şövalye'), hp: 3800, atk: 34, speed: 6, cooldown: 10, bounty: 50, kingDamage: 15, armor: 10, frenzyBelow: 0.5, boss: true, sprite: 'enemy.black_knight' },
+  // alternate act bosses: each act's siege night brings one of two (picked by the seed)
+  { id: 'siege_master', name: T('Mancınık Beyi'), hp: 1650, atk: 22, speed: 6, cooldown: 14, bounty: 22, kingDamage: 10, boss: true, siege: true, bombard: { range: 70, splash: 20 }, drums: 0.15, summon: { enemy: 'raider', every: 9 }, sprite: 'enemy.siege_master', lore: T('Taş atar, davul çaldırır. Kapına uzaktan vurur, yakına gelmez.') },
+  { id: 'rat_king', name: T('Fare Kral'), hp: 2500, atk: 20, speed: 6, cooldown: 11, bounty: 30, kingDamage: 10, boss: true, poison: 4, regen: 6, summon: { enemy: 'rat', every: 5 }, sprite: 'enemy.rat_king', lore: T('Tacı kemirilmiş. Her beş saniyede sürüsüne yeni fare katar.') },
+  { id: 'raven_queen', name: T('Kuzgun Kraliçe'), hp: 3400, atk: 30, speed: 6, cooldown: 11, bounty: 50, kingDamage: 15, armor: 4, boss: true, hex: 8, blink: true, frenzyBelow: 0.4, summon: { enemy: 'harpy', every: 9 }, sprite: 'enemy.raven_queen', lore: T('Kapıda kaybolur, avluda belirir. Gökyüzünü harpilerle doldurur.') },
   // ---- Savaş 2.0: each one plays differently
   { id: 'wolf', name: T('Kurt Postlu'), hp: 30, atk: 4, speed: 26, cooldown: 7, bounty: 1, kingDamage: 1, flank: true, sprite: 'enemy.wolf', lore: T('Sürüyle gelir, en zayıf muhafızın şeridine kayar.') },
   { id: 'bomber', name: T('Barutçu'), hp: 36, atk: 0, speed: 14, cooldown: 10, bounty: 2, kingDamage: 3, explode: { damage: 60, radius: 26 }, sprite: 'enemy.bomber', lore: T('Kapıda patlar, yanındakileri de yakar. Fitili kısa, sabrı daha kısa.') },
@@ -206,7 +210,7 @@ export const NIGHTS: NightDef[] = [
   // night's lesson; later nights mix the lessons together.
   // ---- Perde I · Yağmacılar
   { id: 'n1', name: T('Birinci Gece'), act: 1, hpMult: 1.8, groups: [
-    { enemy: 'raider', count: 5, start: 3, every: 2.4 },
+    { enemy: 'raider', count: 5, start: 1, every: 2.4 },
     { enemy: 'thief', count: 1, start: 12, every: 1 },
   ] },
   { id: 'n2', name: T('Kurt Postlular'), act: 1, hpMult: 2.28, groups: [
@@ -230,7 +234,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'wolf', count: 6, start: 3, every: 1.5 },
     { enemy: 'ram', count: 2, start: 12, every: 8 },
   ] },
-  { id: 'n5', name: T('Kuşatma: Yağmacı Baron'), act: 1, hpMult: 3.65, groups: [
+  { id: 'n5', name: T('Kuşatma: Yağmacı Baron'), alt: { boss: 'baron', with: 'siege_master', name: T('Kuşatma: Mancınık Beyi') }, act: 1, hpMult: 3.65, groups: [
     { enemy: 'raider', count: 16, start: 1, every: 1.1 },
     { enemy: 'brute', count: 4, start: 5, every: 3.5 },
     { enemy: 'berserker', count: 3, start: 7, every: 4 },
@@ -270,7 +274,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'thief', count: 3, start: 12, every: 4 },
     { enemy: 'sapper', count: 3, start: 9, every: 4 },
   ] },
-  { id: 'n10', name: T('Kuşatma: Veba Anası'), act: 2, hpMult: 11.45, groups: [
+  { id: 'n10', name: T('Kuşatma: Veba Anası'), alt: { boss: 'plague_mother', with: 'rat_king', name: T('Kuşatma: Fare Kral') }, act: 2, hpMult: 11.45, groups: [
     { enemy: 'raider', count: 14, start: 1, every: 1 },
     { enemy: 'rat', count: 10, start: 3, every: 1 },
     { enemy: 'ghost', count: 3, start: 6, every: 4 },
@@ -310,7 +314,7 @@ export const NIGHTS: NightDef[] = [
     { enemy: 'assassin', count: 3, start: 12, every: 3 },
     { enemy: 'witch', count: 1, start: 14, every: 1 },
   ] },
-  { id: 'n15', name: T('Kuşatma: Kara Şövalye'), act: 3, hpMult: 10.53, groups: [
+  { id: 'n15', name: T('Kuşatma: Kara Şövalye'), alt: { boss: 'black_knight', with: 'raven_queen', name: T('Kuşatma: Kuzgun Kraliçe') }, act: 3, hpMult: 10.53, groups: [
     { enemy: 'man_at_arms', count: 8, start: 2, every: 2 },
     { enemy: 'shieldwall', count: 3, start: 3, every: 5 },
     { enemy: 'crossbow', count: 6, start: 5, every: 2 },
@@ -504,6 +508,9 @@ export const EDICTS: EdictDef[] = [
   { id: 'rally', name: T('Seferberlik'), desc: T('Tüm birimler tam iyileşir, 8 sn boyunca +%50 saldırı.'), effect: { type: 'rally', atk: 0.5, seconds: 8 }, sprite: 'relic.flag', assault: 'horn' },
   { id: 'oil', name: T('Kaynar Yağ'), desc: T('Kapının önündeki tüm düşmanlara 70 hasar.'), effect: { type: 'oil', damage: 70, reach: 45 }, sprite: 'relic.cauldron', assault: 'volley' },
   { id: 'repair', name: T('Marangozlar'), desc: T('Kapı canının %50’si onarılır (kırıksa yeniden kurulur).'), effect: { type: 'repair', fraction: 0.5 }, sprite: 'relic.hinge', assault: 'ram' },
+  { id: 'frost', name: T('Buz Rüzgârı'), desc: T('Tüm düşmanlar 6 sn boyunca %50 yavaşlar.'), effect: { type: 'frost', slow: 0.5, seconds: 6 }, sprite: 'relic.beads', assault: 'volley' },
+  { id: 'bells', name: T('Kilise Çanları'), desc: T('Tüm düşmanlar 2.5 sn sersemler (bosslar yarısı kadar).'), effect: { type: 'stun', seconds: 2.5 }, sprite: 'sym.cross', assault: 'horn' },
+  { id: 'tithe', name: T('Zorla Vergi'), desc: T('Hemen 4 altın, her gece için +1 altın daha.'), effect: { type: 'gold', base: 4, perNight: 1 }, sprite: 'sym.coin', assault: 'warcry' },
 ];
 
 /** On a Hücum night the day's edict is read as its marching counterpart. */
@@ -511,9 +518,12 @@ export const ASSAULT_EDICTS: EdictDef[] = [
   { id: 'horn', name: T('Hücum Borusu'), desc: T('Ordu tam iyileşir, 8 sn boyunca +%50 saldırı.'), effect: { type: 'rally', atk: 0.5, seconds: 8 }, sprite: 'relic.horn' },
   { id: 'volley', name: T('Ok Yağmuru'), desc: T('Kaledeki tüm savunuculara 60 hasar.'), effect: { type: 'volley', damage: 60 }, sprite: 'sym.bow' },
   { id: 'ram', name: T('Koçbaşı'), desc: T('Kale kapısı canının %20’sini kaybeder.'), effect: { type: 'ram', fraction: 0.2 }, sprite: 'relic.hinge' },
+  { id: 'warcry', name: T('Savaş Davulları'), desc: T('12 sn boyunca ordu +%35 saldırı.'), effect: { type: 'warcry', atk: 0.35, seconds: 12 }, sprite: 'relic.horn' },
 ];
 
 export const BALANCE: Balance = {
+  approachX: 50,
+  approachSprint: 3,
   startGold: 14,
   spinBaseCost: 2,
   spinCostPerNight: 0.5,

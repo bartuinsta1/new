@@ -253,7 +253,9 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     const berserk = 1 + (def.berserk ?? 0) * hurt;
     const rage = (e.frenzy ? 2 : 1) * berserk * (1 + rAtk);
     const slowed = e.slowUntil !== undefined && s.tick < e.slowUntil ? 1 - (e.slowBy ?? 0) : 1;
-    const speed = def.speed * (e.frenzy ? 1.5 : 1) * slowed * drums * (1 + rSpd) * (def.berserk ? 1 + 0.5 * def.berserk * hurt : 1) * scSpeed;
+    const speed = def.speed * (e.frenzy ? 1.5 : 1) * slowed * drums * (1 + rSpd) * (def.berserk ? 1 + 0.5 * def.berserk * hurt : 1) * scSpeed
+      // the long walk in from the edge, out of every defender's reach, is quick
+      * (e.x < (b.approachX ?? 0) ? (b.approachSprint ?? 1) : 1);
 
     let stopX: number;
     let target: { kind: 'unit'; unit: UnitInstance } | { kind: 'gate' } | { kind: 'king' };

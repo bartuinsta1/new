@@ -10,7 +10,7 @@ import { DIFFICULTIES, DYNASTY_RULES, PACT_CHAINS, lockedRelics, rulerName, rule
 import type { Content, RelicId } from '../core/types';
 import { portrait } from './art';
 import { sprite, type Pointer } from './draw';
-import { H, inRect, PACT_ROW, rulerRect, TITLE_PANEL, TITLE_LANG, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
+import { H, inRect, PACT_ROW, rulerRect, TITLE_PANEL, TITLE_LANG, TITLE_EXTRAS, titleExtraRect, type TitleExtra, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
 import { diamond, divider, dots, hoverAmt, logo, panel, ribbon, shadowText, slot, U, uiFont } from './ui';
 import { DEMO } from '../app/demo';
 import { T, breakLines, LANGS, lang } from '../i18n/index';
@@ -22,9 +22,16 @@ export interface TitleView {
   time: number;
   canResume: boolean;
   confirmNew?: boolean;
+  /** today's seeded run has not been played yet */
+  dailyNew?: boolean;
+}
+
+export function extraLabel(id: TitleExtra): string {
+  return { settings: T('Ayarlar'), credits: T('Jenerik'), chronicle: T('Kronik'), history: T('Geçmiş'), achievements: T('Başarımlar'), daily: T('Günün Seferi') }[id];
 }
 
 const STRIP_W = 212;
+const ROMAN_STEP = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const INK_TEXT = '#2a1d1f';
 
 let crowdCache: HTMLCanvasElement | null = null;
@@ -165,7 +172,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   const tmax = d.treasury >= DYNASTY_RULES.treasuryMax;
   if (tm.resume) entry(x, tm.resume, T('Devam Et'), p, true, 'resume', true);
   entry(x, tm.start, v.canResume ? (v.confirmNew ? T('Yeni Hükümdar · emin misin?') : T('Yeni Hükümdar')) : T('Hükümdarlığa Başla'), p, true, 'start', !v.canResume);
-  entry(x, tm.difficulty, T('Zorluk: {0}{1}', DIFFICULTIES[d.difficulty].name, d.cycle ? T(' · {0}. devir', d.cycle + 1) : ''), p, true, 'difficulty');
+  entry(x, tm.difficulty, T('Zorluk: {0}{1}', DIFFICULTIES[d.difficulty].name + (d.difficulty === 'nightmare' && d.ladderPick ? ` ${ROMAN_STEP[d.ladderPick - 1]}` : ''), d.cycle ? T(' · {0}. devir', d.cycle + 1) : ''), p, true, 'difficulty');
   entry(x, tm.unlock, locked ? T('Rölik Aç · {0} şan', vc) : T('Hazine dolu'), p, !!locked && d.glory >= vc, 'unlock');
   entry(x, tm.howto, T('Nasıl Oynanır · H'), p, true, 'howto');
   entry(x, tm.treasury, tmax ? T('Hazine {0}/{1}', d.treasury, DYNASTY_RULES.treasuryMax) : T('Hazine +{0} altın · {1} şan', DYNASTY_RULES.treasuryGold, tc), p, !tmax && d.glory >= tc, 'treasury');
@@ -180,6 +187,18 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     x.restore();
     shadowText(x, `◐ ${LANGS.find((l) => l.id === lang)!.name} ▾`, r.x + r.w / 2, r.y + 10, hov ? U.gold : U.cream, uiFont(7), 'center');
   }
+
+  // ---- page chips: settings, credits, chronicle, history, achievements, daily run
+  TITLE_EXTRAS.forEach((id, i) => {
+    if (DEMO && id === 'daily') return;
+    const r = titleExtraRect(i), hov = inRect(r, p.hoverX, p.hoverY);
+    x.save();
+    x.fillStyle = hov ? 'rgba(60,30,30,0.85)' : 'rgba(14,10,16,0.7)';
+    x.strokeStyle = hov ? U.gold : id === 'daily' && v.dailyNew ? U.red : 'rgba(233,215,180,0.35)'; x.lineWidth = 1;
+    x.beginPath(); x.roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 3); x.fill(); x.stroke();
+    x.restore();
+    shadowText(x, extraLabel(id), r.x + r.w / 2, r.y + 10, hov ? U.gold : U.cream, uiFont(7), 'center', r.w - 6);
+  });
 
   // ---- right: dynasty panel + vault
   const P = TITLE_PANEL;

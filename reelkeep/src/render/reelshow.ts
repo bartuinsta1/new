@@ -12,6 +12,7 @@
 //
 // Cosmetic only: reads events, never touches game state.
 
+import { comfort } from '../app/prefs';
 import type { Game } from '../core/game';
 import type { CueId } from '../audio/cues';
 import { CELLS, COLS, ROWS, type Rune, type Tumble } from '../core/reel';
@@ -554,7 +555,7 @@ export class ReelShow {
 
   drawReel(x: CanvasRenderingContext2D, time: number, hover = -1) {
     const st = this.game.state;
-    const sx = this.shake > 0 ? Math.sin(time * 70) * 1.8 * Math.min(1, this.shake / 0.4) : 0;
+    const sx = this.shake > 0 ? Math.sin(time * 70) * 1.8 * comfort.shake * Math.min(1, this.shake / 0.4) : 0;
     const frame = { x: REEL.x - 2 + sx, y: REEL.y - 2, w: GRID_W + 4, h: GRID_H + 4 };
     const stormNow = !!st.storm || (this.storm && this.busy());
     // streak heat, or the storm's violet burn

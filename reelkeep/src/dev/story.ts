@@ -613,7 +613,47 @@ function draw(t: number) {
   if (k > 0) { ctx.fillStyle = `rgba(10,6,8,${k})`; ctx.fillRect(0, 0, W, H); }
 }
 
-declare global { interface Window { __draw?: (t: number) => void; __ready?: boolean; __lines?: Line[]; __length?: number } }
+/**
+ * Store art (scripts/trailer/store-art.cjs): resize the page canvas to w×h and paint scene `scene` at
+ * time `t`, showing the 1920×1080 region `crop` crisp at any size, with an optional logo on top.
+ * `logoOnly` draws just the logo on a transparent canvas (the library logo).
+ */
+interface StoreShot { w: number; h: number; scene: number; t: number; crop: [number, number, number, number]; logo?: { x: number; y: number; size: number; tag?: boolean }; logoOnly?: boolean; dim?: number }
+function storeLogo(x: CanvasRenderingContext2D, cx: number, cy: number, size: number, tag: boolean) {
+  x.save(); x.translate(cx, cy);
+  iconAt(x, 'sym.crown', 0, -size * 0.82, size * 0.6, -0.04);
+  x.font = `800 ${size}px "Grenze", Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineJoin = 'round';
+  x.lineWidth = size * 0.2; x.strokeStyle = '#f3e6c8'; x.strokeText('Reelkeep', 0, 0);
+  x.lineWidth = size * 0.12; x.strokeStyle = C.ink; x.strokeText('Reelkeep', 0, 0);
+  x.fillStyle = C.gold; x.fillText('Reelkeep', size * 0.03, size * 0.04);
+  x.fillStyle = C.red; x.fillText('Reelkeep', 0, 0);
+  if (tag) {
+    x.font = `800 ${size * 0.22}px "Grenze", Georgia, serif`;
+    x.lineWidth = size * 0.05; x.strokeStyle = C.ink; x.strokeText(NAMES.tag, 0, size * 0.72);
+    x.fillStyle = '#f3e6c8'; x.fillText(NAMES.tag, 0, size * 0.72);
+  }
+  x.restore();
+}
+function storeShot(o: StoreShot) {
+  cv.width = o.w; cv.height = o.h;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, o.w, o.h);
+  if (!o.logoOnly) {
+    const [sx, sy, sw, sh] = o.crop;
+    const k = Math.max(o.w / sw, o.h / sh);
+    ctx.save();
+    ctx.setTransform(k, 0, 0, k, -sx * k + (o.w - sw * k) / 2, -sy * k + (o.h - sh * k) / 2);
+    paintScene(ctx, o.scene, o.t);
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.3; ctx.drawImage(PAPER, 0, 0);
+    ctx.restore();
+    if (o.dim) { ctx.fillStyle = `rgba(10,6,8,${o.dim})`; ctx.fillRect(0, 0, o.w, o.h); }
+  }
+  if (o.logo) storeLogo(ctx, o.logo.x, o.logo.y, o.logo.size, !!o.logo.tag);
+}
+
+declare global { interface Window { __draw?: (t: number) => void; __ready?: boolean; __lines?: Line[]; __length?: number; __store?: (o: StoreShot) => void } }
+window.__store = storeShot;
 window.__draw = draw;
 window.__lines = LINES;
 window.__length = LENGTH;

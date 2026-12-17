@@ -9,7 +9,7 @@
   const DONGU = { cark_doner_dongu: 2, ev_yaniyor_dongu: 4, kalp_atisi_dongu: 1.1, ortam_gece_dongu: 24, ortam_gunduz_dongu: 24, yuruyus_dongu: 2.4, zar_sallanir_dongu: 1, muzik_baskan: 56.16, muzik_carkin_efendisi: 63, muzik_gece_1: 62, muzik_gece_2: 63.18, muzik_gece_3: 62.37, muzik_gunduz: 58.52, muzik_menu: 67.2, muzik_pazar: 40 };
   const ILK = ['arayuz_tikla', 'arayuz_olmaz', 'arayuz_panel_ac', 'cark_kol', 'cark_doner_dongu', 'cark_durur_1', 'cark_durur_2', 'cark_durur_3', 'cark_sembol_patlar', 'cark_zincir_1', 'cark_kil_payi', 'cark_durtme', 'asker_katildi', 'asker_yerlesti', 'altin_kazan', 'zar_atilir'];
   const SONRA = ['cark_zincir_2', 'cark_zincir_3', 'cark_zincir_4', 'cark_zincir_5', 'cark_kazanc_kucuk', 'cark_kazanc_buyuk', 'cark_lanet', 'cark_hazine', 'asker_birlesti', 'asker_emdirildi', 'asker_kaynasti', 'asker_satildi', 'altin_harca', 'altin_yagmuru', 'kumar_kazan', 'kumar_kaybet', 'zar_sallanir_dongu', 'gece_borusu', 'kilic_1', 'kilic_2', 'kilic_3', 'kalkan_1', 'kalkan_2', 'mizrak', 'yay_1', 'yay_2', 'ok_saplanir', 'mancinik_atar', 'mancinik_vurur', 'buyu', 'sifa', 'zehir', 'dusman_olur_1', 'dusman_olur_2', 'dusman_olur_3', 'asker_olur', 'kapi_darbe_1', 'kapi_darbe_2', 'kapi_kirildi', 'kral_yaralandi', 'kalp_atisi_dongu', 'yuruyus_dongu', 'kurt_ulumasi', 'ferman_okunur', 'ferman_kaynar_yag', 'ferman_seferberlik', 'safak', 'sandik_acilir', 'rolik_siradan', 'rolik_efsane', 'demirci', 'kor_kazan', 'bina_kuruldu', 'ev_yaniyor_dongu', 'ev_onarildi', 'vergi', 'pazar_acilir', 'tac_devri', 'efendi_fisildar', 'zincir_kirildi', 'baskan_yagmaci_baron', 'baskan_veba_anasi', 'baskan_kara_sovalye', 'baskan_carkin_efendisi', 'baskan_devrildi', 'muzik_zafer', 'muzik_yenilgi'];
-  const BASKAN = { baron: 'baskan_yagmaci_baron', plague_mother: 'baskan_veba_anasi', black_knight: 'baskan_kara_sovalye', reel_lord: 'baskan_carkin_efendisi' };
+  const BASKAN = { baron: 'baskan_yagmaci_baron', siege_master: 'baskan_yagmaci_baron', plague_mother: 'baskan_veba_anasi', rat_king: 'baskan_veba_anasi', black_knight: 'baskan_kara_sovalye', raven_queen: 'baskan_kara_sovalye', reel_lord: 'baskan_carkin_efendisi' };
 
   let ctx, efekt, muzik, G = null, son = {}, tampon = {}, yuk = {}, bozuk = {}, acik = {}, calan = null, istenen = '';
   let son_ = null, zincir = 0, zincirT = 0, durak = 0, baskan = '', bitti = 0, devir = false, uluduGece = -1, pazarGun = -1, sonCal = 0, kisik = 1;
@@ -154,9 +154,9 @@
   function surekliSus() { for (const a of Object.keys(acik)) surekli(a, 0, 0.5); }
 
   window.RKSes = {
-    kur(c, cikis) {
+    kur(c, cikis, cikisMuzik) {
       ctx = c; efekt = c.createGain(); muzik = c.createGain(); efekt.gain.value = 0.8; muzik.gain.value = 0.55;
-      efekt.connect(cikis); muzik.connect(cikis);
+      efekt.connect(cikis); muzik.connect(cikisMuzik || cikis);
       document.addEventListener('visibilitychange', () => { muzik.gain.setTargetAtTime(document.hidden ? 0 : 0.55 * kisik, simdi(), 0.2); efekt.gain.setTargetAtTime(document.hidden ? 0 : 0.8, simdi(), 0.2); });
       // bos tiklamaya hafif dokunus; oyun o an baska ses caldiysa susar
       window.addEventListener('pointerdown', () => { const t = simdi(); setTimeout(() => { if (sonCal < t) vur('arayuz_tikla', 0.3, 0.08); }, 70); });

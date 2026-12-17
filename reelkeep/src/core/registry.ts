@@ -89,6 +89,7 @@ export function validateContent(c: Content, spriteKeys?: Set<string>): string[] 
       if (!enemyIds.has(g.enemy)) errs.push(`night "${n.id}" → missing enemy "${g.enemy}"`);
       if (g.count <= 0 || g.every <= 0 || g.start < 0) errs.push(`night "${n.id}" group "${g.enemy}" has bad timing`);
     }
+    if (n.alt && (!enemyIds.has(n.alt.with) || !n.groups.some((g) => g.enemy === n.alt!.boss))) errs.push(`night "${n.id}" has a bad alternate boss`);
     for (const p of n.assault?.posts ?? []) {
       if (!enemyIds.has(p.enemy)) errs.push(`night "${n.id}" fort → missing enemy "${p.enemy}"`);
       if (c.enemies.find((e) => e.id === p.enemy)?.boss) errs.push(`night "${n.id}" fort holds a boss`);
