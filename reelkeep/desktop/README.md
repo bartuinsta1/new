@@ -22,3 +22,12 @@ npm run dist         # Windows + Linux için paket klasörü üretir: desktop/di
 5. **Mağaza sayfası:** kapsül görselleri (başlık 920×430, küçük 462×174, ana 1232×706, dikey 748×896), kütüphane görselleri (kapsül 600×900, hero 3840×1240, logo en fazla 1280×720), en az 5 ekran görüntüsü (1920×1080), fragman. Güncel ölçüler: partner.steamgames.com/doc/store/assets
 7. **Yapay zekâ beyanı:** Steamworks içerik anketinde, oyuncunun gördüğü yapay zekâ destekli içerik (çizimleri üreten kod, metinler) beyan edilir.
 6. **Demo / Next Fest:** 1. Perde (5 gece) demo olarak ayrı bir App ID ile.
+
+## Steamworks köprüsü (başarımlar, bulut kayıt, overlay)
+
+- `steam.cjs` Steam'i `steamworks.js` ile açar. Paket `optionalDependencies` içinde: kurulamazsa ya da Steam kapalıysa oyun yine açılır, kayıt yalnız yerel dosyaya yazılır.
+- App ID `steam_appid.txt` dosyasından (ya da `STEAM_APP_ID` ortam değişkeninden) okunur. Şu an **480** (Valve'ın test uygulaması Spacewar). Steamworks'ten gerçek App ID'yi alınca bu dosyayı değiştir.
+- Başarımlar: oyun `ACH_` öneksiz BÜYÜK HARF API adlarıyla açar (ör. `FIRST_NIGHT`). Tam liste ve adlar: `docs/14-steam-magaza.md`. Steamworks panelinde aynı API adlarıyla tanımla.
+- Bulut kayıt: kayıt `userData/reelkeep-save.json` dosyasına ve Steam Cloud'a (`reelkeep-save.json`) yazılır; açılışta hangisinin `savedAt` değeri yeniyse o kullanılır. Steamworks'te Steam Cloud'u aç, kota olarak 1 MB yeterli.
+- Overlay: `electronEnableSteamOverlay()` ile açılır (Shift+Tab).
+- Kumanda: tarayıcı Gamepad API'si kullanılır; Steam Input'ta "Gamepad" şablonu yeterli.
