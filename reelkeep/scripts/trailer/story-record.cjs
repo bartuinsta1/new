@@ -1,5 +1,5 @@
 // Films the story trailer page frame by frame (needs `npx vite --port 5179` running).
-// usage: node scripts/trailer/story-record.cjs <outdir> [lang=en|tr] [fps=30]   STILLS="1,5.5,9" for chosen moments only
+// usage: node scripts/trailer/story-record.cjs <outdir> [lang=en|tr] [fps=30]   STILLS="1,5.5,9" for chosen moments only   CUT=long for the 78-second cut
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [out, lang = 'en', fpsArg = '30'] = process.argv.slice(2);
@@ -10,7 +10,7 @@ const fps = Number(fpsArg);
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(`http://localhost:5179/story.html?lang=${lang}&still=0`);
+  await p.goto(`http://localhost:5179/story.html?lang=${lang}&still=0${process.env.CUT ? '&cut=' + process.env.CUT : ''}`);
   await p.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
   await p.addStyleTag({ content: 'canvas{width:1920px!important;height:1080px!important}' });
   const len = await p.evaluate(() => window.__length);

@@ -9,7 +9,10 @@ import { icon, INK, portrait } from '../render/art';
 import { glyph } from '../render/glyphs';
 
 const W = 1920, H = 1080;
-export const LENGTH = 40;
+const params = new URLSearchParams(location.search);
+/** ?cut=long: the 78-second story trailer that tells the whole bargain; default is the 40-second cut. */
+const LONG = params.get('cut') === 'long';
+export const LENGTH = LONG ? 78 : 40;
 const lang = new URLSearchParams(location.search).get('lang') === 'tr' ? 'tr' : 'en';
 const subsOn = new URLSearchParams(location.search).get('subs') !== '0';
 
@@ -28,7 +31,7 @@ const C = {
 
 // ---------------------------------------------------------------- narration (EN / TR)
 interface Line { a: number; b: number; en: string; tr: string }
-export const LINES: Line[] = [
+const LINES_SHORT: Line[] = [
   { a: 0.5, b: 6.2, en: 'Long ago, the realm was dying. Raiders burned every village… and no army came.', tr: 'Çok eskiden krallık can çekişiyordu. Yağmacılar her köyü yaktı… ve hiçbir ordu gelmedi.' },
   { a: 6.9, b: 12.8, en: 'So the first king went down into the dark… and struck a bargain with the Wheel.', tr: 'Bunun üzerine ilk kral karanlığa indi… ve Çark’la bir pazarlık yaptı.' },
   { a: 13.4, b: 19.3, en: 'The Wheel gave him soldiers. In return, every king after him would belong to it.', tr: 'Çark ona asker verdi. Karşılığında ondan sonraki her kral Çark’a ait olacaktı.' },
@@ -38,8 +41,24 @@ export const LINES: Line[] = [
   { a: 37.7, b: 39.8, en: 'Reelkeep.', tr: 'Reelkeep.' },
 ];
 
+const LINES_LONG: Line[] = [
+  { a: 0.5, b: 6.9, en: 'Long ago, the realm was dying. Raiders burned every village… and no army came.', tr: 'Çok eskiden krallık can çekişiyordu. Yağmacılar her köyü yaktı… ve hiçbir ordu gelmedi.' },
+  { a: 7.8, b: 14.1, en: 'As his castle burned, the founding king went down into the dark… and knelt before the Wheel.', tr: 'Kalesi yanarken kurucu kral karanlığa indi… ve Çark’ın önünde diz çöktü.' },
+  { a: 15.0, b: 18.0, en: 'The Lord of the Wheel offered a bargain.', tr: 'Çarkın Efendisi bir pazarlık sundu.' },
+  { a: 18.4, b: 22.2, en: '“Your kingdom shall live. But from now on… the crown passes by the die.”', tr: '“Krallığın yaşasın. Ama bundan böyle… taç zarla geçecek.”' },
+  { a: 23.0, b: 30.0, en: 'The Wheel gave him soldiers. Every day it turns… and the castle fills.', tr: 'Çark ona asker verdi. Her gün döner… ve kale dolar.' },
+  { a: 31.0, b: 37.3, en: 'But the debt is collected every night. Raiders. Wolves. Ghosts.', tr: 'Ama borç her gece tahsil edilir. Yağmacılar. Kurtlar. Hayaletler.' },
+  { a: 38.2, b: 45.0, en: 'And at the end of every act, the Lord sends one of his champions.', tr: 'Ve her perdenin sonunda Efendi şampiyonlarından birini yollar.' },
+  { a: 45.8, b: 52.1, en: 'Kings fall. The die does not. It passes from heir to heir… and the debt with it.', tr: 'Krallar düşer, zar düşmez. Varisten varise geçer… borçla birlikte.' },
+  { a: 53.0, b: 60.0, en: 'Six houses. Six heirs. Each one rolls a new hand… a new army, a new chance.', tr: 'Altı hane. Altı varis. Her biri yeni bir el atar… yeni bir ordu, yeni bir şans.' },
+  { a: 60.8, b: 67.1, en: 'Five chains bind your bloodline. Break them, one by one…', tr: 'Beş zincir soyunu bağlıyor. Kır onları, birer birer…' },
+  { a: 68.0, b: 72.8, en: '…and face the Lord of the Wheel himself.', tr: '…ve Çarkın Efendisi’nin karşısına çık.' },
+  { a: 73.6, b: 77.6, en: 'Reelkeep.', tr: 'Reelkeep.' },
+];
+export const LINES = LONG ? LINES_LONG : LINES_SHORT;
+
 // scene boundaries (seconds); a short ink-blot wipe joins them
-const CUTS = [0, 6.6, 13.2, 19.8, 26.6, 33.0, 37.4, LENGTH];
+const CUTS = LONG ? [0, 7.4, 14.6, 22.6, 30.6, 37.8, 45.4, 52.6, 60.4, 67.6, 73.2, LENGTH] : [0, 6.6, 13.2, 19.8, 26.6, 33.0, 37.4, LENGTH];
 const WIPE = 0.7;
 
 // ---------------------------------------------------------------- helpers
@@ -374,6 +393,12 @@ const NAMES = {
   en: { raiders: 'Raiders', plague: 'Plague', knight: 'The Black Knight', tag: 'Break the five chains.', wish: 'WISHLIST ON STEAM', spin: 'Spin your fate.' },
   tr: { raiders: 'Yağmacılar', plague: 'Veba', knight: 'Kara Şövalye', tag: 'Beş zinciri kır.', wish: 'STEAM’DE İSTEK LİSTENE EKLE', spin: 'Kaderini çevir.' },
 }[lang];
+const NAMES_LONG = {
+  en: { wolves: 'Wolves', ghosts: 'Ghosts', tag: 'Break the bargain.', bosses: ['The Raider Baron', 'The Plague Mother', 'The Black Knight', 'The Siege Lord', 'The Rat King', 'The Raven Queen'] },
+  tr: { wolves: 'Kurtlar', ghosts: 'Hayaletler', tag: 'Pazarlığı boz.', bosses: ['Yağmacı Baron', 'Veba Anası', 'Kara Şövalye', 'Mancınık Beyi', 'Fare Kral', 'Kuzgun Kraliçe'] },
+}[lang];
+const RULER_LOOKS = ['unit.king_berengar', 'unit.king_anselm', 'unit.king_isolde', 'unit.king_eira', 'unit.king_godric', 'unit.king_morgause'];
+const RULER_NAMES = ['Berengar', 'Anselm', 'Isolde', 'Eira', 'Godric', 'Morgause'];
 
 function sceneBurning(x: CanvasRenderingContext2D, u: number, t: number) {
   const z = 1 + u * 0.008;
@@ -466,7 +491,10 @@ function sceneNight(x: CanvasRenderingContext2D, u: number, t: number) {
   char(x, 'unit.spearman', 1490, 645, 110, { t });
   char(x, 'unit.shieldbearer', 1630, 645, 110, { t });
   hills(x, 930, '#7d775a', 9, 12);
-  const foes: [string, number, number, number, string][] = [
+  const foes: [string, number, number, number, string][] = LONG ? [
+    ['enemy.raider', 1010, 0.0, 250, NAMES.raiders], ['enemy.brute', 820, 0.4, 270, ''], ['enemy.wolf', 600, 1.0, 220, NAMES_LONG.wolves],
+    ['enemy.ghost', 330, 1.8, 260, NAMES_LONG.ghosts], ['enemy.skeleton', 140, 2.4, 230, ''],
+  ] : [
     ['enemy.raider', 1010, 0.0, 250, NAMES.raiders], ['enemy.wolf', 760, 0.5, 220, ''],
     ['enemy.plague_mother', 300, 1.2, 330, NAMES.plague], ['enemy.black_knight', 600, 2.0, 340, NAMES.knight],
   ];
@@ -537,7 +565,7 @@ function sceneTitle(x: CanvasRenderingContext2D, u: number, t: number) {
   x.fillStyle = C.gold; x.fillText('Reelkeep', 6, 8);
   x.fillStyle = C.red; x.fillText('Reelkeep', 0, 0);
   x.restore();
-  hand(x, NAMES.tag, W / 2, 660, ease(prog(u, 0.8, 1.3)), 64, C.ink, 0);
+  hand(x, LONG ? NAMES_LONG.tag : NAMES.tag, W / 2, 660, ease(prog(u, 0.8, 1.3)), 64, C.ink, 0);
   // the five chains lie broken under the title
   for (let i = 0; i < 5; i++) { x.save(); x.globalAlpha = ease(prog(u, 1.0 + i * 0.08, 1.4 + i * 0.08)); chain(x, 600 + i * 150, 760, 700 + i * 150, 790 - (i % 2) * 40, 1, '#5a4c5a', 20, 0); x.restore(); }
   const pa = ease(prog(u, 1.0, 1.4));
@@ -550,7 +578,163 @@ function sceneTitle(x: CanvasRenderingContext2D, u: number, t: number) {
     x.restore();
   }
 }
-const SCENES = [sceneBurning, sceneBargain, sceneSoldiers, sceneNight, sceneHeir, sceneChains, sceneTitle];
+// ---------------------------------------------------------------- long-cut scenes
+/** The Lord speaks from the Wheel: the contract unrolls, the die seals it and drops into the king's hand. */
+function sceneOffer(x: CanvasRenderingContext2D, u: number, t: number) {
+  inkShape(x, [[-20, H + 20], [-20, 240], [320, 110], [720, 50], [1200, 50], [1600, 110], [1940, 240], [1940, H + 20]], '#5a4a52', 6, 4);
+  inkShape(x, [[120, H + 20], [200, 400], [500, 170], [960, 120], [1420, 170], [1720, 400], [1800, H + 20]], '#2e2229', 6, 4);
+  // the Wheel speaks: its eyes swell with every phrase
+  const speak = 0.75 + 0.25 * Math.abs(Math.sin(t * 6)) * ease(prog(u, 0.4, 1.0)) * (1 - ease(prog(u, 7.2, 7.8)));
+  const wx = 1000, wy = 400;
+  wheel(x, wx, wy, 280, t * 0.08, speak, t, 0.9 + 0.3 * Math.sin(t * 3));
+  inkShape(x, [[-20, 930], [600, 905], [1300, 915], [1940, 900], [1940, H + 20], [-20, H + 20]], '#3e3036', 5, 3);
+  // the founding king kneels, then rises to take the die
+  const rise = ease(prog(u, 5.6, 6.4));
+  char(x, 'unit.ruler0', 470, 990, 330, { t, rot: 0.22 * (1 - rise), flip: true });
+  // the contract: unrolls under the Wheel and the die stamps it
+  scroll(x, 1480, 780, prog(u, 0.6, 1.6), prog(u, 3.2, 3.8));
+  sparks(x, 1570, 850, prog(u, 3.3, 4.4), 12, 18, 170);
+  // the die leaves the seal and falls into the king's hand
+  const dp = ease(prog(u, 4.4, 6.0));
+  if (u > 4.3 && u < 7.9) {
+    const hx = 560, hy = 720;
+    const dx = lerp(1570, hx, dp), dy = lerp(850, hy, dp) - Math.sin(dp * Math.PI) * 300;
+    x.save();
+    const g = x.createRadialGradient(dx, dy, 0, dx, dy, 120);
+    g.addColorStop(0, 'rgba(244,210,122,0.8)'); g.addColorStop(1, 'rgba(244,210,122,0)');
+    x.globalCompositeOperation = 'lighter'; x.fillStyle = g; x.fillRect(dx - 120, dy - 120, 240, 240); x.restore();
+    x.save(); x.translate(dx, dy); x.rotate(dp * Math.PI * 4); glyph(x, 'die', 0, 0, 84, C.gold, C.ink); x.restore();
+  }
+  sparks(x, 560, 720, prog(u, 6.0, 7.0), 17, 14, 130);
+  // the crown answers: a faint chain from the hub to the crown
+  const ck = ease(prog(u, 6.4, 7.8));
+  if (ck > 0) { x.save(); x.globalAlpha = 0.7; chain(x, wx - 40, wy + 40, 470, 560, ck, '#8a76a8', 16); x.restore(); }
+  wash(x, '#5a3a5a', 0.38);
+}
+
+/** The act bosses step out of the night one by one, each with its name in the margin. */
+function sceneChampions(x: CanvasRenderingContext2D, u: number, t: number) {
+  const sky = x.createLinearGradient(0, 0, 0, 820);
+  sky.addColorStop(0, 'rgba(30,20,48,0.94)'); sky.addColorStop(1, 'rgba(78,52,80,0.78)');
+  x.fillStyle = sky; x.fillRect(0, 0, W, 820);
+  stars(x, t, 11);
+  // a full moon with the Lord's eyes in it, opening at the end
+  const mg = x.createRadialGradient(960, 250, 60, 960, 250, 300);
+  mg.addColorStop(0, 'rgba(255,230,170,0.35)'); mg.addColorStop(1, 'rgba(255,230,170,0)');
+  x.fillStyle = mg; x.fillRect(660, 0, 600, 560);
+  inkCircle(x, 960, 250, 130, '#efe2c4', 5, 1.5);
+  const eyes = ease(prog(u, 5.6, 6.6));
+  if (eyes > 0) for (const s of [-1, 1]) { x.fillStyle = `rgba(168,38,47,${0.9 * eyes})`; x.beginPath(); x.ellipse(960 + s * 42, 240, 13, 22 * eyes, 0, 0, Math.PI * 2); x.fill(); }
+  // harpies circle once the Raven Queen is out
+  const hp = prog(u, 4.8, 7.6);
+  for (let i = 0; i < 4 && hp > 0; i++) {
+    const a = hp * 5 + i * 1.6;
+    char(x, 'enemy.harpy', 960 + Math.cos(a) * (420 + i * 60), 330 + Math.sin(a * 1.3) * 90 - i * 30, 90, { t, flip: Math.sin(a) > 0, alpha: ease(prog(u, 4.8 + i * 0.2, 5.2 + i * 0.2)) });
+  }
+  hills(x, 760, '#7c7464', 4, 22);
+  hills(x, 900, '#6a654e', 15, 14);
+  // stones from the Siege Lord fly off to the right
+  for (let i = 0; i < 3; i++) {
+    const p = prog(u, 3.4 + i * 0.9, 4.4 + i * 0.9);
+    if (p > 0 && p < 1) { const sx = lerp(1060, 2000, p), sy = lerp(620, 560, p) - Math.sin(p * Math.PI) * 260; inkCircle(x, sx, sy, 18, C.stone, 4, 1.5); }
+  }
+  const order = ['enemy.baron', 'enemy.plague_mother', 'enemy.black_knight', 'enemy.siege_master', 'enemy.rat_king', 'enemy.raven_queen'];
+  const at = [0.5, 1.2, 1.9, 3.0, 3.8, 4.6];
+  order.forEach((k, i) => {
+    const cx = 230 + i * 292, by = i % 2 ? 930 : 990, h = i < 3 ? 280 : 320;
+    const p = prog(u, at[i]!, at[i]! + 0.55);
+    if (i >= 3) puff(x, cx, by - h * 0.5, prog(u, at[i]! - 0.05, at[i]! + 0.7), 40 + i);
+    char(x, k, cx, by, h, { t, pop: p, flip: false, bob: 1.5 });
+    if (i >= 3) sparks(x, cx, by - h * 0.6, prog(u, at[i]!, at[i]! + 0.9), 60 + i, 16, 150);
+    const ly = i % 2 ? by - h * 1.08 - 40 : by - h * 1.08 - 10;
+    hand(x, NAMES_LONG.bosses[i]!, cx, ly, ease(prog(u, at[i]! + 0.3, at[i]! + 0.7)), 40, i >= 3 ? C.goldHi : '#e8c070', i % 2 ? 0.04 : -0.04);
+  });
+  // the Rat King's swarm scurries along the front
+  const rp = prog(u, 4.2, 7.6);
+  for (let i = 0; i < 6 && rp > 0; i++) char(x, 'enemy.rat', lerp(1290, -200, ((rp * 0.9 + i * 0.13) % 1)), 1040 + (i % 2) * 14, 70, { t: t + i, walk: 1, flip: true });
+  wash(x, '#3b2f5e', 0.35);
+}
+
+/** The family tree: from the founding king, six houses, and the die hopping from heir to heir. */
+function sceneDynasty(x: CanvasRenderingContext2D, u: number, t: number) {
+  hills(x, 900, '#cdbd92', 27, 16);
+  char(x, 'unit.ruler0', 960, 390, 200, { t, pop: prog(u, 0.1, 0.6) });
+  const xs = RULER_LOOKS.map((_, i) => 260 + i * 280);
+  // the tree draws itself
+  const tk = ease(prog(u, 0.5, 1.2));
+  if (tk > 0) inkLine(x, [[960, 400], [960, lerp(400, 470, tk)]], 6);
+  const bk = ease(prog(u, 1.0, 1.8));
+  if (bk > 0) inkLine(x, [[lerp(960, xs[0]!, bk), 470], [lerp(960, xs[5]!, bk), 470]], 6);
+  RULER_LOOKS.forEach((k, i) => {
+    const d = 1.6 + i * 0.35;
+    const lk = ease(prog(u, d, d + 0.3));
+    if (lk > 0) inkLine(x, [[xs[i]!, 470], [xs[i]!, lerp(470, 530, lk)]], 5);
+    hand(x, RULER_NAMES[i]!, xs[i]!, 562, ease(prog(u, d + 0.2, d + 0.5)), 36, C.red, i % 2 ? 0.04 : -0.04);
+    char(x, k, xs[i]!, 880, 270, { t, pop: prog(u, d + 0.1, d + 0.6), flip: i < 3 });
+  });
+  // the die bounces along their heads and settles on one
+  const dk = prog(u, 4.0, 7.0);
+  if (dk > 0) {
+    const hops = 5, f = dk * hops, n = Math.min(hops - 1, Math.floor(f)), q = f - n;
+    const ax = xs[n]!, bx = xs[Math.min(5, n + 1)]!;
+    const fin = dk >= 1;
+    const dx = fin ? xs[5]! : lerp(ax, bx, q), dy = fin ? 560 : 560 - Math.sin(q * Math.PI) * 170;
+    const g = x.createRadialGradient(dx, dy, 0, dx, dy, 110);
+    g.addColorStop(0, 'rgba(244,210,122,0.75)'); g.addColorStop(1, 'rgba(244,210,122,0)');
+    x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = g; x.fillRect(dx - 110, dy - 110, 220, 220); x.restore();
+    x.save(); x.translate(dx, dy - 40); x.rotate(fin ? 0 : f * Math.PI * 2); glyph(x, 'die', 0, 0, 70, C.gold, C.ink); x.restore();
+  }
+  sparks(x, xs[5]!, 520, prog(u, 7.0, 7.8), 77, 14, 120);
+  wash(x, '#c8a878', 0.16);
+}
+
+/** The last stand: the Lord towers behind his Wheel, the heir and the army stand before him, the Wheel cracks. */
+function sceneLord(x: CanvasRenderingContext2D, u: number, t: number) {
+  x.fillStyle = 'rgba(24,16,26,0.9)'; x.fillRect(0, 0, W, H);
+  const spin = 0.15 + 2.2 * ease(prog(u, 0.5, 4.6));
+  const rise = ease(prog(u, 0.0, 1.6));
+  const shake = Math.max(0, 1 - Math.abs(u - 4.8) * 3) * 10;
+  x.save(); x.translate(Math.sin(t * 61) * shake, Math.cos(t * 43) * shake);
+  wheel(x, 1220, 290, 250, t * spin, 1, t, 1.2);
+  char(x, 'enemy.reel_lord', 1220, lerp(1600, 1190, rise), 600, { t, alpha: rise, bob: 2 });
+  // cracks of light run across the Wheel
+  const cr = ease(prog(u, 3.6, 5.0));
+  if (cr > 0) {
+    const r = rng(5);
+    x.save(); x.globalCompositeOperation = 'lighter'; x.strokeStyle = `rgba(255,220,140,${0.95 * cr})`; x.lineWidth = 7; x.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      let px = 1220, py = 290; const a = (i / 6) * Math.PI * 2 + r();
+      x.beginPath(); x.moveTo(px, py);
+      for (let j = 1; j <= 4; j++) { const d = (j / 4) * 250 * cr; px = 1220 + Math.cos(a + (r() - 0.5) * 0.5) * d; py = 290 + Math.sin(a + (r() - 0.5) * 0.5) * d; x.lineTo(px, py); }
+      x.stroke();
+    }
+    x.restore();
+  }
+  x.restore();
+  // the heir and the army, seen from behind the lines, facing the Lord
+  inkShape(x, [[-20, 960], [800, 930], [1940, 950], [1940, H + 20], [-20, H + 20]], '#2a2026', 5, 3);
+  const army: [string, number, number, number][] = [['unit.shieldbearer', 180, 1010, 230], ['unit.archer', 330, 1000, 220], ['unit.knight', 640, 1015, 240], ['unit.spearman', 780, 1005, 220]];
+  army.forEach(([k, ax, by, h], i) => char(x, k, ax, by, h, { t, pop: prog(u, 1.4 + i * 0.15, 1.9 + i * 0.15), flip: true }));
+  char(x, 'unit.king_isolde', 480, 1000, 300, { t, pop: prog(u, 1.2, 1.7), flip: true });
+  // the die held high, catching the light
+  const hold = ease(prog(u, 2.4, 3.2));
+  if (hold > 0) {
+    const dy = lerp(760, 560, hold);
+    const g = x.createRadialGradient(520, dy, 0, 520, dy, 150);
+    g.addColorStop(0, `rgba(244,210,122,${0.8 * hold})`); g.addColorStop(1, 'rgba(244,210,122,0)');
+    x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = g; x.fillRect(370, dy - 150, 300, 300); x.restore();
+    x.save(); x.translate(520, dy); x.rotate(t * 2); glyph(x, 'die', 0, 0, 72, C.gold, C.ink); x.restore();
+  }
+  // white flash as the Wheel breaks
+  const fl = Math.max(0, 1 - Math.abs(u - 5.1) * 2.2);
+  if (fl > 0) { x.fillStyle = `rgba(255,244,214,${fl})`; x.fillRect(0, 0, W, H); }
+}
+
+/** In the long cut the chains give way more slowly, one per narrated beat. */
+const sceneChainsSlow = (x: CanvasRenderingContext2D, u: number, t: number) => sceneChains(x, u * 0.72, t);
+const SCENES = LONG
+  ? [sceneBurning, sceneBargain, sceneOffer, sceneSoldiers, sceneNight, sceneChampions, sceneHeir, sceneDynasty, sceneChainsSlow, sceneLord, sceneTitle]
+  : [sceneBurning, sceneBargain, sceneSoldiers, sceneNight, sceneHeir, sceneChains, sceneTitle];
 
 // ---------------------------------------------------------------- frame
 const [bufA, xa] = canvas(W, H);
@@ -659,9 +843,9 @@ window.__lines = LINES;
 window.__length = LENGTH;
 void Promise.all([document.fonts.load('600 46px "Grenze"', 'Çğış'), document.fonts.load('800 46px "Grenze"', 'Çğış')]).then(() => {
   window.__ready = true;
-  if (!new URLSearchParams(location.search).has('still')) {
+  if (!params.has('still')) {
     const t0 = performance.now();
     const loop = () => { draw(((performance.now() - t0) / 1000) % LENGTH); requestAnimationFrame(loop); };
     loop();
-  } else draw(Number(new URLSearchParams(location.search).get('still')));
+  } else draw(Number(params.get('still')));
 });
