@@ -358,9 +358,11 @@ addEventListener('visibilitychange', () => {
 // ---------- scaling: integer scale for crisp pixels ----------
 let scale = 1;
 function resize() {
-  // whole-number steps keep the pixel art crisp; a window narrower than 480 px (a phone held upright) shrinks to fit instead
+  // whole-number steps keep the pixel art crisp, but not at any price: when the nearest whole
+  // step would leave more than ~15% of the screen empty (Steam Deck 1280×800, 1366×768 laptops)
+  // the stage fills the screen instead. A window narrower than 480 px shrinks to fit.
   const fit = Math.min(innerWidth / W, innerHeight / H);
-  scale = fit >= 1 ? Math.floor(fit) : fit;
+  scale = fit >= 1 && Math.floor(fit) / fit >= 0.85 ? Math.floor(fit) : fit;
   const dpr = devicePixelRatio || 1;
   stage.style.width = `${W * scale}px`;
   stage.style.height = `${H * scale}px`;

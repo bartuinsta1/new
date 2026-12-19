@@ -1348,13 +1348,14 @@ export class Renderer {
   }
 
   /** Centred grid of relic icons (pause + end screens). */
-  private relicGrid(ids: readonly string[], cx: number, y: number, cols: number) {
+  private relicGrid(ids: readonly string[], cx: number, y: number, cols: number, cell = 20) {
     const x = this.ctx;
     const n = Math.min(cols, ids.length);
+    const pad = cell >= 16 ? 2 : 1;
     ids.forEach((id, i) => {
-      const r = { x: Math.round(cx - (n * 20) / 2 + (i % cols) * 20), y: y + Math.floor(i / cols) * 20, w: 18, h: 18 };
+      const r = { x: Math.round(cx - (n * cell) / 2 + (i % cols) * cell), y: y + Math.floor(i / cols) * cell, w: cell - 2, h: cell - 2 };
       slot(x, r, 0);
-      drawSprite(x, this.game.reg.relic(id).sprite, r.x + 2, r.y + 2, 14, 14);
+      drawSprite(x, this.game.reg.relic(id).sprite, r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2);
     });
   }
 
@@ -1438,7 +1439,10 @@ export class Renderer {
         const u = c.units.find((q) => q.id === a.def);
         if (u) drawSprite(x, u.sprite, P.x + 182 + i * 14, P.y + 42, 13, 13);
       });
-      this.relicGrid(s.relics, W / 2, P.y + 60, 14);
+      // one row of 14 fits under the stats; a bigger hoard packs into two smaller rows inside the panel
+      const many = s.relics.length > 14;
+      const cols = many ? Math.ceil(s.relics.length / 2) : 14;
+      this.relicGrid(s.relics, W / 2, P.y + 60, cols, many ? Math.min(13, Math.floor((P.w - 16) / cols)) : 20);
     } else this.relicGrid(s.relics, W / 2, P.y + 46, 12);
     x.restore();
     if (t < 0.55) return;
