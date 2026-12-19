@@ -2,6 +2,7 @@
 // across the courtyard with two bounces and settles showing the face the game
 // already rolled (the result is decided by the core; this only performs it).
 
+import { comfort } from '../app/prefs';
 import * as THREE from 'three';
 import { icon } from '../render/art';
 import { spriteCanvas } from '../render/sprites';
@@ -91,7 +92,7 @@ export class KingDie {
     m.scale.set(1 + sq, 1 - sq, 1 + sq);
     if (this.glow) {
       this.glow.position.copy(m.position);
-      (this.glow.material as THREE.SpriteMaterial).opacity = after > 0 ? Math.min(0.55, after * 3) * (0.7 + 0.3 * Math.sin(after * 9)) : 0;
+      (this.glow.material as THREE.SpriteMaterial).opacity = after > 0 ? Math.min(0.55, after * 3) * (0.7 + 0.3 * comfort.flash * Math.sin(after * 9)) : 0;
     }
     if (after > REST) {
       const f = Math.min(1, (after - REST) / 0.3);

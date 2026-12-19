@@ -1,3 +1,4 @@
+import { finish } from './surface';
 // The Blender-made ruined monastery kit (src/assets/models, see
 // docs/09-blender-brief.md). Loads the .glb files, gives every piece the
 // diorama's look (cel shading from its baked vertex colours, an ink outline,
@@ -51,7 +52,7 @@ async function parse(url: string): Promise<THREE.Group> {
 
 export async function loadRuins(ramp: THREE.Texture): Promise<RuinsKit> {
   const [kit, die, forts, chest, village] = await Promise.all([parse(kitUrl), parse(dieUrl), parse(fortsUrl), parse(chestUrl), parse(villageUrl)]);
-  const body = new THREE.MeshToonMaterial({ color: '#ffffff', vertexColors: true, gradientMap: ramp });
+  const body = finish(new THREE.MeshToonMaterial({ color: '#ffffff', vertexColors: true, gradientMap: ramp }), 'stone', 2);
   const ink = outlineMat(0.03);
   const glows: THREE.MeshBasicMaterial[] = [];
   const pieces = new Map<string, THREE.Object3D>();
