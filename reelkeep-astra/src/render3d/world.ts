@@ -32,6 +32,8 @@ import { spriteCanvas } from '../render/sprites';
 import { ACTION_DUR, attackStyle, CADENCE, GAIT, IMPACT, pose, startAction, type ActionKind, type PuppetState, type RigKind } from './puppet';
 import { Vfx, type Flame, xEyeTex } from './vfx';
 import { Debris } from './debris';
+import { Fireflies, GradeEffect, Mist, skyMaterial, tiltShift } from './photo';
+import type { TiltShiftEffect } from 'postprocessing';
 import { T } from '../i18n/index';
 import { drawCrest, rankOf, RANKS } from '../render/rank';
 
@@ -621,6 +623,14 @@ export class World3D {
   private mood = 0;
   private kick = 0;
   private vfx!: Vfx;
+  // Astra edition: photogenic layer
+  private grade!: GradeEffect;
+  private tilt!: TiltShiftEffect;
+  private tiltPass!: EffectPass;
+  private mist?: Mist;
+  private flies?: Fireflies;
+  private rim = new THREE.DirectionalLight('#ffd0a0', 0.9);
+  private photoScale = 1;
   /** 0 = normal colours, 1 = grey and dim (menus and modals over the world). */
   moodTarget = 0;
 
@@ -645,7 +655,12 @@ export class World3D {
     noise.blendMode.opacity.value = 0.18;
     // saturation can push a vivid orange's blue below zero; soft-light grain then takes a root of it and the pixel turns black
     const floor = new Effect('floor', 'void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { outputColor = max(inputColor, vec4(0.0)); }');
-    this.composer.addPass(new EffectPass(this.camera, this.bloom, hue, bc, floor, vignette));
+    this.grade = new GradeEffect();
+    this.composer.addPass(new EffectPass(this.camera, this.bloom, hue, bc, this.grade, floor, vignette));
+    // the miniature look: a sharp band through the castle, a soft blur over the sky and the near grass
+    this.tilt = tiltShift();
+    this.tiltPass = new EffectPass(this.camera, this.tilt);
+    this.composer.addPass(this.tiltPass);
     this.grunge = new Effect('grunge', GRUNGE_FRAG, { uniforms: new Map<string, THREE.Uniform>([['amount', new THREE.Uniform(1)], ['aspect', new THREE.Uniform(16 / 9)]]) });
     this.composer.addPass(new EffectPass(this.camera, this.chroma, this.grunge, noise));
 
@@ -758,12 +773,7 @@ export class World3D {
     sc.radius = 3;
 
     // sky dome (a big gradient card far behind everything)
-    this.sky = new THREE.ShaderMaterial({
-      uniforms: { top: { value: new THREE.Color('#4b3a78') }, bottom: { value: new THREE.Color('#e9a27a') } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec2 vUv; void main(){ float t = smoothstep(0.25, 0.95, vUv.y); gl_FragColor = vec4(mix(bottom, top, t), 1.0);\n#include <colorspace_fragment>\n}',
-      depthWrite: false,
-    });
+    this.sky = skyMaterial();
     const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(3200, 900), this.sky);
     skyMesh.position.set(W / 2, 260, -900);
     skyMesh.renderOrder = -10;
@@ -783,6 +793,16 @@ export class World3D {
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#fff6dc', size: 3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
     s.add(this.stars);
+
+    // a cool rim light from behind the castle, so silhouettes lift off the hills
+    this.rim.position.set(W / 2 + 160, 260, -420);
+    this.rim.target.position.set(W / 2, 0, 0);
+    s.add(this.rim, this.rim.target);
+    // ground mist and wandering glow motes
+    this.mist = new Mist(W / 2, 0);
+    s.add(this.mist.group);
+    this.flies = new Fireflies(W / 2, 0);
+    s.add(this.flies.points);
 
     // background ridges, back to front (fog fades them into the sky)
     const ridges: [string, number, number, number, number, number][] = [
@@ -2334,6 +2354,8 @@ export class World3D {
     this.renderer.shadowMap.enabled = !low;
     this.sun.castShadow = !low;
     this.bloom.intensity = low ? 0 : 1.1;
+    this.tiltPass.enabled = !low;
+    if (this.mist) this.mist.group.visible = !low;
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (m) for (const mt of Array.isArray(m) ? m : [m]) mt.needsUpdate = true;
@@ -2351,6 +2373,7 @@ export class World3D {
     this.grunge.uniforms.get('aspect')!.value = cssW / Math.max(1, cssH);
     this.pMat.uniforms.scale!.value = (cssH * Math.min(dpr, 2)) / SCENE_H / 3.2;
     this.pGlowMat.uniforms.scale!.value = this.pMat.uniforms.scale!.value;
+    this.photoScale = (cssH * Math.min(dpr, 2)) / SCENE_H / 3.2;
   }
 
   render(dt: number, ui: WorldUi) {
@@ -2778,6 +2801,17 @@ export class World3D {
     (this.stars.material as THREE.PointsMaterial).opacity = k * (0.75 + 0.25 * Math.sin(this.now * 3));
     (this.moon.material as THREE.SpriteMaterial).color.copy(lerpC('#ffd8a0', '#dfe8ff'));
     this.moon.position.y = 220 + 90 * k;
+    // Astra: sky glow follows the sun/moon, mist and motes breathe with the night, the grade shifts
+    const su = this.sky.uniforms;
+    (su.glow!.value as THREE.Color).copy(lerpC('#ffc890', '#b8c8ff')).lerp(pc.sun, 0.35);
+    (su.glowAt!.value as THREE.Vector2).set(0.5 + (this.moon.position.x - W / 2) / 3200, 0.5 + (this.moon.position.y - 260) / 900);
+    su.night!.value = k;
+    su.time!.value = this.now;
+    this.mist?.update(dt, pc.fog, k);
+    this.flies?.update(dt, k, this.photoScale);
+    this.grade.night = k;
+    this.rim.color.copy(lerpC('#ffc89a', '#8fb4ff'));
+    this.rim.intensity = 0.7 + 0.5 * k;
     this.bloom.intensity = 0.8 + 0.7 * k;
     // torches flicker, much brighter at night
     this.torches.forEach((t, i) => {

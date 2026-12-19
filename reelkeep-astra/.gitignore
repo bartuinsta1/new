@@ -4,3 +4,4 @@ dist-single
 vite.log
 docs/karakter-sayfasi/
 dist-qa
+node_modules
