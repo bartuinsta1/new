@@ -139,7 +139,7 @@ hold(S.plague, 61.9, 'enemy.plague_mother', 7, ['enemy.rat', 'enemy.witch', 'ene
 }, 'PLAGUE');
 hold(S.knight, 65.1, 'enemy.black_knight', 7.6, ['enemy.man_at_arms', 'enemy.lancer', 'enemy.man_at_arms', 'enemy.lancer'], (r) => {
   tower(r, 0, -4, 4, 19, 0.14, 0.85, { wall: '#9a8f95', roof: null }); for (const [x, z, h] of [[-8, 2, 12], [8, 2, 13], [-6, -8, 15], [6.4, -8, 14]] as const) tower(r, x, z, 2, h, 0.08, 0.7, { wall: '#9a8f95', roof: '#5d4c58', roofH: 6.5, flag: COL.wine }); wall(r, 0, 2.6, 12, 6, 0, 0.1, 0.5, '#9a8f95');
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, g = new THREE.Group(); r.add(g, Math.cos(a) * 14, 0, Math.sin(a) * 12.5); g.rotation.y = -a; const c = cone(0.8, 5 + (i % 3) * 1.6, '#6d6068', {}, 5); c.rotation.z = -0.35; g.add(c); r.rise(c, 8.5, 0.02 + i * 0.02, 0.3 + i * 0.025); } return undefined;
+  for (let i = 0; i < 16; i++) { if (i > 2 && i < 6) continue; const a = (i / 16) * 6.283, g = new THREE.Group(); r.add(g, Math.cos(a) * 14, 0, Math.sin(a) * 12.5); g.rotation.y = -a; const c = cone(0.8, 5 + (i % 3) * 1.6, '#6d6068', {}, 5); c.rotation.z = -0.35; g.add(c); r.rise(c, 8.5, 0.02 + i * 0.02, 0.3 + i * 0.025); } return undefined;
 }, 'KNIGHT');
 
 // ---- the barrow of kings
