@@ -163,6 +163,11 @@ export class SketchRenderer {
   private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   readonly line: THREE.ShaderMaterial;
   readonly fin: THREE.ShaderMaterial;
+  /** camera motion blur: how far the shutter smears each point of the page between two frames */
+  private mb: THREE.ShaderMaterial;
+  private m: THREE.WebGLRenderTarget;
+  /** view-projection of the frame before; null after a cut */
+  prev: THREE.Matrix4 | null = null;
   constructor(canvas: HTMLCanvasElement, readonly w: number, readonly h: number, readonly ss: number, overlay: THREE.Texture) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
     this.r.setSize(w, h, false);
@@ -171,6 +176,21 @@ export class SketchRenderer {
     const W = Math.round(w * ss), H = Math.round(h * ss);
     this.g = new THREE.WebGLRenderTarget(W, H, { count: 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.c = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.m = this.c.clone();
+    this.mb = new THREE.ShaderMaterial({
+      uniforms: { tC: { value: this.c.texture }, M: { value: new THREE.Matrix4() }, k: { value: new THREE.Vector2() }, uFar: U.uFar, on: { value: 0 } }, vertexShader: VERT, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tC; uniform mat4 M; uniform vec2 k; uniform float uFar, on; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main(){
+          vec4 c = texture2D(tC, vUv); gl_FragColor = c; if (on < .5) return;
+          float d = c.a >= .9995 ? 4000. : max(c.a * uFar, 1.);
+          vec4 q = M * vec4((vUv * 2. - 1.) * k * d, -d, 1.); if (q.w <= .01) return;
+          vec2 v = (vUv - (q.xy / q.w * .5 + .5)) * .55; float l = length(v); if (l < .0006) return; v *= min(1., .09 / l);
+          vec3 s = vec3(0.); float j = h(gl_FragCoord.xy) - .5;
+          for (int i = 0; i < 16; i++) s += texture2D(tC, vUv + v * ((float(i) + .5 + j) / 16. - .5)).rgb;
+          gl_FragColor = vec4(s / 16., c.a);
+        }` });
     this.quad.frustumCulled = false; this.qs.add(this.quad);
     this.line = new THREE.ShaderMaterial({
       uniforms: { ...U, tC: { value: this.g.textures[0] }, tD: { value: this.g.textures[1] }, res: { value: new THREE.Vector2(W, H) }, ss: { value: ss }, sky: { value: 0 }, skyRot: { value: 0 }, fog: { value: new THREE.Vector2(60, 260) }, wob: { value: 1 } },
@@ -231,7 +251,7 @@ export class SketchRenderer {
         }`,
     });
     this.fin = new THREE.ShaderMaterial({
-      uniforms: { tC: { value: this.c.texture }, tO: { value: overlay }, res: { value: new THREE.Vector2(w, h) }, focus: { value: 40 }, apert: { value: 1 }, uFar: U.uFar, fade: { value: 0 }, over: { value: 1 }, frame: { value: 0 }, asp: { value: w / h }, bars: { value: 0 }, blurY: { value: 0 } },
+      uniforms: { tC: { value: this.m.texture }, tO: { value: overlay }, res: { value: new THREE.Vector2(w, h) }, focus: { value: 40 }, apert: { value: 1 }, uFar: U.uFar, fade: { value: 0 }, over: { value: 1 }, frame: { value: 0 }, asp: { value: w / h }, bars: { value: 0 }, blurY: { value: 0 } },
       vertexShader: VERT, depthTest: false, depthWrite: false,
       fragmentShader: /* glsl */ `
         uniform sampler2D tC, tO; uniform vec2 res; uniform float focus, apert, uFar, fade, over, frame, asp, bars, blurY; varying vec2 vUv;
@@ -268,6 +288,8 @@ export class SketchRenderer {
     this.r.setRenderTarget(this.g); this.r.setClearColor(0x000000, 0); this.r.clear();
     this.r.render(scene, cam);
     this.quad.material = this.line; this.r.setRenderTarget(this.c); this.r.render(this.qs, this.qc);
+    const u = this.mb.uniforms, th = Math.tan((cam.fov * Math.PI) / 360); u.on!.value = this.prev ? 1 : 0; if (this.prev) u.M!.value.multiplyMatrices(this.prev, cam.matrixWorld); u.k!.value.set(th * cam.aspect, th);
+    this.quad.material = this.mb; this.r.setRenderTarget(this.m); this.r.render(this.qs, this.qc);
     this.quad.material = this.fin; this.r.setRenderTarget(null); this.r.render(this.qs, this.qc);
   }
 }

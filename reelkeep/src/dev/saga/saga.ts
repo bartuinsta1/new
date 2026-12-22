@@ -191,7 +191,16 @@ const REV: Key[] = [
 const STOP = [0, 0, 3], STOP_AT = [36.0, 36.8, 37.8];
 
 let grown = '';
+let dry = false;
+const before = new THREE.Matrix4(), eye0 = new THREE.Vector3(), dir0 = new THREE.Vector3(), dir1 = new THREE.Vector3();
+/** One frame. The moment before is posed first (not drawn) so the shutter knows how the camera moved. */
 export function draw(t: number) {
+  const back = Math.max(0, t - 1 / 24); dry = true; paint(back); dry = false;
+  cam.updateMatrixWorld(); before.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); eye0.copy(cam.position); cam.getWorldDirection(dir0);
+  moved = true; paint(t);
+}
+let moved = false;
+function paint(t: number) {
   t = clamp(t, 0, LENGTH - 0.001); U.uTime.value = t; U.uBoil.value = Math.floor(t * 8); const L = sk.line.uniforms, N = sk.fin.uniforms; N.frame!.value = Math.floor(t * 24) % 997; N.fade!.value = 0; N.blurY!.value = 0; N.bars!.value = 0.062; L.sky!.value = 0; L.skyRot!.value = t * 0.012; L.wob!.value = 1; (L.fog!.value as THREE.Vector2).set(46, 175); shake = 0; ox.clearRect(0, 0, W, H);
   const inU = t >= T.under && t < T.army, inR = t >= T.reel; drum.visible = !inU; under.visible = inU; big.visible = inR; drum.rotation.x = 0; titleG.visible = inR; bits.visible = !inU;
   if (inU) return finish(underworld(t), t);
@@ -267,7 +276,7 @@ function reveal(t: number): string {
 }
 const ZERO = new THREE.Group(); const INV_F = U.uInvF;
 function finish(_: string, t: number) {
-  if (t < T.reel) INV_F.value = 0; const N = sk.fin.uniforms; N.focus!.value = focus; N.apert!.value = apert * 1.5; overTex.needsUpdate = true; sk.render(scene, cam);
+  if (t < T.reel) INV_F.value = 0; const N = sk.fin.uniforms; N.focus!.value = focus; N.apert!.value = apert * 1.5; if (dry) return; overTex.needsUpdate = true; cam.updateMatrixWorld(); sk.prev = cam.position.distanceTo(eye0) < 40 && cam.getWorldDirection(dir1).angleTo(dir0) < 0.35 && moved ? before : null; sk.render(scene, cam);
 }
 
 (async () => {

@@ -209,11 +209,17 @@ const fm: THREE.Material[] = [];
 function flameMat(k: number) { return (fm[k] ??= ink('#ffffff', { map: flameTex[k]!, cut: true, side: THREE.DoubleSide, hatch: 0, sat: 1.05, glow: 0.001, extra: { uniforms: {}, head: '', body: 'extraC = wash; extraK = .9;' } })); }
 export function flickerFlame(f: THREE.Group, t: number, seed: number) { f.children.forEach((m, i) => { (m as THREE.Mesh).material = flameMat((Math.floor(t * 8 + seed * 3.7) + i) % 4); }); }
 
+/** The smoke line keeps a pen's width: it thins to nothing instead of looming up in front of the lens. */
+function smokeMat(rad: number): THREE.Material {
+  const m = ink(COL.dark, { extra: { uniforms: { rad: { value: rad } }, head: '', body: '/*smoke*/' } }), o = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { o.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform float rad;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float sd = -(modelViewMatrix * vec4(position, 1.)).z; transformed -= normal * rad * (1. - smoothstep(5., 30., sd)); }'); };
+  return m;
+}
 /** Smoke drawn as one long curling pen line. */
 export function smoke(h: number, seed: number): THREE.Mesh {
   const R = rng(seed), pts: THREE.Vector3[] = []; const n = 90, ph = R() * 6;
   for (let i = 0; i < n; i++) { const u = i / n, r = h * 0.05 + h * 0.16 * u; pts.push(new THREE.Vector3(Math.cos(u * 26 + ph) * r + u * u * h * 0.5, u * h, Math.sin(u * 26 + ph) * r * 0.35)); }
-  const m = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, h * 0.0042, 5), COL.dark); m.castShadow = false; m.userData.n = m.geometry.index!.count; return m;
+  const m = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, h * 0.0042, 5), COL.dark); m.material = smokeMat(h * 0.0042); m.castShadow = false; m.userData.n = m.geometry.index!.count; return m;
 }
 export function drawSmoke(m: THREE.Mesh, a: number, b: number) { const n = m.userData.n as number; const s = Math.floor(clamp(a) * n / 30) * 30, e = Math.floor(clamp(b) * n / 30) * 30; m.geometry.setDrawRange(s, Math.max(0, e - s)); m.visible = e > s; }
 
