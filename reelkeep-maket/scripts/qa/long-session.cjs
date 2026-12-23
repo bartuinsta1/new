@@ -26,7 +26,7 @@ const PREF = { melee: ['gate', 'courtyard', 'wall'], ranged: ['wall', 'tower', '
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.addInitScript(() => {
-    for (const k of ['intro', 'howto', 'tutorial']) localStorage.setItem(`reelkeep.${k}.v1`, 'true');
+    for (const k of ['intro', 'howto', 'tutorial']) localStorage.setItem(`reelkeep-maket.${k}.v1`, 'true');
   });
   const p = await ctx.newPage();
   const cdp = await ctx.newCDPSession(p);

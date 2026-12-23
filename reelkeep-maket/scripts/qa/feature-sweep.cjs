@@ -16,7 +16,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.addInitScript(() => {
-    for (const k of ['intro', 'howto', 'tutorial']) localStorage.setItem(`reelkeep.${k}.v1`, 'true');
+    for (const k of ['intro', 'howto', 'tutorial']) localStorage.setItem(`reelkeep-maket.${k}.v1`, 'true');
     // a stub gamepad the test can steer: window.__pad = { axes, buttons }
     window.__pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     navigator.getGamepads = () => (window.__padOn ? [{ id: 'stub', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), axes: window.__pad.axes, buttons: window.__pad.buttons }] : []);
@@ -28,7 +28,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   const box = async () => (await (await p.$$('canvas')).at(-1).boundingBox());
   const click = async (x, y, wait = 400) => { const bb = await box(); await p.mouse.click(bb.x + (x / W) * bb.width, bb.y + (y / H) * bb.height); await p.waitForTimeout(wait); };
   const mouseTo = async (x, y) => { const bb = await box(); await p.mouse.move(bb.x + (x / W) * bb.width, bb.y + (y / H) * bb.height); };
-  const settings = () => p.evaluate(() => JSON.parse(localStorage.getItem('reelkeep.settings') || '{}'));
+  const settings = () => p.evaluate(() => JSON.parse(localStorage.getItem('reelkeep-maket.settings') || '{}'));
   const shot = (n) => p.screenshot({ path: `${out}/${n}.png` });
   const load = async (q = '') => { await p.goto(url + q); await p.waitForTimeout(4500); };
 
@@ -62,8 +62,11 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   await shot('03_settings_rebound');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 
+  // the model building itself is a cut scene: any key goes straight to the game
+  const skipOpening = async () => { await p.waitForFunction(() => window.__world?.interlude, null, { timeout: 15000 }).catch(() => {}); const was = await p.evaluate(() => !!window.__world?.interlude); for (let i = 0; i < 12 && (await p.evaluate(() => !!window.__world?.interlude)); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); } await p.waitForTimeout(900); check('opening scene plays and skips', was && !(await p.evaluate(() => !!window.__world?.interlude))); };
+
   // ---- start a run from the title with Enter; Q spins, Space no longer does
-  await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+  await p.keyboard.press('Enter'); await skipOpening();
   let guideAte = false;
   const spins = () => p.evaluate(() => window.__game.state.spinsToday);
   const sc = await p.evaluate(() => window.__game.state.scenarioChoices.length);
@@ -88,7 +91,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   await p.waitForTimeout(1200); // autosave
   await load();
   await shot('06_title_resume');
-  await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(5000);
   const after = await p.evaluate(() => ({ night: window.__game.state.night, gold: window.__game.state.gold, units: window.__game.state.units.length }));
   check('save/resume keeps the run', JSON.stringify(before) === JSON.stringify(after), `${JSON.stringify(before)} vs ${JSON.stringify(after)}`);
 
@@ -99,14 +102,15 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   await click(60, pauseY(6), 500); // abandon (asks to confirm)
   await click(60, pauseY(6), 1500);
   await shot('07_after_abandon');
-  const hist = await p.evaluate(() => JSON.parse(localStorage.getItem('reelkeep.history.v1') || '[]').length);
+  const hist = await p.evaluate(() => JSON.parse(localStorage.getItem('reelkeep-maket.history.v1') || '[]').length);
   check('abandon records the run in history', hist >= 1, `history=${hist}`);
   await p.keyboard.press('Enter'); await p.waitForTimeout(1500); // end screen → title
 
   // ---- daily run: open the page, start it, it uses the seeded options
   await load();
   await click(extra(5).x + 29, extra(5).y + 7, 700);
-  await click(136, 182, 2500); // daily card Start button
+  await click(136, 182, 800); // daily card Start button
+  await skipOpening();
   const seeded = await p.evaluate(() => window.__game?.options?.seeded ?? null);
   check('daily run starts with a seed tag', !!seeded, JSON.stringify(seeded));
   await shot('08_daily_run');

@@ -141,6 +141,7 @@ function dailyClick() {
       screen = 'game';
       paused = false;
       newGame(run.seed, undefined, 'debug', run.options);
+      world?.opening(true);
     });
   }));
 }

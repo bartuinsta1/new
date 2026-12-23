@@ -2405,7 +2405,7 @@ export class World3D {
   private meetBoss(a: Actor, name: string) {
     const x = a.pos.x, big = a.scale / PUPPET;
     this.stage.whirl(3);
-    this.startInterlude(name, T('BOSS'), this.path(4, [
+    this.startInterlude(name, T('Perde Başkanı'), this.path(4, [
       [0, [x + 150, 66, 170], [x + 10, 14, 0], 1],
       [1.5, [x + 62 * big, 15, 92 * big], [x, 15 * big, 0], 1.05],
       [2.6, [x + 40 * big, 12, 96 * big], [x, 17 * big, 0], 1.1],

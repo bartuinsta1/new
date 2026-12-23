@@ -21,7 +21,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${process.env.VITE_DEMO === '1' ? 'Reelkeep Demo' : 'Reelkeep Prototip'}</title>
+<title>${process.env.VITE_DEMO === '1' ? 'Reelkeep Demo' : 'Reelkeep kâğıt maket'}</title>
 <style>
 ${css}
 :root{color-scheme:dark}
