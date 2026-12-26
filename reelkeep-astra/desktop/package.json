@@ -1,13 +1,15 @@
 {
   "name": "reelkeep-desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Reelkeep desktop build (Electron)",
   "main": "main.cjs",
   "scripts": {
     "build:app": "cd .. && npm run build && rm -rf desktop/app && cp -r dist desktop/app",
     "start": "npm run build:app && electron .",
-    "dist": "npm run build:app && electron-builder --win --linux --dir"
+    "dist": "node build.mjs full win linux",
+    "dist:demo": "node build.mjs demo win linux",
+    "dist:mac": "node build.mjs full mac && node build.mjs demo mac"
   },
   "build": {
     "appId": "com.reelkeep.game",
@@ -19,23 +21,46 @@
       "app/**/*"
     ],
     "win": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
     },
     "linux": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "build/icon.png",
+      "category": "Game"
     },
     "extraFiles": [
       {
         "from": "steam_appid.txt",
         "to": "steam_appid.txt"
       }
-    ]
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.strategy-games",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "afterPack": "./after-pack.cjs"
   },
   "devDependencies": {
     "electron": "33.2.1",
-    "electron-builder": "25.1.8"
+    "electron-builder": "25.1.8",
+    "png-to-ico": "^2.1.8",
+    "resedit": "^2.0.3"
   },
   "optionalDependencies": {
     "steamworks.js": "0.4.0"
-  }
+  },
+  "author": "Reelkeep"
 }

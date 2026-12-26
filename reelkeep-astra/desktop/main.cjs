@@ -33,7 +33,7 @@ function createWindow() {
         const img = await win.webContents.capturePage();
         fs.writeFileSync(SMOKE, img.toPNG());
         app.quit();
-      }, 1500);
+      }, Number(process.env.REELKEEP_SMOKE_WAIT) || 1500);
     });
   }
 }

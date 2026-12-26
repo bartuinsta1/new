@@ -575,7 +575,7 @@ export class World3D {
   private nightK = 0;
   private starPhase = { value: 0 };
   private stars!: THREE.Points;
-  private moon!: THREE.Sprite;
+  private moon!: THREE.Mesh;
   private gateDoor!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshToonMaterial>;
   private gateTex: THREE.Texture[] = [];
   private scars: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -836,12 +836,13 @@ export class World3D {
     s.add(skyMesh);
 
     // moon / sun disc
-    this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: paint(256,256,x => {
+    // (a flat card, not a sprite: a sprite tilts with the camera and its halo dips behind the sky)
+    this.moon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: paint(256,256,x => {
       const g = x.createRadialGradient(128,128,0,128,128,128);
       g.addColorStop(.27,'white'); g.addColorStop(.28,'rgba(255,255,255,.42)');
       g.addColorStop(1,'rgba(255,255,255,0)');
       x.fillStyle = g; x.fillRect(0,0,256,256);
-    }), color: '#fff2c8', fog: false, depthWrite: false }));
+    }), color: '#fff2c8', transparent: true, fog: false, depthWrite: false }));
     this.moon.scale.set(120, 120, 1);
     this.moon.position.set(W / 2 - 146, 62, -211);
     s.add(this.moon);
@@ -2935,7 +2936,7 @@ export class World3D {
     this.starPhase.value = comfort.flash < 1 ? 0 : this.now * 1.6;
     this.sky.uniforms.drift!.value = this.low ? 0 : this.now * .001;
     this.sky.uniforms.night!.value = k;
-    (this.moon.material as THREE.SpriteMaterial).color.copy(lerpC('#ffd8a0', '#dfe8ff'));
+    (this.moon.material as THREE.MeshBasicMaterial).color.copy(lerpC('#ffd8a0', '#dfe8ff'));
     this.moon.position.y = 61 + 14 * k;
     this.bloom.intensity = (.44 + .38 * k) * (.5 + .5 * comfort.flash);
     // torches flicker, much brighter at night

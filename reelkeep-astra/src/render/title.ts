@@ -260,7 +260,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     ribbon(x, { x: P.x + P.w / 2 - mw / 2, y: P.y - 24, w: mw, h: 14 }, U.redDark);
     shadowText(x, v.message, P.x + P.w / 2, P.y - 14, U.cream, uiFont(7), 'center');
   }
-  shadowText(x, v.canResume ? T('Enter: devam · M: ses · Hanedan bu tarayıcıda saklanır') : T('Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır'), P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
+  shadowText(x, v.canResume ? T('Enter: devam · M: ses · Hanedan otomatik kaydedilir') : T('Enter / Boşluk: başla · M: ses · Hanedan otomatik kaydedilir'), P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
   x.restore();
 }
 

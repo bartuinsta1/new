@@ -678,7 +678,10 @@ export class Renderer {
       if (def.rarity && def.rarity !== 'common') shadowText(x, RARITY_NAME[def.rarity], r.x + r.w / 2, r.y + 46, RARITY_COLOR[def.rarity], font(6), 'center');
       if (def.building) shadowText(x, T('KÖY BİNASI'), r.x + r.w / 2, r.y + 46, U.gold, font(6), 'center');
       dots(x, r.x + 30, r.x + r.w - 30, r.y + 62);
-      this.wrap(def.desc, r.x + r.w / 2, r.y + 74, r.w - 22, 9, U.creamDim, 7);
+      // long descriptions get a smaller, tighter setting so they stay clear of the button
+      x.font = font(7);
+      const long = breakLines(def.desc, r.w - 22, (q) => x.measureText(q).width).length > 2;
+      this.wrap(def.desc, r.x + r.w / 2, r.y + (long ? 71 : 74), r.w - (long ? 18 : 22), long ? 7.5 : 9, U.creamDim, long ? 6 : 7);
       prompt(x, { x: r.x + 34, y: r.y + r.h - 19, w: r.w - 68, h: 13 }, T('Seç'), hov, `relic${j}`);
       x.restore();
     });
