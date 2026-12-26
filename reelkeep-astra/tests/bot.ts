@@ -38,7 +38,7 @@ function forge(g: Game): void {
   if (s.gold - g.gildCost() >= keep() * 2) g.dispatch({ type: 'forgeGild', symbol: 'bow' });
 }
 
-const ITEM_RANK = ['chalice', 'whetstone', 'boots', 'fork', 'mail', 'amulet', 'thorns', 'frost', 'boss', 'holy_water', 'string', 'rabbit'];
+const ITEM_RANK = ['chalice', 'whetstone', 'boots', 'fork', 'mail', 'amulet', 'thorns', 'frost', 'boss', 'holy_water', 'string', 'rabbit', 'headsman', 'greatsword', 'raven_feather', 'bear_pelt', 'black_powder', 'silver_tip', 'royal_pin', 'lantern', 'rage_charm', 'fishing_net', 'oak_heart', 'silver_beads'];
 
 /** Pazar habits: from night 2, spend up to a third of the purse on gear for the best placed fighters. */
 function shop(g: Game): void {

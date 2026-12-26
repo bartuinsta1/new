@@ -7,7 +7,7 @@
 //
 // Pure and deterministic like combat.ts: Game owns the start and the end.
 
-import { collectDead, LANE_W, TICKS_PER_SECOND, type CombatResult } from './combat';
+import { collectDead, finish, heavyBlow, LANE_W, phoenixRise, TICKS_PER_SECOND, type CombatResult } from './combat';
 import type { EventBus } from './events';
 import type { Registry } from './registry';
 import type { Modifiers } from './relics';
@@ -114,6 +114,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
       bus.emit({ type: 'unitRevived', uid: u.uid });
       return;
     }
+    if (u.hp <= 0 && phoenixRise(s, reg, bus, m, u, syn)) return;
     if (u.hp <= 0) { u.hp = 0; u.alive = false; bus.emit({ type: 'unitFell', uid: u.uid }); }
   };
 
@@ -150,7 +151,9 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     const gear = gearOf(reg, u);
     const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
     const atk0 = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
-    const atk = s.tick < s.buff.untilTick ? Math.round(atk0 * (1 + s.buff.atk)) : atk0;
+    const atk1 = s.tick < s.buff.untilTick ? Math.round(atk0 * (1 + s.buff.atk)) : atk0;
+    const atk = gear?.fury && u.hp < st.maxHp / 2 ? Math.round(atk1 * (1 + gear.fury)) : atk1;
+    if (gear?.regen && u.hp < st.maxHp) u.hp = Math.min(st.maxHp, u.hp + st.maxHp * gear.regen * DT);
     const uz = marchZ(s, u);
     const isMelee = def.role === 'melee';
     const reach = isMelee ? b.meleeReach : st.range;
@@ -183,16 +186,20 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
       const target = targets[0]!;
       const hits = def.role === 'splash' ? living().filter((e) => dist2(e.x, e.z, target.x, target.z) <= (def.splash ?? 0))
         : def.pierce ? targets.slice(0, def.pierce) : [target];
+      const heavy = heavyBlow(m, u);
       for (const e of hits) {
         const edef = reg.enemy(e.def);
-        let dmg = Math.max(1, Math.round(atk * f.atk) - (edef.armor ?? 0));
+        let dmg = Math.max(1, Math.round(atk * f.atk * heavy * (edef.boss ? 1 + m.bossSlayer : 1)) - (edef.armor ?? 0));
         if (edef.phantom && def.role === 'ranged' && !def.holy) dmg = 0;
         const was = e.hp > 0;
         e.hp -= dmg;
+        if (dmg > 0) finish(m, gear, e, edef);
         bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg, ...(dmg === 0 ? { blocked: true } : {}) });
         if (def.slow) { e.slowUntil = s.tick + 3 * TICKS_PER_SECOND; e.slowBy = def.slow; }
         if (def.killGrow && was && e.hp <= 0) u.kills = (u.kills ?? 0) + 1;
-        if (gear?.lifesteal && dmg > 0) u.hp = Math.min(st.maxHp, u.hp + Math.max(1, Math.round(dmg * gear.lifesteal)));
+        const drink = (gear?.lifesteal ?? 0) + (m.vamp[def.role] ?? 0);
+        if (drink && dmg > 0) u.hp = Math.min(st.maxHp, u.hp + Math.max(1, Math.round(dmg * drink)));
+        if (m.chill && def.role === 'ranged' && dmg > 0) { e.slowUntil = Math.max(e.slowUntil ?? 0, s.tick + 2 * TICKS_PER_SECOND); e.slowBy = Math.max(e.slowBy ?? 0, m.chill); }
         if (gear?.bounty && was && e.hp <= 0) { s.gold += gear.bounty; bus.emit({ type: 'goldChanged', gold: s.gold, delta: gear.bounty, reason: 'bounty' }); }
       }
       acted = true;
@@ -206,7 +213,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     if (acted) u.cd = st.cooldown;
   }
   const before = new Set(s.enemies.filter((e) => e.wave).map((e) => e.wave!));
-  collectDead(s, reg, bus);
+  collectDead(s, reg, bus, m);
   for (const w of before) {
     if (s.enemies.some((e) => e.wave === w) || s.pending.some((p) => p.wave === w)) continue;
     s.gold += WAVE_BOUNTY;
@@ -261,7 +268,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     if (def.stun && u.alive && !gear?.ward) { u.stunUntil = s.tick + Math.round(def.stun * TICKS_PER_SECOND); bus.emit({ type: 'unitStunned', uid: u.uid, seconds: def.stun }); }
     if (def.poison && u.alive && !gear?.ward) u.poison = { perTick: def.poison * DT, until: s.tick + 4 * TICKS_PER_SECOND };
   }
-  collectDead(s, reg, bus);
+  collectDead(s, reg, bus, m);
 
   if (a.fortHp <= 0) return { nightOver: true, kingDead: false };
   if (!army().length || a.ticksLeft <= 0) return { nightOver: true, kingDead: false };

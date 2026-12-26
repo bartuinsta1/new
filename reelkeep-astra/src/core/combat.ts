@@ -9,11 +9,11 @@
 
 import type { EventBus } from './events';
 import type { Registry } from './registry';
-import type { EnemyDef, EnemyInstance, RunState, UnitInstance, ZoneId } from './types';
+import type { EnemyDef, EnemyInstance, GearPatch, RunState, UnitInstance, ZoneId } from './types';
 import type { Modifiers } from './relics';
 import { effectiveStats, gearOf, wornDef, zoneAura } from './units';
 import { scenarioOf, scenarioSpeed } from './scenario';
-import { synergy } from './synergy';
+import { synergy, type Synergy } from './synergy';
 
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
@@ -56,6 +56,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       bus.emit({ type: 'unitRevived', uid: u.uid });
       return;
     }
+    if (u.hp <= 0 && phoenixRise(s, reg, bus, m, u, syn)) return;
     if (u.hp <= 0) {
       u.hp = 0;
       u.alive = false;
@@ -92,7 +93,9 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     if (def.role === 'support') continue; // banners only lift the others
     const st = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse);
     const lifted = Math.round(st.atk * (1 + zoneAura(s.units, u.slot, reg, m)));
-    const atk = s.tick < s.buff.untilTick ? Math.round(lifted * (1 + s.buff.atk)) : lifted;
+    const calm = s.tick < s.buff.untilTick ? Math.round(lifted * (1 + s.buff.atk)) : lifted;
+    const atk = gear?.fury && u.hp < st.maxHp / 2 ? Math.round(calm * (1 + gear.fury)) : calm;
+    if (gear?.regen && u.hp < st.maxHp) u.hp = Math.min(st.maxHp, u.hp + st.maxHp * gear.regen * DT);
     if (!st.active) continue;
     if (u.cd > 0) u.cd--;
     if (u.cd > 0) continue;
@@ -124,9 +127,10 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
         const hits = def.role === 'splash'
           ? living().filter((e) => dist2(e.x, e.z, target.x, target.z) <= (def.splash ?? 0))
           : def.pierce ? inRange.slice(0, def.pierce) : [target];
+        const heavy = heavyBlow(m, u);
         for (const e of hits) {
           const edef = reg.enemy(e.def);
-          let dmg = Math.max(1, atk - (edef.armor ?? 0));
+          let dmg = Math.max(1, Math.round(atk * heavy * (edef.boss ? 1 + m.bossSlayer : 1)) - (edef.armor ?? 0));
           let blocked = false;
           // phantoms: plain shots pass through; blades, blasts and the holy hurt them
           if (edef.phantom && def.role === 'ranged' && !def.holy) { dmg = 0; blocked = true; }
@@ -141,6 +145,8 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
           if (edef.chainWard && s.lordChains && dmg > 0) dmg = Math.max(1, Math.round(dmg * Math.max(0, 1 - edef.chainWard * s.lordChains)));
           const wasAlive = e.hp > 0;
           e.hp -= dmg;
+          if (dmg > 0) finish(m, gear, e, edef);
+          if (m.chill && def.role === 'ranged' && dmg > 0 && (e.slowUntil ?? 0) < s.tick + 2 * TICKS_PER_SECOND) { e.slowUntil = s.tick + 2 * TICKS_PER_SECOND; e.slowBy = Math.max(e.slowBy ?? 0, m.chill); }
           bus.emit({ type: 'unitAttacked', uid: u.uid, eid: e.eid, damage: dmg, ...(blocked ? { blocked: true } : {}) });
           if (def.slow) { e.slowUntil = s.tick + 3 * TICKS_PER_SECOND; e.slowBy = def.slow; }
           if (def.knockback && !edef.boss && !edef.siege && edef.hp < 250 && e.hp > 0) {
@@ -149,9 +155,9 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
             if (e.x < before) bus.emit({ type: 'enemyKnocked', eid: e.eid, dx: e.x - before });
           }
           if (def.killGrow && wasAlive && e.hp <= 0) u.kills = (u.kills ?? 0) + 1;
-          if (gear?.lifesteal && dmg > 0) {
-            const max = effectiveStats(def, u.tier, u.slot, b, m, u, s.curse).maxHp;
-            u.hp = Math.min(max, u.hp + Math.max(1, Math.round(dmg * gear.lifesteal)));
+          const drink = (gear?.lifesteal ?? 0) + (m.vamp[def.role] ?? 0);
+          if (drink && dmg > 0) {
+            u.hp = Math.min(st.maxHp, u.hp + Math.max(1, Math.round(dmg * drink)));
           }
           if (gear?.bounty && wasAlive && e.hp <= 0) {
             s.gold += gear.bounty;
@@ -163,7 +169,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
     }
     if (acted) u.cd = st.cooldown;
   }
-  collectDead(s, reg, bus);
+  collectDead(s, reg, bus, m);
 
   // 3. enemies move / attack
   const enrageTick = b.enrageAfter * TICKS_PER_SECOND;
@@ -340,7 +346,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       if (target!.kind === 'king') {
         s.kingHp = Math.max(0, s.kingHp - def.kingDamage);
         bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: def.kingDamage });
-        if (s.kingHp === 0) return { nightOver: true, kingDead: true };
+        if (s.kingHp === 0) { e.hp = 0; return { nightOver: true, kingDead: true }; }
       }
       e.hp = 0;
       continue;
@@ -358,6 +364,7 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       const gdmg = def.bombard ? Math.round(dmg * 0.7) : dmg;
       s.gateHp = Math.max(0, s.gateHp - (syn.demir >= 3 ? Math.round(gdmg * 0.7) : gdmg));
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'gate', damage: gdmg });
+      if (m.gateThorns && !def.bombard) e.hp -= Math.max(1, Math.round(gdmg * m.gateThorns));
       if (def.bombard) {
         // the stone bursts over the gate guards
         for (const u of s.units) if (u.alive && u.slot === 'gate' && dist2(b.zoneX.gate, unitZ(s, u), b.zoneX.gate, e.z) <= def.bombard.splash) hurtUnit(u, Math.round(dmg * 0.5));
@@ -386,11 +393,11 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
       bus.emit({ type: 'enemyAttacked', eid: e.eid, target: 'king', damage: hurt });
       bus.emit({ type: 'enemyLeaked', eid: e.eid, def: e.def, damage: hurt });
       bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: hurt });
-      if (s.kingHp === 0) return { nightOver: true, kingDead: true };
+      if (s.kingHp === 0) { s.enemies = s.enemies.filter((o) => !leaked.includes(o)); return { nightOver: true, kingDead: true }; }
     }
   }
   if (leaked.length) s.enemies = s.enemies.filter((e) => !leaked.includes(e));
-  collectDead(s, reg, bus);
+  collectDead(s, reg, bus, m);
   for (const e of spawned) {
     s.enemies.push(e);
     bus.emit({ type: 'enemySpawned', eid: e.eid, def: e.def });
@@ -401,7 +408,30 @@ export function stepNight(s: RunState, reg: Registry, bus: EventBus, m: Modifier
   return { nightOver, kingDead: false };
 }
 
-export function collectDead(s: RunState, reg: Registry, bus: EventBus): void {
+/** Üçüncü Göz: every n-th blow of a unit lands harder. */
+export function heavyBlow(m: Modifiers, u: UnitInstance): number {
+  if (!m.nthHit) return 1;
+  u.hits = (u.hits ?? 0) + 1;
+  return u.hits % m.nthHit.n === 0 ? m.nthHit.mult : 1;
+}
+
+/** Kasap Kancası, Cellat Baltası: a raider under the threshold dies at the touch (never a boss). */
+export function finish(m: Modifiers, gear: GearPatch | undefined, e: EnemyInstance, def: EnemyDef): void {
+  const below = Math.max(m.execute, gear?.execute ?? 0);
+  if (below && !def.boss && e.hp > 0 && e.hp < e.maxHp * below) e.hp = 0;
+}
+
+/** Anka Tüyü: the night's first fallen soldiers rise again at half strength. */
+export function phoenixRise(s: RunState, reg: Registry, bus: EventBus, m: Modifiers, u: UnitInstance, syn: Synergy): boolean {
+  if (!(s.phoenix ?? 0) || u.revived) return false;
+  s.phoenix!--;
+  u.revived = true;
+  u.hp = Math.round(effectiveStats(wornDef(reg, u, syn), u.tier, u.slot, reg.content.balance, m, u, s.curse).maxHp / 2);
+  bus.emit({ type: 'unitRevived', uid: u.uid });
+  return true;
+}
+
+export function collectDead(s: RunState, reg: Registry, bus: EventBus, m?: Modifiers): void {
   const dead = s.enemies.filter((e) => e.hp <= 0);
   if (!dead.length) return;
   s.enemies = s.enemies.filter((e) => e.hp > 0);
@@ -409,6 +439,8 @@ export function collectDead(s: RunState, reg: Registry, bus: EventBus): void {
     const def = reg.enemy(e.def);
     s.gold += def.bounty;
     s.stats.kills++;
+    // Mahzen Anahtarı: every few raiders one carries a coin
+    if (m?.killGold && s.stats.kills % m.killGold === 0) { s.gold++; bus.emit({ type: 'goldChanged', gold: s.gold, delta: 1, reason: 'relic' }); }
     if (!def.boss && !def.raise && s.graves.length < 12) s.graves.push({ x: e.x, z: e.z });
     bus.emit({ type: 'enemyDied', eid: e.eid, def: e.def, bounty: def.bounty, x: e.x, z: e.z });
     bus.emit({ type: 'goldChanged', gold: s.gold, delta: def.bounty, reason: 'bounty' });

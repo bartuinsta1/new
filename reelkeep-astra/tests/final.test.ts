@@ -102,7 +102,8 @@ describe('final: Çarkın Efendisi', () => {
     expect(after.difficulty).toBe('nightmare');
     expect(loadDynasty(after, DEFAULT_CONTENT).difficulty).toBe('nightmare');
     expect(loadDynasty({ ...after, cycle: 0 }, DEFAULT_CONTENT).difficulty).toBe('normal');
+    // the Lord's fall is not the end of the road: the player may ride on
     f.state.phase = 'victory';
-    expect(f.dispatch({ type: 'continueEndless' }).ok).toBe(false);
+    expect(f.dispatch({ type: 'continueEndless' }).ok).toBe(true);
   });
 });

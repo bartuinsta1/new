@@ -33,6 +33,7 @@ describe('night combat', () => {
     const many: NightDef[] = [{ id: 'm', name: 'm', groups: [{ enemy: 'raider', count: 5, start: 0, every: 1 }] }];
     const g = new Game(1, contentWith({ gateHp: 20, kingHp: 3 }, { nights: many }));
     g.dispatch({ type: 'startNight' });
+    g.state.lastStand = true; // the one refusal to fall is already spent (see legacy.test.ts)
     runNight(g);
     expect(g.state.kingHp).toBe(0);
     expect(g.state.phase).toBe('defeat');

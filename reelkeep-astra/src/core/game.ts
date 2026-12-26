@@ -8,13 +8,13 @@
 import { collectDead, stepNight, TICKS_PER_SECOND } from './combat';
 import { DEFAULT_CONTENT } from './data/content';
 import { TUTORIAL_KOR, TUTORIAL_RIG } from './data/tutorial';
-import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, ladderMods, type RunOptions } from './dynasty';
+import { DEFAULT_DIE, DIE_FACES, DIFFICULTIES, ladderMods, type CustomRules, type Legacy, type RunOptions } from './dynasty';
 import { EventBus, type GameEvent } from './events';
 import { gildBlocker, gildCost, removeBlocker, removeCost, rollItems, rollOffers } from './forge';
 import { assaultWaves, setupAssault, stepAssault } from './assault';
 import { cascade, COLS, coinPay, countGrid, findWins, ROWS, dropRunes, pointsToTiers, rollGrid, stamp, winPoints } from './reel';
 import { createRegistry, type Registry } from './registry';
-import { gateMax, kingMax, modifiers, rollBuildingChoices, rollRelicChoices, type Modifiers } from './relics';
+import { gateMax, kingMax, modifiers, situational, rollBuildingChoices, rollRelicChoices, type Modifiers } from './relics';
 import { Rng } from './rng';
 import { rollScenarios, scenarioOf } from './scenario';
 import { copies, gem, goldFor, rerollPrice, rollReels, type Treasure, type TreasureSym } from './treasure';
@@ -146,7 +146,40 @@ export class Game {
       this.state.gateHp = this.gateMax();
       this.state.kingHp = this.kingMax();
     }
+    if (options.custom) this.applyCustom(options.custom);
+    if (options.legacy) this.applyLegacy(options.legacy);
     this.state.rngState = this.rng.state;
+  }
+
+  /** Özel Sefer: the player's own rules for the start (enemy rules are read at nightfall). */
+  private applyCustom(c: CustomRules): void {
+    const s = this.state;
+    s.gold = Math.max(0, s.gold + c.gold);
+    // relics on the house, from their own rng
+    const r = new Rng((s.seed ^ 0x5eed) >>> 0);
+    s.relics.push(...rollRelicChoices(r, this.reg, s.relics, c.relics, 0));
+    s.gateHp = this.gateMax();
+    s.kingHp = this.kingMax();
+  }
+
+  /** Vasiyet: what the fallen king left to this one (rng-free). */
+  private applyLegacy(l: Legacy): void {
+    const s = this.state;
+    if (l.gold) s.gold += l.gold;
+    if (l.kor) s.kor = (s.kor ?? 0) + l.kor;
+    if (l.relic) {
+      this.reg.relic(l.relic);
+      // the same relic twice does nothing: it is sold for the heir
+      if (s.relics.includes(l.relic)) s.gold += LEGACY_SOLD;
+      else { s.relics.push(l.relic); s.gateHp = this.gateMax(); s.kingHp = Math.max(1, this.kingMax()); }
+    }
+    if (l.unit) {
+      const def = this.reg.unit(l.unit.def);
+      const u: UnitInstance = { uid: s.nextUid++, def: def.id, tier: 1, slot: 'bench', hp: 0, cd: 0, alive: true, lvl: l.unit.lvl, vet: l.unit.vet };
+      if (l.unit.trait) u.traits = [{ ...l.unit.trait }];
+      u.hp = this.unitStats(u).maxHp;
+      s.units.push(u);
+    }
   }
 
   // ---------- queries ----------
@@ -157,8 +190,10 @@ export class Game {
 
   spinCost(): number {
     const b = this.balance;
+    const m = this.mods();
+    if (this.state.spinsToday < m.freeSpins) return 0;
     const raw = b.spinBaseCost + Math.floor(b.spinCostPerNight * (this.state.night - 1)) + Math.floor(this.state.spinsToday / b.spinCostStepEvery);
-    return Math.max(1, raw - this.mods().spinDiscount - (this.synergy().halk >= 1 ? 1 : 0));
+    return Math.max(1, raw - m.spinDiscount - (this.synergy().halk >= 1 ? 1 : 0));
   }
 
   /** Which synergy bonuses stand in the castle right now. */
@@ -168,7 +203,14 @@ export class Game {
 
   /** All relic effects folded together. */
   mods(): Modifiers {
-    return modifiers([...this.state.relics, ...this.state.buildings], this.reg, [...(this.ruler()?.effects ?? []), ...(this.scenario()?.effects ?? []), ...this.gearEffects()]);
+    const extra: RelicEffect[] = [...(this.ruler()?.effects ?? []), ...(this.scenario()?.effects ?? []), ...this.gearEffects()];
+    if (this.revengeTonight() && this.state.phase === 'night') extra.push({ type: 'allStat', stat: 'atk', amount: REVENGE_ATK });
+    return situational(modifiers([...this.state.relics, ...this.state.buildings], this.reg, extra), this.state);
+  }
+
+  /** Öç: is this the night that felled the last king? */
+  revengeTonight(): boolean {
+    return this.options.legacy?.revenge === this.state.night && !this.state.avenged;
   }
 
   /** The ruler on the throne, if the run was started with one. */
@@ -179,7 +221,7 @@ export class Game {
 
   /** Kader Zarı throws left today. */
   dieLeft(): number {
-    return Math.max(0, (this.ruler()?.dieThrows ?? 1) - (this.state.dieUses ?? (this.state.dieThrown ? 1 : 0)));
+    return Math.max(0, (this.ruler()?.dieThrows ?? 1) + this.mods().dieThrows - (this.state.dieUses ?? (this.state.dieThrown ? 1 : 0)));
   }
 
   /** Army gear from the Kor stall: each level adds the gear's effects once more. */
@@ -226,8 +268,8 @@ export class Game {
   }
 
   kingMax(): number {
-    const k = kingMax(this.reg, this.mods());
-    return this.options.ladder ? Math.max(3, k + ladderMods(this.options.ladder).king) : k;
+    const k = kingMax(this.reg, this.mods()) + (this.options.custom?.king ?? 0);
+    return Math.max(3, this.options.ladder ? k + ladderMods(this.options.ladder).king : k);
   }
 
   /** Stats as they fight right now: zone, relics and banner auras included. */
@@ -241,7 +283,7 @@ export class Game {
   /** What an item costs today: dearer every act. */
   itemPrice(id: string): number {
     const act = this.nightDef()?.act ?? 3;
-    return Math.max(1, Math.round(this.reg.item(id).price * (1 + this.balance.itemPriceAct * (act - 1)) * (this.scenario()?.itemPrice ?? 1) * (this.options.ladder ? ladderMods(this.options.ladder).price : 1)));
+    return Math.max(1, Math.round(this.reg.item(id).price * (1 + this.balance.itemPriceAct * (act - 1)) * (this.scenario()?.itemPrice ?? 1) * (1 - Math.min(0.6, this.mods().itemDiscount)) * (this.options.ladder ? ladderMods(this.options.ladder).price : 1)));
   }
 
   /** Restocking the stall costs a little more each time in a day. */
@@ -251,7 +293,7 @@ export class Game {
 
   /** Gold earned at dawn for gold saved now. */
   interest(): number {
-    return Math.min(this.balance.interestMax, Math.floor(this.state.gold / this.balance.interestPer));
+    return Math.min(this.balance.interestMax + this.mods().interestMax, Math.floor(this.state.gold / this.balance.interestPer));
   }
 
   slotCapacity(slot: Slot): number {
@@ -292,10 +334,15 @@ export class Game {
     if (s.night <= nights.length) return this.resolveAlt(nights[s.night - 1]);
     if (!s.endless) return undefined;
     // endless: replay the last act's nights in a loop, getting tougher every night
-    const lastAct = nights[nights.length - 1]!.act ?? 1;
-    const pool = nights.filter((n) => (n.act ?? 1) === lastAct);
+    // (after the Lord's fall it is the third act's raiders again, as strong as the fourth's)
+    const last = nights[nights.length - 1]!;
+    const lastAct = last.act ?? 1;
+    const camp = this.reg.content.nights;
+    const poolAct = this.options.final ? camp[camp.length - 1]!.act ?? 1 : lastAct;
+    const pool = (this.options.final ? camp : nights).filter((n) => (n.act ?? 1) === poolAct);
     const k = s.night - nights.length; // 1, 2, 3...
-    const base = pool[(k - 1) % pool.length]!;
+    const raw = pool[(k - 1) % pool.length]!;
+    const base = this.options.final ? { ...raw, hpMult: Math.max(raw.hpMult ?? 1, last.hpMult ?? 1) } : raw;
     return {
       ...base,
       id: `endless-${k}`,
@@ -357,7 +404,7 @@ export class Game {
         s.relics.push(id);
         s.relicChoices = [];
         s.gateHp += this.gateMax() - before.gate;
-        s.kingHp += this.kingMax() - before.king;
+        s.kingHp = Math.max(1, s.kingHp + this.kingMax() - before.king);
         for (const u of s.units) u.hp = this.unitStats(u).maxHp;
         this.bus.emit({ type: 'relicGained', relic: id });
         return OK;
@@ -453,7 +500,6 @@ export class Game {
       }
       case 'continueEndless':
         if (s.phase !== 'victory') return fail(T('Sonsuz mod sadece zaferden sonra açılır.'));
-        if (s.lordSlain) return fail(T('Efendi düştü: hikâye bitti.'));
         if (this.options.demo) return fail(T('Sonsuz mod tam sürümde.'));
         s.endless = true;
         this.beginDay();
@@ -496,6 +542,7 @@ export class Game {
         s.gambles = won ? s.gambles + 1 : 0;
         s.wager = won && s.gambles < (this.ruler()?.gambleMax ?? GAMBLE_MAX) ? stake * 2 : 0;
         if (!won || s.wager === 0) s.gambles = 0;
+        if (!won && this.mods().gambleSafe) this.addGold(Math.floor(stake / 2), 'relic');
         this.bus.emit({ type: 'gambled', won, stake, wager: s.wager });
         return OK;
       }
@@ -659,6 +706,7 @@ export class Game {
     const chained = locks ? stamp(this.rng, roll, 'chain', locks) : [];
     // Fate Seal: after enough empty spins one unit symbol is forced to a win
     const forced = s.seal >= this.sealMax();
+    if (forced && m.sealGift) { this.addGold(m.sealGift.gold, 'relic'); this.addKor(m.sealGift.kor, 'relic'); }
     if (forced) {
       const units = this.unitPool();
       if (Object.keys(units).length) {
@@ -738,14 +786,17 @@ export class Game {
     let curse = 0;
     for (const r of runes) {
       if (won.has(r.omen)) continue;
-      if (r.mult >= RUNE_CURSE_FROM) curse++;
-      this.bus.emit({ type: 'runeFizzled', cell: r.cell, omen: r.omen, mult: r.mult, curse: r.mult >= RUNE_CURSE_FROM });
+      if (r.mult >= RUNE_CURSE_FROM && !m.calmRunes) curse++;
+      this.bus.emit({ type: 'runeFizzled', cell: r.cell, omen: r.omen, mult: r.mult, curse: r.mult >= RUNE_CURSE_FROM && !m.calmRunes });
     }
     // skulls never burst: enough of them on the final grid bring their curse (and wake the dead)
     for (const [symbol, count] of Object.entries(counts)) {
       const sym = this.reg.symbol(symbol);
       if (sym.kind !== 'curse') continue;
-      if (count >= b.skullCount) curse += Math.floor(count) - b.skullCount + 2;
+      if (count >= b.skullCount) {
+        curse += Math.floor(count) - b.skullCount + 2;
+        if (m.skullGold) this.addGold(m.skullGold, 'relic');
+      }
       if (count >= b.winCount && sym.lineUnit) {
         this.bus.emit({ type: 'symbolWon', symbol, points: 1, mult: 1, runes: [] });
         summoned += this.summon(sym.lineUnit, 1, 'grid');
@@ -786,14 +837,14 @@ export class Game {
         this.bus.emit({ type: 'stormEnded', mult: storm.mult });
       }
     } else if (crowns >= b.stormCrowns) {
-      s.storm = { left: b.stormSpins, mult: 0, extended: 0 };
-      this.bus.emit({ type: 'stormStarted', spins: b.stormSpins });
+      s.storm = { left: b.stormSpins + m.stormSpins, mult: 0, extended: 0 };
+      this.bus.emit({ type: 'stormStarted', spins: s.storm.left });
     }
 
     // hot streak: every summoning spin in a row pays a little extra
     s.streak = summoned > 0 ? s.streak + 1 : 0;
     if (s.streak >= 2) {
-      const bonus = Math.min(s.streak - 1, STREAK_CAP);
+      const bonus = Math.min(s.streak - 1, STREAK_CAP + m.streakCap);
       this.addGold(bonus, 'streak');
       this.bus.emit({ type: 'streakBonus', streak: s.streak, gold: bonus });
     }
@@ -923,6 +974,9 @@ export class Game {
   private summon(defId: string, tier: number, source: 'grid' | 'odd'): number {
     const s = this.state;
     const def = this.reg.unit(defId);
+    // Acemi Borusu: every few soldiers one arrives a star higher
+    const nth = source === 'grid' ? this.mods().nthStar : 0;
+    if (nth && (s.stats.summons + 1) % nth === 0) tier = Math.min(this.balance.maxTier, tier + 1);
     const u: UnitInstance = {
       uid: s.nextUid++,
       def: def.id,
@@ -963,12 +1017,16 @@ export class Game {
       // the kept unit keeps its gear; with none, it takes the first one the others wore
       if (!m.keep.item) { const worn = m.consume.find((u) => u.item); if (worn) m.keep.item = worn.item; }
       m.keep.tier++;
+      const vet = Math.max(m.keep.vet ?? 0, ...m.consume.map((u) => u.vet ?? 0));
+      if (vet) m.keep.vet = vet;
       // the kept unit takes the best level and every İz that fits
       m.keep.xp = Math.max(xpOf(m.keep), ...m.consume.map((u) => xpOf(u)));
       m.keep.lvl = levelFor(m.keep.xp);
       for (const c of m.consume) for (const t of c.traits ?? []) this.learnTrait(m.keep, t.id, t.lv, false);
       m.keep.hp = this.unitStats(m.keep).maxHp;
       s.stats.merges++;
+      const tip = this.mods().mergeGold;
+      if (tip) this.addGold(tip, 'relic');
       this.bus.emit({
         type: 'unitMerged',
         uid: m.keep.uid,
@@ -1052,6 +1110,7 @@ export class Game {
     }
     if (plan.combo) into.combo = plan.combo;
     s.units = s.units.filter((u) => u !== from);
+    if (from.vet) into.vet = Math.max(into.vet ?? 0, from.vet);
     if (!into.item && from.item) into.item = from.item;
     into.hp = this.unitStats(into).maxHp;
     this.bus.emit({ type: 'unitAbsorbed', uid: into.uid, from: fromId, mode, lvl: plan.lvl, ...(plan.trait ? { trait: plan.trait.id, traitLv: plan.trait.lv } : {}), ...(plan.combo ? { combo: plan.combo } : {}) });
@@ -1097,8 +1156,8 @@ export class Game {
     const sc = this.scenario();
     const pending: PendingSpawn[] = [];
     const L = ladderMods(this.options.ladder ?? 0);
-    const hpMult = (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp * (sc?.enemyHp ?? 1) * L.hp;
-    const atkMult = (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk * L.atk;
+    const hpMult = (night.hpMult ?? 1) * this.balance.difficulty * DIFFICULTIES[this.options.difficulty ?? 'normal'].hp * (sc?.enemyHp ?? 1) * L.hp * (this.options.custom?.enemyHp ?? 1);
+    const atkMult = (night.atkMult ?? 1 + ((night.hpMult ?? 1) - 1) * this.balance.atkPerHp) * DIFFICULTIES[this.options.difficulty ?? 'normal'].atk * L.atk * (this.options.custom?.enemyAtk ?? 1);
     for (const g of night.groups) {
       const boss = this.reg.enemy(g.enemy).boss;
       const n = g.count + (boss ? 0 : L.extra);
@@ -1115,6 +1174,7 @@ export class Game {
     s.tick = 0;
     s.edictUsed = false;
     s.buff = { atk: 0, untilTick: 0 };
+    s.phoenix = this.mods().phoenix;
     for (const u of s.units) {
       u.alive = true;
       u.cd = 0;
@@ -1131,6 +1191,7 @@ export class Game {
     }
     s.phase = 'night';
     this.bus.emit({ type: 'phaseChanged', phase: 'night', night: s.night });
+    if (this.revengeTonight()) this.bus.emit({ type: 'revengeNight', night: s.night });
     const fort = s.assault as RunState['assault'];
     if (fort) this.bus.emit({ type: 'assaultStarted', fortHp: fort.fortHp });
 
@@ -1148,7 +1209,7 @@ export class Game {
       return;
     }
     const r = stepNight(s, this.reg, this.bus, this.mods());
-    if (r.kingDead || s.kingHp <= 0) return this.endRun('defeat');
+    if (r.kingDead || s.kingHp <= 0) return void (this.lastStand() || this.endRun('defeat'));
     if (r.nightOver) this.endNight();
   }
 
@@ -1187,6 +1248,20 @@ export class Game {
     const interest = this.interest();
     if (interest) this.addGold(interest, 'interest');
     this.bus.emit({ type: 'nightWon', night: s.night, reward });
+    const mods = this.mods();
+    // Göz Akçesi: the fallen leave their burial coin (they are back by morning, the coin stays)
+    if (mods.fallenGold) this.addGold(mods.fallenGold * s.units.filter((u) => u.slot !== 'bench' && !u.alive).length, 'relic');
+    if (mods.dawnKor) this.addKor(mods.dawnKor, 'relic');
+    if (won && mods.dawnHeal) s.kingHp = Math.min(this.kingMax(), s.kingHp + mods.dawnHeal);
+    if (mods.benchXp) {
+      for (const u of s.units) if (u.slot === 'bench' && (u.lvl ?? 1) < MAX_LVL) { u.xp = xpOf(u) + mods.benchXp; u.lvl = levelFor(u.xp); }
+    }
+    // Öç: the night that felled the last king has been survived
+    if (won && this.revengeTonight()) {
+      s.avenged = true;
+      s.fortSpoils = Math.max(s.fortSpoils ?? 0, 1);
+      this.bus.emit({ type: 'avenged', night: s.night });
+    }
     // the last night of an act (its lord's siege) pays Kor
     const nd = this.nightDef();
     if (won && nd && !nd.assault && s.night <= this.nights().length && this.nights()[s.night]?.act !== nd.act) this.addKor(b.korBoss, 'boss');
@@ -1312,6 +1387,7 @@ export class Game {
     s.dieUses = 0;
     s.streak = 0;
     s.nudges = this.balance.nudgesPerDay + this.mods().nudges;
+    this.offerPromotion();
     s.mirrorUsed = false;
     s.stickyCol = null;
     s.nudgePeek = null;
@@ -1385,10 +1461,10 @@ export class Game {
       for (const en of s.enemies) {
         if (en.hp > 0 && gx - en.x <= e.reach && en.x <= this.balance.zoneX.courtyard) en.hp -= e.damage;
       }
-      collectDead(s, this.reg, this.bus);
+      collectDead(s, this.reg, this.bus, this.mods());
     } else if (e.type === 'volley') {
       for (const en of s.enemies) if (en.hp > 0) en.hp -= e.damage;
-      collectDead(s, this.reg, this.bus);
+      collectDead(s, this.reg, this.bus, this.mods());
     } else if (e.type === 'warcry') {
       s.buff = { atk: e.atk, untilTick: s.tick + Math.round(e.seconds * TICKS_PER_SECOND) };
     } else if (e.type === 'frost') {
@@ -1419,7 +1495,28 @@ export class Game {
     const s = this.state;
     s.kingHp = Math.max(0, s.kingHp - dmg);
     this.bus.emit({ type: 'kingDamaged', hp: s.kingHp, damage: dmg });
-    if (s.kingHp === 0) this.endRun('defeat');
+    if (s.kingHp === 0 && !this.lastStand()) this.endRun('defeat');
+  }
+
+  /**
+   * Son Direniş: once a run the king refuses to fall. He strikes the ground with the staff, throws
+   * the raiders back out of the gate and the army answers with fury. Kâbus grants no such mercy.
+   */
+  private lastStand(): boolean {
+    const s = this.state;
+    if (s.lastStand || this.options.difficulty === 'nightmare' || s.phase !== 'night') return false;
+    s.lastStand = true;
+    s.kingHp = Math.min(this.kingMax(), LAST_STAND_HP);
+    const out = this.balance.zoneX.gate - 12;
+    for (const e of s.enemies) {
+      if (e.hp <= 0 || e.under) continue;
+      e.x = Math.min(e.x, out);
+      const sec = this.reg.enemy(e.def).boss ? 1.5 : 3;
+      e.stunUntil = Math.max(e.stunUntil ?? 0, s.tick + Math.round(sec * TICKS_PER_SECOND));
+    }
+    s.buff = { atk: 0.5, untilTick: s.tick + 8 * TICKS_PER_SECOND };
+    this.bus.emit({ type: 'lastStand', hp: s.kingHp });
+    return true;
   }
 
   private endRun(phase: 'victory' | 'defeat'): void {
@@ -1435,6 +1532,11 @@ export class Game {
 }
 
 const OK: CommandResult = { ok: true };
+/** Öç: the army's attack bonus on the night that felled the last king. */
+export const REVENGE_ATK = 0.25;
+const LAST_STAND_HP = 3;
+/** Gold for a testament relic the heir already owns. */
+const LEGACY_SOLD = 6;
 /** Most extra gold a hot streak pays per spin. */
 const STREAK_CAP = 2;
 /** A fizzled rune of this multiplier or more feeds the curse. */
