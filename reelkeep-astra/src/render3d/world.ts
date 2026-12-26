@@ -573,6 +573,12 @@ export class World3D {
   private hemi = new THREE.HemisphereLight('#c9b8ff', '#3a2a3a', 1.2);
   private torches: { light: THREE.PointLight; flame: THREE.Sprite; base: number }[] = [];
   private nightK = 0;
+  private standEnd = 0;
+  private standLight = 0;
+  private revengeLight = 0;
+  private readonly bloodSky = new THREE.Color(0x8a2740);
+  private readonly wineMist = new THREE.Color(0x5a2844);
+  private readonly rallyGold = new THREE.Color(1.9, 1.05, .42);
   private starPhase = { value: 0 };
   private stars!: THREE.Points;
   private moon!: THREE.Mesh;
@@ -616,6 +622,7 @@ export class World3D {
   private banners: THREE.Mesh[] = [];
   private air: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private ripples = { value: 0 };
+  private reflectedSky = { value: new THREE.Color() };
   private reflection = { value: 0 };
   private water!: THREE.Mesh;
   private ambientTimer = 0;
@@ -1689,13 +1696,16 @@ export class World3D {
     s.add(this.water);
     (this.water.material as THREE.Material).onBeforeCompile = shader => {
       shader.uniforms.waveTime = this.ripples;
+      shader.uniforms.skyGlint = this.reflectedSky;
       shader.uniforms.moonMix = this.reflection;
       shader.vertexShader = 'varying vec2 waterUV;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwaterUV = uv;');
-      shader.fragmentShader = 'varying vec2 waterUV; uniform float waveTime, moonMix;\n' + shader.fragmentShader.replace(
+      shader.fragmentShader = 'varying vec2 waterUV; uniform vec3 skyGlint; uniform float waveTime, moonMix;\n' + shader.fragmentShader.replace(
         '#include <opaque_fragment>', `
           vec2 q = waterUV*vec2(136.,13.);
           float glint = sin(q.y*.63+waveTime+sin(q.x*.07))+sin(q.x*.12-waveTime*.7);
-          outgoingLight += smoothstep(1.2,1.95,glint)*mix(vec3(.95,.47,.16),vec3(.5,.8,1.),moonMix);
+          float bank = smoothstep(.28,.5,abs(waterUV.y-.5));
+          outgoingLight *= 1. - .34 * bank;
+          outgoingLight += smoothstep(1.2,1.95,glint)*mix(vec3(.95,.47,.16),skyGlint,moonMix);
           #include <opaque_fragment>`);
     };
     const veil = (w: number, h: number, color: string) => {
@@ -1819,6 +1829,7 @@ export class World3D {
       this.onDieLand(this.toScreen(at));
     };
     this.game = game;
+    this.standEnd = this.standLight = this.revengeLight = 0;
     this.fx = fx;
     this.resetScene();
     const bus = game.bus;
@@ -2071,6 +2082,14 @@ export class World3D {
       this.burst(p.clone().add(new THREE.Vector3(0, h / 2, 2)), ['#8a5a34', '#c9a477', '#3a2a2a'], 40, { speed: 40, grav: 60, size: 2.4 });
       this.chromaKick = 1;
       for (const b of this.actors.values()) if (b.id.startsWith('u') || b.id === 'king') this.react(b, 'fear', 1.8, Math.random() < 0.4 ? '!' : 'sweat');
+    });
+    on('lastStand', () => {
+      this.standEnd = this.game.state.buff.untilTick;
+      const king = this.actors.get('king');
+      if (!king) return;
+      const foot = king.pos.clone().setY(this.groundY + .3);
+      if (comfort.flash >= 1) this.vfx.shock(foot.clone(), 54, .85);
+      if (!this.low) this.vfx.dustRing(foot, 16, 9);
     });
     on('kingDamaged', () => {
       this.kingHurt = 1;
@@ -2851,6 +2870,9 @@ export class World3D {
         const warm = THREE.MathUtils.clamp(1 - Math.abs(a.pos.x - 330) / 120, 0, 1) * night * 0.5;
         tint.r += warm * 0.5; tint.g += warm * 0.25;
       }
+      if (a.id === 'king' || a.id.startsWith('u')) {
+        tint.lerp(this.rallyGold, this.standLight * (a.id === 'king' ? .85 : .58));
+      }
       if (a.frenzy) tint.lerp(new THREE.Color(1.4, 0.4, 0.35), 0.35 + 0.25 * comfort.flash * Math.sin(this.now * 12));
       if (a.slowed) tint.lerp(new THREE.Color(0.55, 0.8, 1.3), 0.4);
       if (a.poisoned) tint.lerp(new THREE.Color(0.6, 1.25, 0.45), 0.3 + 0.15 * Math.sin(this.now * 6));
@@ -2918,14 +2940,20 @@ export class World3D {
     this.pal ??= Object.fromEntries(PAL_KEYS.map((key) => [key, new THREE.Color()])) as Record<PalKey, THREE.Color>;
     for (const key of PAL_KEYS) this.pal[key].lerp(lerpC(ap.day[key], ap.night[key]), ease);
     const pc = this.pal;
+    if (!night) this.standEnd = 0;
+    const remaining = this.standEnd - this.game.state.tick;
+    const rally = night ? THREE.MathUtils.clamp(remaining / 10, 0, 1) : 0;
+    this.standLight += (rally - this.standLight) * Math.min(1, dt * (comfort.flash < 1 ? 3 : 6));
+    const revenge = night && this.game.revengeTonight() ? 1 : 0;
+    this.revengeLight += (revenge - this.revengeLight) * ease;
     this.sky.uniforms.top!.value.copy(pc.top);
-    this.sky.uniforms.bottom!.value.copy(pc.bottom);
+    this.sky.uniforms.bottom!.value.copy(pc.bottom).lerp(this.bloodSky, .72 * this.revengeLight);
     const fog = this.scene.fog as THREE.Fog;
-    fog.color.copy(pc.fog);
+    fog.color.copy(pc.fog).lerp(this.wineMist, .58 * this.revengeLight);
     this.fogNear += (ap.fog[0] - this.fogNear) * ease; this.fogFar += (ap.fog[1] - this.fogFar) * ease;
     fog.near = this.fogNear; fog.far = this.fogFar;
     this.renderer.setClearColor(fog.color);
-    this.sun.color.copy(pc.sun);
+    this.sun.color.copy(pc.sun).lerp(this.bloodSky, .32 * this.revengeLight).lerp(this.rallyGold, .32 * this.standLight);
     this.sun.intensity = 2.65 - 1.18 * k;
     this.hemi.color.copy(pc.hemi);
     this.hemi.groundColor.copy(pc.under);
@@ -2960,6 +2988,7 @@ export class World3D {
     // water bob
     this.ripples.value = this.low ? 0 : this.now * 1.3;
     this.reflection.value = k;
+    this.reflectedSky.value.setRGB(.5, .8, 1).lerp(this.bloodSky, .78 * this.revengeLight);
     this.water.position.y = 0.12 + Math.sin(this.ripples.value) * 0.05;
     this.air.forEach((m,i) => {
       m.visible = !this.low;

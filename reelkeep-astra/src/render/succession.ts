@@ -5,7 +5,7 @@
 import type { Content } from '../core/types';
 import { nextGoals, rulerName, unlockRelic, vaultCost, weakestFace, type Dynasty, type Goal, type Legacy, type Testament } from '../core/dynasty';
 import { T, breakLines } from '../i18n/index';
-import { portrait } from './art';
+import { portrait, rulerLook } from './art';
 import { sprite } from './draw';
 import { H, inRect, inheritRect, W, type Rect } from './layout';
 import { easeOut, shownFor, slideIn } from './motion';
@@ -64,6 +64,8 @@ function goalText(g: Goal, c: Content): string {
   return T('Yeni hükümdar: {0}', r?.name ?? '');
 }
 
+const selections = new WeakMap<HeirView, { pick: number; since: number }>();
+
 export function drawSuccession(x: CanvasRenderingContext2D, c: Content, heir: HeirView, inh: InheritView | undefined, hx: number, hy: number, time: number) {
   const t = shownFor('heir', true);
   const d = heir.dynasty;
@@ -86,6 +88,39 @@ export function drawSuccession(x: CanvasRenderingContext2D, c: Content, heir: He
   shadowText(x, T('Vasiyetini seç: {0} onunla tahta çıkar', rulerName(d, c)), W / 2, 40, U.creamDim, uiFont(7), 'center');
   x.restore();
 
+  // A pair of illuminated portraits flanks the title.
+  const pass = easeOut(Math.min(1, t / 1.15));
+  x.save();
+  x.globalAlpha = easeOut(t / .45);
+  for (const side of [-1, 1]) {
+    const cx = W / 2 + side * 165;
+    const light = x.createRadialGradient(cx, 25, 1, cx, 25, 48);
+    light.addColorStop(0, side > 0 ? '#ffd580aa' : '#bc636044');
+    light.addColorStop(1, '#ffb23300');
+    x.fillStyle = light; x.fillRect(cx - 48, 0, 96, 50);
+    const p = portrait(side > 0 ? rulerLook(d.ruler) : c.rulers?.find(q => q.id === d.pick)?.look ?? rulerLook(d.ruler - 1));
+    const w = 32 * p.width / p.height;
+    x.save(); x.globalAlpha *= side > 0 ? .55 + .45 * pass : 1 - .55 * pass;
+    x.drawImage(p, cx - w / 2, 12, w, 32); x.restore();
+    for (let i = 0; i < 3; i++) {
+      const px = cx + side * (26 + i * 7), y = 33 - (i % 2) * 7;
+      x.fillStyle = '#d49d69'; x.fillRect(px, y, 4, 44 - y);
+      x.fillStyle = '#fff1ac'; x.shadowColor = '#ff922e'; x.shadowBlur = 7;
+      x.beginPath(); x.ellipse(px + 2, y - 4, 1.6, 3, .18 * Math.sin(time * 3 + i), 0, 7); x.fill();
+      x.shadowBlur = 0;
+    }
+  }
+  sprite(x, 'sym.crown', 67 + 330 * pass, 2 - 4 * Math.sin(pass * Math.PI), 16, 14);
+  x.fillStyle = '#ffe5a477';
+  for (let i = 0; i < 42; i++) x.fillRect((i * 137) % W + Math.sin(time + i) * 3, 148 - (i * 59 + time * 8) % 148, 1, 1);
+  x.restore();
+
+  let selection = selections.get(heir);
+  if (!selection || selection.pick !== heir.pick || selection.since > t) {
+    selection = { pick: heir.pick, since: t };
+    selections.set(heir, selection);
+  }
+  const seal = Math.min(1, (t - selection.since) / .38);
   // ---- three testaments
   heir.offers.forEach((o, i) => {
     const base = testamentRect(i);
@@ -111,6 +146,10 @@ export function drawSuccession(x: CanvasRenderingContext2D, c: Content, heir: He
     if (lines.length > 3) { size = 5.8; x.font = uiFont(size); lines = breakLines(v.desc, r.w - 16, (s) => x.measureText(s).width); }
     lines.slice(0, 4).forEach((l, n) => shadowText(x, l, r.x + 8, r.y + (size < 6 ? 53 : 56) + n * (size < 6 ? 7 : 8), U.creamDim, uiFont(size)));
     if (sel) {
+      const bounce = Math.sin(Math.PI * seal);
+      x.translate(r.x + r.w / 2, r.y);
+      x.scale(1 + .14 * bounce, 1 + .24 * bounce);
+      x.translate(-r.x - r.w / 2, -r.y);
       ribbon(x, { x: r.x + r.w / 2 - 26, y: r.y - 6, w: 52, h: 11 }, U.red);
       shadowText(x, T('MİRAS'), r.x + r.w / 2, r.y + 2.5, U.cream, uiFont(6), 'center');
     }

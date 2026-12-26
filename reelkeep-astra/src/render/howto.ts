@@ -232,6 +232,14 @@ const PAGES: Page[] = [
     ],
     art: (x, r, t) => {
       const cy = r.y + 46;
+      for (const [offset, color] of [[54, '#dc445766'], [198, '#b276313d'], [340, '#f7bf5366']] as const) {
+        const cx = r.x + offset;
+        const halo = x.createRadialGradient(cx, cy, 6, cx, cy, 40);
+        halo.addColorStop(0, color); halo.addColorStop(1, '#ee943300');
+        x.fillStyle = halo; x.fillRect(cx - 40, cy - 40, 80, 80);
+      }
+      const travel = (1 - Math.cos(t * 1.4)) / 2;
+      sym(x, 'sym.crown', r.x + 84 + 226 * travel, cy - 26 - 6 * Math.sin(travel * Math.PI), 16);
       face(x, 'unit.king_berengar', r.x + 54, cy, 44, T('Son Direniş'), U.redHi);
       arrow(x, r.x + 92, cy, r.x + 130, t);
       face(x, 'unit.spearman', r.x + 160, cy, 26);

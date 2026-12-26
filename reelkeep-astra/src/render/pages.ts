@@ -1,3 +1,4 @@
+import { ART } from './achievementArt';
 // The title screen's extra pages: run history, seeded runs, credits, the
 // chronicle (codex) and achievements. Each is an Overlay (see overlay.ts).
 
@@ -155,11 +156,25 @@ export class SeededPage extends Base {
       const key = this.key_(i);
       const b = this.best[key];
       const cx = r.x + r.w / 2;
-      panel(x, r, { title: kind === 'daily' ? T('GÜNÜN SEFERİ') : T('HAFTANIN SEFERİ'), font: (s) => uiFont(s) });
+      panel(x, r, {
+        fill: i ? '#201a36' : '#301d20', titleColor: i ? '#c9beff' : U.gold,
+        title: kind === 'daily' ? T('GÜNÜN SEFERİ') : T('HAFTANIN SEFERİ'), font: (s) => uiFont(s) });
+      // A solar disk and a crescent in the margins of the two almanacs.
+      x.save();
+      x.translate(r.x + 16, r.y + 34);
+      x.fillStyle = i ? '#d8cfff' : U.gold;
+      x.beginPath(); x.arc(0, 0, 6, 0, 7); x.fill();
+      if (i) {
+        x.fillStyle = '#201a36';
+        x.beginPath(); x.arc(3, -2, 5, 0, 7); x.fill();
+      } else {
+        for (let j = 0; j < 8; j++) { x.rotate(Math.PI / 4); x.fillRect(-.7, 7, 1.4, 3); }
+      }
+      x.restore();
       const left = kind === 'daily' ? hoursLeftDay(this.now) : hoursLeftWeek(this.now);
       shadowText(x, `${key.slice(2)} · ${T('Yenilenmesine {0} saat', left)}`, cx, r.y + 19, U.mute, uiFont(6), 'center');
       const ruler = this.content.rulers?.find((q) => q.id === this.rulerOf(kind));
-      shadowText(x, T('Hükümdar: {0}', ruler?.name ?? '—'), cx, r.y + 34, U.cream, uiFont(8), 'center');
+      shadowText(x, T('Hükümdar: {0}', ruler?.name ?? '—'), cx, r.y + 34, U.cream, uiFont(8), 'center', r.w - 56);
       shadowText(x, kind === 'daily' ? T('Zorluk: Normal') : T('Zorluk: Zor'), cx, r.y + 45, U.creamDim, uiFont(7), 'center');
       divider(x, r.x + 14, r.x + r.w - 14, r.y + 53);
       const table = b?.scores ?? [];
@@ -224,6 +239,13 @@ export class CustomPage extends Base {
     shadowText(x, T('Özel seferde şan, başarım ve vasiyet kazanılmaz.'), cx, PAGE.y + 41, U.creamDim, uiFont(7), 'center');
     CUSTOM_KEYS.forEach((k, i) => {
       const r = this.row(i), hov = inRect(r, hx, hy), l = CUSTOM_LIMITS[k];
+      const changed = this.rules[k] !== CUSTOM_DEFAULT[k];
+      x.fillStyle = changed ? '#e9b9491c' : '#ffffff09';
+      x.fillRect(r.x, r.y, r.w, r.h);
+      x.fillStyle = changed ? U.gold : U.line;
+      x.fillRect(r.x, r.y + 2, 2, r.h - 4);
+      const baseline = CS_X + CS_W * (CUSTOM_DEFAULT[k] - l.min) / (l.max - l.min);
+      x.fillRect(baseline, r.y + 2, 1, 4);
       brush(x, r, hoverAmt(`cus:${k}`, hov) * 0.6, U.redDark);
       shadowText(x, this.label(k), r.x + 10, r.y + 13, hov ? U.cream : U.creamDim, uiFont(9));
       slider(x, CS_X, r.y + 10, CS_W, (this.rules[k] - l.min) / (l.max - l.min));
@@ -431,8 +453,15 @@ export class AchievementsPage extends Base {
       x.fillStyle = on ? 'rgba(110,16,32,0.55)' : 'rgba(15,11,17,0.7)';
       x.fillRect(r.x, r.y, r.w, r.h);
       x.strokeStyle = on ? U.gold : U.lineDim; x.lineWidth = 1; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      diamond(x, r.x + 9, r.y + r.h / 2, 4, on ? U.gold : '#3a3348', U.ink, 1);
       const secret = a.hidden && !on;
+      const art = ART[a.id];
+      if (!art || secret) diamond(x, r.x + 9, r.y + 10, 4, '#3a3348', U.ink, 1);
+      else if (r.y + r.h >= INNER.y && r.y <= INNER.y + INNER.h) {
+        x.save();
+        if (!on) x.globalAlpha *= .52;
+        sprite(x, art[0], r.x + 1, r.y + 2, 16, 16);
+        x.restore();
+      }
       shadowText(x, secret ? T('Gizli başarım') : a.name, r.x + 18, r.y + 8.5, on ? U.cream : U.creamDim, uiFont(7), 'left', r.w - 22);
       shadowText(x, secret ? '???' : a.desc, r.x + 18, r.y + 17, on ? U.creamDim : U.mute, uiFont(6), 'left', r.w - 22);
     });
@@ -450,7 +479,7 @@ export function drawAchievementToast(x: CanvasRenderingContext2D, ach: Achieveme
   const w = 190, r = { x: 480 / 2 - w / 2, y: 4 - (1 - a) * 20, w, h: 24 };
   x.save(); x.globalAlpha = a;
   panel(x, r, { fill: 'rgba(30,14,20,0.96)' });
-  diamond(x, r.x + 14, r.y + 12, 5, U.gold, U.ink, 1);
+  sprite(x, ART[t.def.id]?.[0] ?? 'sym.crown', r.x + 4, r.y + 2, 20, 20);
   shadowText(x, T('Başarım: {0}', t.def.name), r.x + 26, r.y + 11, U.gold, uiFont(7), 'left', w - 32);
   shadowText(x, t.def.desc, r.x + 26, r.y + 19.5, U.creamDim, uiFont(6), 'left', w - 32);
   x.restore();

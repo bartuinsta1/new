@@ -814,6 +814,26 @@ export function icon(key: string): HTMLCanvasElement | null {
   }
   const [c, x] = canvas(128, 128);
   f(x);
+  if (/^(item|relic)\./.test(key)) {
+    // Bake a broad enamel reflection and a dark lower lip once per silhouette.
+    x.save();
+    x.globalCompositeOperation = 'source-atop';
+    const sheen = x.createLinearGradient(30, 0, 98, 128);
+    sheen.addColorStop(0, '#ffe4a538');
+    sheen.addColorStop(.32, '#fff6d940');
+    sheen.addColorStop(.34, '#fff6d900');
+    sheen.addColorStop(.64, '#3c193200');
+    sheen.addColorStop(1, '#210f36aa');
+    x.fillStyle = sheen; x.fillRect(0, 0, 128, 128);
+    x.restore();
+    const [mask, m] = canvas(128, 128);
+    m.drawImage(c, 0, 0);
+    m.globalCompositeOperation = 'source-in';
+    m.fillStyle = INK; m.fillRect(0, 0, 128, 128);
+    x.globalCompositeOperation = 'destination-over';
+    for (const dx of [-3, 3]) x.drawImage(mask, dx, 4);
+    x.globalCompositeOperation = 'source-over';
+  }
   iconCache.set(key, c);
   return c;
 }

@@ -1397,6 +1397,18 @@ export class Renderer {
     }
     x.restore();
     x.save(); slideIn(x, t - 0.15, 'top', 50, 0.45);
+    const halo = x.createRadialGradient(W / 2, 32, 5, W / 2, 32, 76);
+    halo.addColorStop(0, win ? '#ffce6766' : '#cc364966');
+    halo.addColorStop(1, '#b2543800');
+    x.fillStyle = halo; x.fillRect(W / 2 - 76, 0, 152, 108);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        x.save(); x.translate(W / 2 + side * (21 + i * 5), 42 - i * i * .65);
+        x.rotate(side * (.35 + i * .16));
+        x.fillStyle = win ? U.gold : '#bc6872';
+        x.beginPath(); x.ellipse(0, 0, 1.6, 5, 0, 0, 7); x.fill(); x.restore();
+      }
+    }
     drawSprite(x, win ? 'sym.crown' : 'ui.skull', W / 2 - 14, 18, 28, 28);
     flourishTitle(x, win ? T('Kale Ayakta!') : T('Kral Düştü'), W / 2, 74, 22, win ? U.gold : U.cream);
     x.restore();
@@ -1409,6 +1421,7 @@ export class Renderer {
     panel(x, P);
     stats.forEach(([g, t], i) => {
       const cx = P.x + 38 + i * 75;
+      if (i) { x.fillStyle = U.line; x.fillRect(cx - 38, P.y + 10, .6, 26); }
       diamond(x, cx, P.y + 16, 7, U.slot, U.line, 1);
       shadowText(x, g, cx, P.y + 20, U.cream, font(8), 'center');
       shadowText(x, t, cx, P.y + 36, U.cream, font(7), 'center', 70);
