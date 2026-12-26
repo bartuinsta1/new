@@ -2,6 +2,8 @@
 // field turned around: our units walk left from the castle, the fort stands at
 // the far end of the road, its guards hold the gate and its archers the wall.
 // Melee walk in front, shooters keep behind them, healers and banners follow.
+// When the front line falls the shooters press on alone, and guards under fire charge:
+// neither side may ever stand and wait for the other (tests/standoff.test.ts).
 // The fort falls when its gate breaks; the march fails if every soldier falls
 // or time runs out. The king walks along to die gloriously and, as always, can't.
 //
@@ -20,7 +22,8 @@ const DT = 1 / TICKS_PER_SECOND;
 /** Where the fort's gate stands, and where its guards and archers wait. */
 export const FORT_X = 48;
 export const POST_X = { gate: 60, wall: 38 } as const;
-/** How far gate guards will step out to meet the army. */
+/** How far gate guards step out to meet an army that is still coming. A wounded guard, a
+ *  reinforcement, or any guard facing an army without a front line charges past this. */
 const SALLY = 60;
 /** Where the army sets off (just outside our own gate). */
 export const MARCH_FROM = 176;
@@ -140,8 +143,14 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
 
   const army = () => s.units.filter((u) => u.alive && u.slot !== 'bench' && u.x !== undefined);
   const living = () => s.enemies.filter((e) => e.hp > 0);
-  const melee = army().filter((u) => reg.unit(u.def).role === 'melee');
-  const front = melee.length ? Math.min(...melee.map((u) => u.x!)) : Math.min(...army().map((u) => u.x!), MARCH_FROM);
+  const roleOf = (u: UnitInstance) => reg.unit(u.def).role;
+  const fighters = army().filter((u) => roleOf(u) !== 'healer' && roleOf(u) !== 'support');
+  const melee = fighters.filter((u) => roleOf(u) === 'melee');
+  const led = melee.length > 0; // a front line still leads the march
+  const front = Math.min(...(led ? melee : fighters.length ? fighters : army()).map((u) => u.x!), MARCH_FROM);
+  const stride = MARCH_SPEED * f.march * DT;
+  /** healers and banners walk to their place behind the front, never jump there */
+  const follow = (u: UnitInstance, x: number) => { u.x = u.x! + Math.max(-stride * 1.3, Math.min(stride * 1.3, x - u.x!)); };
 
   // 1. the army
   for (const u of army()) {
@@ -158,22 +167,24 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     const isMelee = def.role === 'melee';
     const reach = isMelee ? b.meleeReach : st.range;
     const canHit = (e: EnemyInstance) => isMelee
-      ? !reg.enemy(e.def).fly && e.x <= u.x! + 2 && u.x! - e.x <= reach
+      ? !reg.enemy(e.def).fly && Math.abs(u.x! - e.x) <= reach
       : dist2(u.x!, uz, e.x, e.z) <= reach + 2;
-    const targets = living().filter(canHit).sort((p, q) => q.x - p.x);
+    // arrows pass through phantoms: never waste a shot on (or halt for) what cannot be hurt
+    const harmless = (e: EnemyInstance) => isMelee ? !!reg.enemy(e.def).fly : def.role === 'ranged' && !def.holy && !!reg.enemy(e.def).phantom;
+    const targets = living().filter((e) => !harmless(e) && canHit(e)).sort((p, q) => q.x - p.x);
     const fortInReach = a.fortHp > 0 && u.x! - FORT_X <= reach;
-    // walk on while nothing is in reach; shooters never pass the front line
-    if (!targets.length && !fortInReach && def.role !== 'support') {
-      const blocked = living().some((e) => e.x <= u.x! && u.x! - e.x < (isMelee ? reach - 1 : 4));
-      const limit = isMelee ? FORT_X + reach - 2 : front + 10;
-      if (!blocked && u.x! > limit) u.x = Math.max(limit, u.x! - MARCH_SPEED * f.march * DT * (def.id === 'rider' ? 1.5 : 1));
+    // walk on while nothing is in reach; shooters never pass a living front line
+    if (!targets.length && !fortInReach && def.role !== 'support' && def.role !== 'healer') {
+      const blocked = living().some((e) => !harmless(e) && e.x <= u.x! && u.x! - e.x < (isMelee ? reach - 1 : 4));
+      const limit = isMelee || !led ? FORT_X + reach - 2 : front + 10;
+      if (!blocked && u.x! > limit) u.x = Math.max(limit, u.x! - stride * (def.id === 'rider' ? 1.5 : 1));
     }
-    if (def.role === 'support') { u.x = Math.max(front + 8, Math.min(u.x!, front + 14)); continue; }
+    if (def.role === 'support') { follow(u, Math.max(front + 8, Math.min(u.x!, front + 14))); continue; }
+    if (def.role === 'healer' && u.x! > front + 18) follow(u, front + 18);
     if (u.cd > 0) u.cd--;
     if (u.cd > 0) continue;
     let acted = false;
     if (def.role === 'healer') {
-      if (u.x! > front + 18) u.x = Math.max(front + 18, u.x! - MARCH_SPEED * f.march * DT);
       const t = army().map((o) => ({ o, max: effectiveStats(wornDef(reg, o, syn), o.tier, o.slot, b, m, o, s.curse).maxHp }))
         .filter(({ o, max }) => o.hp < max || o.poison).sort((p, q) => p.o.hp / p.max - q.o.hp / q.max)[0];
       if (t) {
@@ -236,12 +247,14 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
     const soldiers = army();
     if (!soldiers.length) break;
     const range = def.bombard ? def.bombard.range + 20 : def.ranged ? def.ranged + (e.post === 'wall' ? 25 : 0) : b.meleeReach;
-    const near = soldiers.map((u) => ({ u, d: def.ranged || def.bombard ? dist2(e.x, e.z, u.x!, marchZ(s, u)) : u.x! - e.x }))
-      .filter(({ d }) => d >= -2).sort((p, q) => p.d - q.d)[0];
-    // gate guards step out to meet the army, but never far from their post
+    const near = soldiers.map((u) => ({ u, d: def.ranged || def.bombard ? dist2(e.x, e.z, u.x!, marchZ(s, u)) : Math.abs(u.x! - e.x) }))
+      .sort((p, q) => p.d - q.d)[0];
+    // gate guards step out to meet the army; once hurt, or with no front line to fear, they charge
     if (!def.ranged && !def.bombard && e.post === 'gate' && near && near.d > range) {
       const slow = e.slowUntil !== undefined && s.tick < e.slowUntil ? 1 - (e.slowBy ?? 0) : 1;
-      if (e.x < POST_X.gate + SALLY) e.x = Math.min(POST_X.gate + SALLY, e.x + def.speed * DT * slow);
+      const roused = e.hp < e.maxHp || !!e.wave || !led;
+      const way = Math.sign(near.u.x! - e.x);
+      if (way < 0 || roused || e.x < POST_X.gate + SALLY) e.x += way * Math.min(def.speed * DT * slow, near.d);
       if (def.flank) e.z += Math.sign(marchZ(s, near.u) - e.z) * 0.05;
     }
     if (e.cd > 0) e.cd--;
@@ -271,6 +284,7 @@ export function stepAssault(s: RunState, reg: Registry, bus: EventBus, m: Modifi
   collectDead(s, reg, bus, m);
 
   if (a.fortHp <= 0) return { nightOver: true, kingDead: false };
-  if (!army().length || a.ticksLeft <= 0) return { nightOver: true, kingDead: false };
+  // healers and banners cannot take a fort alone: the march is over with the last fighter
+  if (!army().some((u) => roleOf(u) !== 'healer' && roleOf(u) !== 'support') || a.ticksLeft <= 0) return { nightOver: true, kingDead: false };
   return { nightOver: false, kingDead: false };
 }

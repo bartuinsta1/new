@@ -13,7 +13,7 @@ import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
 import { DIFFICULTIES, LADDER, seededOptions, difficultiesOpen, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty, bequeath, ladderMods, loadCustom, revengeNight, testaments, vaultRelics } from './core/dynasty';
-import { FORMATIONS, Game, type BugReport } from './core/game';
+import { FORMATIONS, Game, type BugReport, SAVE_VERSION } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import type { RunOptions } from './core/dynasty';
 import { ZONES } from './core/types';
@@ -378,6 +378,9 @@ function resumeRunNow() {
   if (!r) return void (title.canResume = false);
   try {
     newGame(r.report.seed, r.report, 'resume');
+    // an older version's run is only trusted up to its first fort: past it the battle rules differ
+    const fort = game.nights().findIndex((n) => n.assault) + 1;
+    if (r.report.version !== SAVE_VERSION && fort && (game.state.night > fort || (game.state.night === fort && game.state.phase === 'night'))) throw new Error('older battle rules');
     credited = r.credited;
     screen = 'game';
     paused = game.state.phase === 'night';

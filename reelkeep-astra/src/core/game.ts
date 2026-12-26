@@ -23,7 +23,8 @@ import { synergy, type Synergy } from './synergy';
 import { effectiveStats, findMerge, wornDef, slotCapacity, slotCount, zoneAura, MAX_LVL, traitSlots, levelFor, xpOf, comboFor } from './units';
 import { T } from '../i18n/index';
 
-export const SAVE_VERSION = 1;
+/** 2: Hücum nights no longer stand off, so a version 1 log past the first fort replays differently. */
+export const SAVE_VERSION = 2;
 
 export interface BugReport {
   version: number;

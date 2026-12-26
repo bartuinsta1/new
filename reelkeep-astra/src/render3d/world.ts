@@ -615,6 +615,8 @@ export class World3D {
   private chestShake = 0;
   private chestChains: { o: THREE.Object3D; v: THREE.Vector3; spin: number }[] = [];
   private fortKick = 0;
+  /** Hücum: the furthest the king has marched tonight */
+  private kingMarch = Infinity;
   private fortFall = -1;
   private kingGlow!: THREE.Mesh;
   private kingHurt = 0;
@@ -2789,7 +2791,9 @@ export class World3D {
       // the king marches at the front: he came here to die, and he will be disappointed
       const xs = s.units.filter((u) => u.alive && u.x !== undefined).map((u) => u.x!);
       const front = xs.length ? Math.min(...xs) : 176;
-      const tx = this.at(toScreenX(front + 4), GROUND_Y, 0).x;
+      // he holds the ground he has won: when the front line falls he waits there for the army
+      this.kingMarch = Math.min(this.kingMarch, front);
+      const tx = this.at(toScreenX(this.kingMarch + 4), GROUND_Y, 0).x;
       const prevK = king.pos.x;
       king.pos.set(king.pos.x + (tx - king.pos.x) * (1 - Math.exp(-dt * 3)), 0, ENEMY_Z + 9);
       const mv = Math.abs(king.pos.x - prevK) > dt * 2;
@@ -2799,6 +2803,7 @@ export class World3D {
       king.state.stride = ks0 + dt * Math.PI * CADENCE[king.state.gait ?? 'trudge'] * (mv ? 1 : 0.4);
       if (mv) this.footfall(king, ks0);
     } else {
+      this.kingMarch = Infinity;
       king.pos.copy(this.at(446, GROUND_Y, 4));
       king.state.walking = false;
     }
