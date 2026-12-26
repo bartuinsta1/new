@@ -55,6 +55,7 @@ export class Debris {
   }
 
   /** Hand a mesh (already in the scene, world transform set) over to physics. */
+  low = false;
   throw(mesh: THREE.Object3D, impulse: THREE.Vector3, life = 2.2) {
     const piece: Piece = { mesh, age: 0, life };
     // kit pieces share one material with the whole castle: fade a copy, or the castle fades away with the rubble
@@ -90,7 +91,7 @@ export class Debris {
       piece.w = new (impulse.constructor as typeof THREE.Vector3)((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14);
     }
     this.pieces.push(piece);
-    while (this.pieces.length > MAX_PIECES) this.drop(this.pieces.shift()!, mesh.parent);
+    while (this.pieces.length > (this.low ? 24 : MAX_PIECES)) this.drop(this.pieces.shift()!, mesh.parent);
   }
 
   step(dt: number, scene: THREE.Object3D) {

@@ -1,3 +1,4 @@
+import { finish } from './surface';
 // The village the king protects: it sits behind and beside the keep and is mostly
 // revealed as the camera pulls back over the nights. It grows as the nights pass:
 // a new house after every night survived, a bell tower once the second act begins.
@@ -83,7 +84,7 @@ function house(d: VillageDeps, v: Village, wall: string, roof: string, rnd: () =
   body.position.y = h / 2;
   g.add(d.inked(body, 0.5));
   // timber frame strips on the front
-  const beam = d.toon('#6f4826');
+  const beam = finish(d.toon('#6f4826'), 'wood');
   for (const bx of [-w / 2 + 1.2, w / 2 - 1.2]) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, h, 0.6), beam);
     b.position.set(bx, h / 2, dep / 2 + 0.2);
@@ -95,7 +96,7 @@ function house(d: VillageDeps, v: Village, wall: string, roof: string, rnd: () =
   shape.moveTo(-w / 2 - 2.5, 0); shape.lineTo(w / 2 + 2.5, 0); shape.lineTo(0, rh); shape.closePath();
   const rg = new THREE.ExtrudeGeometry(shape, { depth: dep + 3, bevelEnabled: false });
   rg.translate(0, 0, -(dep + 3) / 2);
-  const r = new THREE.Mesh(rg, d.toon(roof));
+  const r = new THREE.Mesh(rg, finish(d.toon(roof), 'roof', 16));
   r.position.y = h;
   g.add(d.inked(r, 0.5));
   // chimney
@@ -131,7 +132,7 @@ function bellTower(d: VillageDeps, v: Village): THREE.Group {
   spire.position.y = 79;
   spire.rotation.y = Math.PI / 4;
   g.add(d.inked(spire, 0.6));
-  const bell = new THREE.Mesh(new THREE.SphereGeometry(3.4, 10, 8, 0, Math.PI * 2, 0, Math.PI / 1.6), d.toon('#f2c84b'));
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(3.4, 10, 8, 0, Math.PI * 2, 0, Math.PI / 1.6), finish(d.toon('#f2c84b'), 'metal'));
   bell.position.set(0, 52, 9.3);
   g.add(bell);
   const pane = new THREE.MeshBasicMaterial({ color: '#2a1e24', toneMapped: false, fog: true });
@@ -147,7 +148,7 @@ function wellMesh(d: VillageDeps): THREE.Group {
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(5, 5.5, 5, 12), d.toon('#9893ad'));
   ring.position.y = 2.5;
   g.add(d.inked(ring, 0.4));
-  const wood = d.toon('#a8743e');
+  const wood = finish(d.toon('#a8743e'), 'wood');
   for (const x of [-4.5, 4.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1, 10, 1), wood); p.position.set(x, 7, 0); g.add(p); }
   const roof = new THREE.Mesh(new THREE.ConeGeometry(7, 4, 4), d.toon('#b23a3a'));
   roof.position.y = 13.5; roof.rotation.y = Math.PI / 4;
