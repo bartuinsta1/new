@@ -3,6 +3,8 @@
 // (and Steam Cloud through the desktop wrapper, which syncs localStorage).
 
 import type { Game } from '../core/game';
+import { scoreOf } from '../core/score';
+import { T } from '../i18n/index';
 import { KEYS, load, save } from './storage';
 
 // ---------- run history ----------
@@ -27,6 +29,9 @@ export interface RunRecord {
   /** the unit that dealt the most damage */
   top: { def: string; dmg: number } | null;
   endless: number;
+  /** missing on records from before the score existed */
+  score?: number;
+  custom?: boolean;
 }
 
 export const HISTORY_MAX = 40;
@@ -60,6 +65,8 @@ export function runRecord(game: Game): RunRecord {
     army: units.slice(0, 8).map((u) => ({ def: u.def, tier: u.tier, lvl: u.lvl ?? 1, ...(u.cls ? { cls: u.cls } : {}) })),
     top,
     endless: s.endless ? Math.max(0, s.night - game.totalNights()) : 0,
+    score: scoreOf(s, game.totalNights(), o),
+    ...(o.custom ? { custom: true } : {}),
   };
 }
 
@@ -76,20 +83,42 @@ export function pushHistory(r: RunRecord): RunRecord[] {
 
 // ---------- seeded runs: best result per day / week ----------
 
-export interface SeededBest { key: string; night: number; won: boolean; plays: number }
+export interface SeededScore { score: number; night: number; won: boolean; at: string }
+export interface SeededBest { key: string; night: number; won: boolean; plays: number; scores?: SeededScore[] }
+export const SEEDED_TABLE = 5;
 
 export function loadSeeded(): Record<string, SeededBest> {
   const r = load<Record<string, SeededBest>>(KEYS.daily, {});
   return r && typeof r === 'object' ? r : {};
 }
 
-export function recordSeeded(key: string, night: number, won: boolean) {
+/** Note a finished seeded run; true when its score tops the table. */
+export function recordSeeded(key: string, r: SeededScore): boolean {
   const all = loadSeeded();
   const old = all[key];
-  all[key] = { key, night: Math.max(old?.night ?? 0, night), won: (old?.won ?? false) || won, plays: (old?.plays ?? 0) + 1 };
+  const before = Array.isArray(old?.scores) ? old.scores : [];
+  const scores = [...before, r].sort((a, b) => b.score - a.score).slice(0, SEEDED_TABLE);
+  all[key] = { key, night: Math.max(old?.night ?? 0, r.night), won: (old?.won ?? false) || r.won, plays: (old?.plays ?? 0) + 1, scores };
   // keep the last 30 entries
   const keep = Object.values(all).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, 30);
   save(KEYS.daily, Object.fromEntries(keep.map((e) => [e.key, e])));
+  return before.length > 0 && scores[0] === r;
+}
+
+/** Best score of ordinary runs; true when `score` beats an earlier one. */
+export function recordBest(score: number): boolean {
+  const old = load<number>(KEYS.best, 0);
+  if (score > old) save(KEYS.best, score);
+  return old > 0 && score > old;
+}
+
+/** A result to paste to friends: same seed, so anyone can answer it. */
+export function shareText(key: string, r: { score: number; night: number; won: boolean }, total: number): string {
+  const nights = Array.from({ length: total }, (_, i) => (i < r.night ? '🟨' : i === r.night && !r.won ? '🟥' : '⬛'));
+  const rows: string[] = [];
+  for (let i = 0; i < nights.length; i += 5) rows.push(nights.slice(i, i + 5).join(''));
+  const name = key.startsWith('d:') ? T('Günün Seferi') : T('Haftanın Seferi');
+  return [`Reelkeep · ${name} · ${key.slice(2)}`, ...rows, `${r.won ? '👑 ' : '💀 '}${T('{0} puan', r.score)}`].join('\n');
 }
 
 // ---------- chronicle: everything the player has met ----------

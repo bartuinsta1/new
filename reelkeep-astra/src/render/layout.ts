@@ -20,9 +20,9 @@ export const REEL = { x: 7, y: 172, cell: 15, gap: 1, cols: 6, rows: 5 };
 export const INFO = { x: 108, y: 166, w: 66, h: 96 };
 export const BENCH = { x: 180, y: 170, cols: 4, w: 36, h: 44 };
 export const BTN_SPIN: Rect = { x: 336, y: 168, w: 100, h: 30 };
+/** Succession screen: the symbols a dying ruler may carve into the heir's die. */
+export const inheritRect = (j: number): Rect => ({ x: W / 2 + 34 + j * 30, y: 146, w: 26, h: 24 });
 /** Kader Zarı: the ruler's die, thrown once a day. */
-/** End screen: the symbols a dying ruler may carve into the heir's die. */
-export const inheritRect = (j: number): Rect => ({ x: W / 2 + 34 + j * 30, y: 186, w: 26, h: 24 });
 export const BTN_DIE: Rect = { x: 438, y: 168, w: 34, h: 30 };
 /** Double-or-nothing plate: floats just above the reel after a paying spin. */
 export const BTN_GAMBLE: Rect = { x: 6, y: 139, w: 96, h: 19 };
@@ -143,16 +143,21 @@ export function reelCellRect(i: number): Rect {
 }
 
 /** victory screen: continue into endless mode */
-export const BTN_ENDLESS: Rect = { x: W / 2 - 80, y: 214, w: 160, h: 18 };
+export const BTN_ENDLESS: Rect = { x: W / 2 - 166, y: 218, w: 158, h: 18 };
+/** end screen: the one centred way on (defeat, demo) and its place beside the endless button */
+export const BTN_END: Rect = { x: W / 2 - 80, y: 218, w: 160, h: 18 };
+export const BTN_END_RIGHT: Rect = { x: W / 2 + 8, y: 218, w: 158, h: 18 };
+/** end screen of a seeded run: copy the result as text */
+export const BTN_SHARE: Rect = { x: W / 2 + 92, y: 191, w: 58, h: 14 };
 
 // ---------- title screen (Hanedan) ----------
 // Left: logo + vertical menu. Right: the dynasty panel with the relic vault.
 export const TITLE_PANEL: Rect = { x: 226, y: 88, w: 246, h: 166 };
-export const VAULT_COLS = 14;
-export const VAULT_SLOT = 16;
+export const VAULT_COLS = 18;
+export const VAULT_SLOT = 13;
 export function vaultRect(i: number, _count: number): Rect {
   const x0 = TITLE_PANEL.x + Math.round((TITLE_PANEL.w - VAULT_COLS * VAULT_SLOT) / 2);
-  return { x: x0 + (i % VAULT_COLS) * VAULT_SLOT + 2, y: TITLE_PANEL.y + 66 + Math.floor(i / VAULT_COLS) * VAULT_SLOT, w: 15, h: 15 };
+  return { x: x0 + (i % VAULT_COLS) * VAULT_SLOT, y: TITLE_PANEL.y + 66 + Math.floor(i / VAULT_COLS) * VAULT_SLOT, w: 12, h: 12 };
 }
 /** The pact's five chains on the dynasty panel (click: toggle the final run). */
 export const PACT_ROW: Rect = { x: 226 + 123 - 70, y: 88 + 36, w: 140, h: 11 };
@@ -183,10 +188,11 @@ export const pauseRect = (i: number): Rect => ({ x: 22, y: 80 + i * 22, w: 176, 
 /** Language chip in the title screen's top-right corner. */
 export const TITLE_LANG: Rect = { x: W - 74, y: 4, w: 70, h: 14 };
 /** Small chips along the top of the title screen that open the extra pages. */
-export const TITLE_EXTRAS = ['settings', 'credits', 'chronicle', 'history', 'achievements', 'daily'] as const;
+export const TITLE_EXTRAS = ['settings', 'credits', 'chronicle', 'history', 'achievements', 'daily', 'custom'] as const;
 export type TitleExtra = (typeof TITLE_EXTRAS)[number];
 export function titleExtraRect(i: number): Rect {
   if (i < 2) return { x: W - 74 - 62 * (i + 1), y: 4, w: 58, h: 14 };
+  if (i === 6) return { x: W - 74 - 62 * 3, y: 4, w: 58, h: 14 };
   return { x: 226 + (i - 2) * 62, y: 21, w: 58, h: 14 };
 }
 

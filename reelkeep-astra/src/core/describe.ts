@@ -47,6 +47,7 @@ export function unitInfo(g: Game, u: UnitInstance): Info {
   if (def.upkeepKingDamage) lines.push(T('Her gece krala {0} hasar verir (lanet bedeli).', def.upkeepKingDamage));
   if (def.auraAll) lines.push(T('Etkisi her bölgeye ulaşır.'));
   if (def.killGrow && u.kills) lines.push(T('Öldürdüğü: {0} (+%{1} saldırı)', Math.min(10, u.kills), Math.round(def.killGrow * Math.min(10, u.kills) * 100)));
+  if (u.vet) lines.push(T('Emektar: bu onun {0}. kralı.', u.vet + 1));
   if (def.quirk) lines.push(def.quirk);
   for (const t of u.traits ?? []) {
     const d = g.reg.content.traits?.find((x) => x.id === t.id);

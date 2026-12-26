@@ -10,14 +10,14 @@ import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
 import { DEFAULT_CONTENT } from './core/data/content';
-import { DIFFICULTIES, LADDER, seededOptions, difficultiesOpen, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty } from './core/dynasty';
+import { DIFFICULTIES, LADDER, seededOptions, difficultiesOpen, PACT_CHAINS, engraveDie, inheritOffers, loadDynasty, newlyOpened, recordRun, rulerOpen, runOptions, unlockRelic, upgradeTreasury, type Dynasty, bequeath, ladderMods, loadCustom, revengeNight, testaments, vaultRelics } from './core/dynasty';
 import { FORMATIONS, Game, type BugReport } from './core/game';
 import type { RelicId, Slot } from './core/types';
 import type { RunOptions } from './core/dynasty';
 import { ZONES } from './core/types';
 import { Fx } from './render/fx';
 import {
-  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, TITLE_LANG, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, inheritRect, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
+  relicCardRect, scenarioCardRect, repairRect, treasureCardRect, BTN_TREASURE_REROLL, oddCardRect, vaultRect, pauseRect, TITLE_LANG, FORGE_POOL_CELLS, PAUSE_ITEMS, BTN_PAUSE, BTN_ENDLESS, BTN_FORGE, titleMenu, BTN_NIGHT, BTN_SELL, BTN_SPEED, BTN_SPIN, BTN_DIE, BTN_GAMBLE, sceneZoom, toSceneSpace, zoomForNight, FORGE_PANEL, SHOP_TABS, itemCardRect, BTN_REROLL, forgeOfferRects, forgePoolRects, H, inRect, SCENE_H, slotRects, W, absorbBtnRect, BTN_ABSORB, EDICT_RIBBON, nudgeColAt, gearCardRect, BTN_KOR_REROLL, rulerRect, PACT_ROW,
   formationRect,
 } from './render/layout';
 import { Renderer, type UiState } from './render/renderer';
@@ -37,11 +37,13 @@ import { drawLangMenu, langAt } from './render/langmenu';
 import { comfort } from './app/prefs';
 import type { Overlay } from './render/overlay';
 import { SettingsPage, toggleFullscreen } from './render/settings';
-import { AchievementsPage, ChroniclePage, CreditsPage, HistoryPage, SeededPage, drawAchievementToast } from './render/pages';
-import { loadCodex, loadHistory, loadSeeded, pushHistory, recordSeeded, runRecord, trackCodex } from './app/meta';
+import { AchievementsPage, ChroniclePage, CreditsPage, CustomPage, HistoryPage, SeededPage, copyText, drawAchievementToast } from './render/pages';
+import { loadCodex, loadHistory, loadSeeded, pushHistory, recordBest, recordSeeded, runRecord, shareText, trackCodex } from './app/meta';
 import { Achievements } from './app/achievements';
 import { Gamepads } from './app/gamepad';
-import { TITLE_EXTRAS, titleExtraRect, type TitleExtra } from './render/layout';
+import { scoreOf, scoreParts } from './core/score';
+import { legacyLine, successionAt } from './render/succession';
+import { BTN_END_RIGHT, BTN_SHARE, TITLE_EXTRAS, titleExtraRect, type TitleExtra } from './render/layout';
 
 // canvas text does not trigger @font-face loading by itself on every browser
 void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
@@ -127,6 +129,16 @@ const pages: Partial<Record<TitleExtra, () => Overlay>> = {
   chronicle: () => new ChroniclePage(codex, DEFAULT_CONTENT, () => game),
   achievements: () => new AchievementsPage(achievements),
 };
+/** Title chip "Özel Sefer": the player's own rules. */
+function customClick() {
+  if (DEMO) return void (title.message = T('Özel sefer tam sürümde.'));
+  openPage(new CustomPage(loadCustom(load(KEYS.custom, null)), (r) => save(KEYS.custom, r), (r) => inkWipe(() => {
+    save(KEYS.run, null);
+    screen = 'game';
+    paused = false;
+    newGame(Math.floor(Math.random() * 1e9), undefined, 'debug', { ruler: title.dynasty.pick, custom: r });
+  })));
+}
 /** Title chip "Günün Seferi": the daily and weekly seeded runs. */
 function dailyClick() {
   if (DEMO) return void (title.message = T('Günün seferi tam sürümde.'));
@@ -181,6 +193,9 @@ let story: Card[] = [];
 let paused = false;
 const title: TitleView = { dynasty: loadDynasty(load(KEYS.dynasty, null), DEFAULT_CONTENT), message: '', time: 0, canResume: false };
 title.heirloom = title.dynasty.vault.at(-1);
+let creditedCustom = false;
+/** the story cards lead into the heir's run instead of the title */
+let thenRun = false;
 let credited = 0; // glory already paid out for the current run (victory, then endless)
 let savedLogLength = -1;
 let lastSaveAt = 0;
@@ -205,17 +220,27 @@ function saveRun() {
 function creditRun() {
   const before = title.dynasty;
   const credited0 = credited;
-  const r = recordRun(title.dynasty, game.state, game.totalNights(), credited, game.options.difficulty, game.options.ruler, game.options.ladder ?? 0);
+  const o = game.options, total = game.totalNights();
+  const rec = runRecord(game);
+  ui.summary = rec;
+  ui.score = { total: scoreOf(game.state, total, o), parts: scoreParts(game.state, total), mult: DIFFICULTIES[o.difficulty ?? 'normal'].glory * ladderMods(o.ladder ?? 0).glory, record: false };
+  if (o.custom) {
+    // the player's own rules: a story for the history book, nothing for the dynasty
+    if (!creditedCustom) pushHistory(rec);
+    creditedCustom = true;
+    ui.endNote = T('Özel sefer: şan ve vasiyet yok.');
+    return;
+  }
+  const r = recordRun(title.dynasty, game.state, total, credited, o.difficulty, o.ruler, o.ladder ?? 0);
   title.dynasty = r.dynasty;
   if (!credited0) {
     // first credit of this run: history, seeded best, achievements
-    const rec = runRecord(game);
     pushHistory(rec);
-    ui.summary = rec;
-    if (game.options.seeded) recordSeeded(game.options.seeded, rec.night - (rec.won ? 0 : 1), rec.won);
-    achievements.runEnded(game, (DEFAULT_CONTENT.rulers ?? []).map((q) => q.id), r.dynasty.ladder);
-    if (DEFAULT_CONTENT.relics.every((q) => r.dynasty.vault.includes(q.id))) achievements.unlock('vault');
+    if (o.seeded) ui.score.record = recordSeeded(o.seeded, { score: ui.score.total, night: rec.night - (rec.won ? 0 : 1), won: rec.won, at: rec.at });
   }
+  if (!o.seeded) ui.score.record = recordBest(ui.score.total);
+  achievements.runEnded(game, (DEFAULT_CONTENT.rulers ?? []).map((q) => q.id), r.dynasty.ladder, ui.score.total, !credited0);
+  if (vaultRelics(DEFAULT_CONTENT).every((q) => r.dynasty.vault.includes(q.id))) achievements.unlock('vault');
   credited += r.earned;
   saveDynasty();
   const opened = newlyOpened(before, r.dynasty, DEFAULT_CONTENT).map((q) => q.name);
@@ -223,6 +248,65 @@ function creditRun() {
   if (game.state.lordSlain && !credited0) story = epilogue(before);
   if (r.dynasty.ladder > before.ladder) story.push({ motif: 'chain', text: [T('Kâbus merdiveni: {0}. basamak açıldı.', r.dynasty.ladder), LADDER[r.dynasty.ladder - 1]!.desc] });
   ui.endNote = T('+{0} şan · hanedanın toplam şanı {1}{2}', r.earned, title.dynasty.glory, opened.length ? T(' · yeni hükümdar: {0}', opened.join(', ')) : '');
+}
+
+/** The throne passes on: three testaments to choose from, the first sealed at once so leaving early loses nothing. */
+function openWill() {
+  const o = game.options;
+  if (o.custom || o.seeded || o.demo && game.state.phase === 'victory') return;
+  const offers = testaments(game.state, o, DEFAULT_CONTENT);
+  ui.heir = { open: false, offers, pick: 0, revenge: revengeNight(game.state, game.totalNights()), dynasty: title.dynasty };
+  if (!ui.inherit) ui.inherit = { offers: inheritOffers(game.state, DEFAULT_CONTENT), done: null, die: [...title.dynasty.die] };
+  sealWill(0);
+}
+function sealWill(i: number) {
+  const h = ui.heir!;
+  title.dynasty = bequeath(title.dynasty, h.offers[i]!, game.state, game.totalNights());
+  h.pick = i;
+  h.dynasty = title.dynasty;
+  saveDynasty();
+}
+
+/** From the end screen: on to the testament, or home when this run leaves none. */
+function endOn() {
+  if (shownFor('end', true) < 0.55) return;
+  if (ui.heir) { ui.heir.open = true; sfx.play('edict'); } else toTitle();
+}
+/** The heir takes the throne at once (after the story cards this run earned). */
+function heirGo() {
+  achievements.unlock('heir');
+  if (!story.length) return inkWipe(startRunNow);
+  inkWipe(() => { save(KEYS.run, null); intro = new Intro(story); story = []; screen = 'intro'; thenRun = true; });
+}
+function heirClick(px: number, py: number) {
+  const h = ui.heir!;
+  const hit = successionAt(ui.inherit, h, px, py);
+  if (!hit) return;
+  if (hit.kind === 'testament') { sealWill(hit.i); sfx.play('relicPick'); }
+  else if (hit.kind === 'face') {
+    const sym = ui.inherit!.offers[hit.i]!;
+    title.dynasty = engraveDie(title.dynasty, sym, DEFAULT_CONTENT);
+    h.dynasty = title.dynasty;
+    saveDynasty();
+    ui.inherit = { ...ui.inherit!, done: sym, die: [...title.dynasty.die] };
+    sfx.play('die');
+  } else if (hit.kind === 'relic') {
+    const r = unlockRelic(title.dynasty, DEFAULT_CONTENT);
+    if (typeof r === 'string' || h.opened) return;
+    title.dynasty = r;
+    title.heirloom = r.vault.at(-1);
+    h.dynasty = r;
+    h.opened = title.heirloom;
+    saveDynasty();
+    sfx.play('jackpot');
+  } else if (hit.kind === 'go') heirGo();
+  else toTitle();
+}
+function shareRun() {
+  const k = game.options.seeded, sm = ui.summary;
+  if (!k || !sm || !ui.score) return;
+  copyText(shareText(k, { score: ui.score.total, night: sm.night - (sm.won ? 0 : 1), won: sm.won }, game.totalNights()));
+  ui.shared = true;
 }
 
 /** The true ending: the Lord falls, the village wakes, the ruler's own line. */
@@ -278,7 +362,11 @@ function startRunNow() {
   save(KEYS.run, null);
   screen = 'game';
   paused = false;
+  const left = DEMO ? null : title.dynasty.legacy;
   newGame(Math.floor(Math.random() * 1e9));
+  // the testament is spent the moment the heir sits down
+  if (title.dynasty.legacy) { title.dynasty = { ...title.dynasty, legacy: null }; saveDynasty(); }
+  if (left) fx.flashScreen('#e9b949', legacyLine(left, DEFAULT_CONTENT));
 }
 
 function resumeRun() { inkWipe(resumeRunNow); }
@@ -310,6 +398,10 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   savedLogLength = game.log.length;
   ui.endNote = '';
   ui.inherit = undefined;
+  ui.heir = undefined;
+  ui.score = undefined;
+  ui.shared = false;
+  creditedCustom = false;
   if (mode !== 'debug' || !report) newTutorial();
   sfx.attach(game);
   const debug = !!report && mode === 'debug';
@@ -317,8 +409,7 @@ function newGame(seed: number, report?: BugReport, mode: 'debug' | 'resume' = 'd
   game.bus.on('phaseChanged', (e) => {
     if (!debug && (e.phase === 'victory' || e.phase === 'defeat')) {
       creditRun();
-      // the throne passes on: the ruler may carve one face of the die for the heir (once per run)
-      if (!ui.inherit) ui.inherit = { offers: inheritOffers(game.state, DEFAULT_CONTENT), done: null, die: [...title.dynasty.die] };
+      openWill();
     }
     if (!debug) saveRun();
     if (e.phase === 'night' || (e.phase === 'day' && e.night > 1)) inkWipe(undefined, false);
@@ -441,11 +532,12 @@ function titleClick(px: number, py: number) {
   if (ex >= 0) {
     const id = TITLE_EXTRAS[ex]!;
     if (id === 'daily') return dailyClick();
+    if (id === 'custom') return customClick();
     const make = pages[id];
     return void (make && openPage(make()));
   }
   const d = title.dynasty;
-  const relics = DEFAULT_CONTENT.relics;
+  const relics = vaultRelics(DEFAULT_CONTENT);
   if (inRect(PACT_ROW, px, py)) {
     if (DEMO) return void (title.message = T('Final seferi ve Çarkın Efendisi tam sürümde.'));
     if (d.chains < PACT_CHAINS) return void (title.message = T('Sözleşmenin {0} zinciri daha kırılmalı: her zafer birini kırar.', PACT_CHAINS - d.chains));
@@ -553,23 +645,18 @@ canvas.addEventListener('click', (e) => {
   if (screen === 'title') return titleClick(p.x, p.y);
   if (paused) return pauseClick(p.x, p.y);
   if (tutorial.click(p.x, p.y, game)) return;
-  if (guide.click()) return;
   const s = game.state;
+  if (s.phase !== 'victory' && s.phase !== 'defeat' && guide.click()) return;
   if (inRect(BTN_PAUSE, p.x, p.y) && s.phase !== 'victory' && s.phase !== 'defeat') return void (paused = true, ui.confirmAbandon = false);
   // demo: the victory screen leads on to the demo's closing card, then home
   if (s.phase === 'victory' && game.options.demo) return void (ui.demoEnd ? toTitle() : (ui.demoEnd = true));
-  if (s.phase === 'victory' && inRect(BTN_ENDLESS, p.x, p.y)) return void game.dispatch({ type: 'continueEndless' });
-  if ((s.phase === 'victory' || s.phase === 'defeat') && ui.inherit && !ui.inherit.done) {
-    const j = ui.inherit.offers.findIndex((_, k) => inRect(inheritRect(k), p.x, p.y));
-    if (j >= 0) {
-      const sym = ui.inherit.offers[j]!;
-      title.dynasty = engraveDie(title.dynasty, sym, DEFAULT_CONTENT);
-      saveDynasty();
-      ui.inherit = { ...ui.inherit, done: sym, die: [...title.dynasty.die] };
-      return;
-    }
+  if (s.phase === 'victory' || s.phase === 'defeat') {
+    if (ui.heir?.open) return heirClick(p.x, p.y);
+    if (game.options.seeded && inRect(BTN_SHARE, p.x, p.y)) return shareRun();
+    if (s.phase === 'victory' && inRect(BTN_ENDLESS, p.x, p.y)) { ui.heir = undefined; ui.shared = false; return void game.dispatch({ type: 'continueEndless' }); }
+    if (s.phase === 'victory' && !inRect(BTN_END_RIGHT, p.x, p.y)) return;
+    return endOn();
   }
-  if (s.phase === 'victory' || s.phase === 'defeat') return toTitle();
   if (s.phase === 'day' && s.oddChoice && !s.relicChoices.length && !fx.reel.busy() && p.y < SCENE_H) {
     const j = [0, 1].find((k) => inRect(oddCardRect(k), p.x, p.y));
     if (j !== undefined) game.dispatch({ type: 'pickOdd', index: j });
@@ -732,13 +819,21 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (!paused && tutorial.key(e.key)) { e.preventDefault(); return; }
-  if (!paused && guide.key(e.key)) { e.preventDefault(); return; }
+  if (!paused && game.state.phase !== 'victory' && game.state.phase !== 'defeat' && guide.key(e.key)) { e.preventDefault(); return; }
   if (paused) {
     if (e.key === 'Escape' || act === 'pause' || e.key === ' ') { e.preventDefault(); paused = false; }
     return;
   }
   if (game.state.phase === 'victory' && game.options.demo && !ui.demoEnd && (e.key === 'Enter' || e.key === ' ')) return void (ui.demoEnd = true);
-  if ((game.state.phase === 'victory' || game.state.phase === 'defeat') && (e.key === 'Enter' || e.key === 'Escape')) return toTitle();
+  if ((game.state.phase === 'victory' || game.state.phase === 'defeat') && (e.key === 'Enter' || e.key === 'Escape' || ['1', '2', '3'].includes(e.key))) {
+    e.preventDefault();
+    if (e.key === 'Escape') return toTitle();
+    if (!ui.heir?.open) return e.key === 'Enter' ? endOn() : undefined;
+    if (e.key === 'Enter') return shownFor('heir', true) > 0.6 ? heirGo() : undefined;
+    const i = Number(e.key) - 1;
+    if (ui.heir.offers[i]) sealWill(i);
+    return;
+  }
   if (act === 'spin') { e.preventDefault(); game.dispatch({ type: 'spin' }); }
   else if (act === 'night') game.dispatch({ type: 'startNight' });
   else if (act === 'edict') game.dispatch({ type: game.state.phase === 'day' ? 'changeEdict' : 'edict' });
@@ -810,8 +905,9 @@ function frame(now: number) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (screen === 'intro') {
     intro.update(dt);
-    if (intro.done) { screen = 'title'; inkWipe(undefined, false); }
-    else {
+    if (intro.done && thenRun) { thenRun = false; startRunNow(); inkWipe(undefined, false); }
+    if (intro.done && screen === 'intro') { screen = 'title'; inkWipe(undefined, false); }
+    else if (screen === 'intro') {
       // the world warms up (shaders, textures) unseen behind the cards
       world?.render(dt, ui);
       ctx.setTransform(k0, 0, 0, k0, 0, 0);
@@ -871,7 +967,8 @@ function frame(now: number) {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   renderer.draw(ui);
   if (!paused) tutorial.draw(ctx, game, ui.time);
-  if (!paused) guide.draw(ctx, ui.hoverX, ui.hoverY, ui.time);
+  const ended = game.state.phase === 'victory' || game.state.phase === 'defeat';
+  if (!paused && !ended) guide.draw(ctx, ui.hoverX, ui.hoverY, ui.time);
   howto.draw(ctx, dt, { x: ui.hoverX, y: ui.hoverY });
   if (ui.langMenu && paused) drawLangMenu(ctx, ui.langMenu, ui.hoverX, ui.hoverY);
   else ui.langMenu = null;

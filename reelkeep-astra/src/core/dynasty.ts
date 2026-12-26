@@ -194,7 +194,7 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.slainBy = Array.isArray(r.slainBy) ? [...new Set(r.slainBy.filter((id): id is string => typeof id === 'string' && rulerIds.has(id)))] : [];
   if (typeof r.pick === 'string' && content.rulers?.some((x) => x.id === r.pick)) d.pick = r.pick;
   if (!rulerOpen(d, content.rulers?.find((x) => x.id === d.pick))) d.pick = 'berengar';
-  const known = new Set(content.relics.map((x) => x.id));
+  const known = new Set(vaultRelics(content).map((x) => x.id));
   d.legacy = loadLegacy(r.legacy, content);
   d.vault = Array.isArray(r.vault) ? [...new Set(r.vault.filter((id): id is string => typeof id === 'string' && known.has(id)))] : [];
   return d;
@@ -268,9 +268,12 @@ export function vaultCost(d: Dynasty): number {
   return Math.min(DYNASTY_RULES.vaultMax, DYNASTY_RULES.vaultBase + DYNASTY_RULES.vaultStep * d.vault.length);
 }
 
+/** What the family vault can hold: every relic, but no village building. */
+export const vaultRelics = (content: Content) => content.relics.filter((r) => !r.building);
+
 /** Relics not yet in the vault, in content order: the next one unlocked is the first. */
 export function lockedRelics(d: Dynasty, content: Content): RelicId[] {
-  return content.relics.map((r) => r.id).filter((id) => !d.vault.includes(id));
+  return vaultRelics(content).map((r) => r.id).filter((id) => !d.vault.includes(id));
 }
 
 export function unlockRelic(d: Dynasty, content: Content): Dynasty | string {
