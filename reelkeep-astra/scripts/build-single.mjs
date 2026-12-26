@@ -16,12 +16,13 @@ css = css.replace(/url\(([^)]+\.(woff2?))\)/g, (_m, url, ext) => {
 });
 if (js.includes('</script') || css.includes('</style')) throw new Error('cannot inline: closing tag inside asset');
 
-const html = `<!doctype html>
-<html lang="tr">
+const html = `<!DOCTYPE html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${process.env.VITE_DEMO === '1' ? 'Reelkeep Demo' : 'Reelkeep Prototip'}</title>
+<meta name="claude:search" content="Reelkeep: a medieval slot-machine, auto-battler and castle-defense roguelite in a 3D storybook castle. Spin the wheel by day to recruit soldiers, place them on the walls, and watch them hold the gate at night. Playable in nine languages.">
 <style>
 ${css}
 :root{color-scheme:dark}
