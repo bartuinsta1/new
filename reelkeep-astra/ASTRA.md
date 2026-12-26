@@ -1,6 +1,8 @@
 # Reelkeep · Astra edition
 
-A separate copy of Reelkeep for a photogenic three.js graphics pass.
-The original game in `../reelkeep` is not touched by work here.
+The official, latest version of Reelkeep. The original game in `../reelkeep` is not touched
+by work here.
 
-Status: copy made; graphics pass not started yet.
+Status: first graphics pass done. The game has grown since (succession, Last Stand, revenge
+night, custom runs, new relics and items, nine languages); a second graphics pass is wanted.
+The brief is in `AGENTS.md`, section "Second pass".

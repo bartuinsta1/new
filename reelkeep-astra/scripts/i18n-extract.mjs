@@ -52,7 +52,7 @@ if (mi > 0) {
 } else {
   fs.writeFileSync('src/i18n/source.json', JSON.stringify(sorted, null, 1) + '\n');
   console.log(`${Object.keys(sorted).length} strings`);
-  for (const l of ['en', 'de', 'ja', 'zh']) {
+  for (const l of ['en', 'de', 'ja', 'zh', 'ko', 'ru', 'es', 'pt']) {
     const d = JSON.parse(fs.readFileSync(`src/i18n/${l}.json`, 'utf8'));
     const have = Object.keys(sorted).filter((k) => d[k]).length;
     const stale = Object.keys(d).filter((k) => !(k in sorted)).length;

@@ -1,9 +1,9 @@
-# Merges translation chunks ({key: [en, de, ja, zh]}) into src/i18n/<lang>.json and checks
+# Merges translation chunks ({key: [en, de, ja, zh, ko, ru, es, pt]}) into src/i18n/<lang>.json and checks
 # that each translation keeps the source's {n} placeholders.
 #   python3 scripts/i18n-merge.py <chunk.json>...
 import json, re, sys
 src = json.load(open('src/i18n/source.json'))
-langs = ['en', 'de', 'ja', 'zh']
+langs = ['en', 'de', 'ja', 'zh', 'ko', 'ru', 'es', 'pt']
 dicts = {l: json.load(open(f'src/i18n/{l}.json')) for l in langs}
 bad = 0
 for f in sys.argv[1:]:

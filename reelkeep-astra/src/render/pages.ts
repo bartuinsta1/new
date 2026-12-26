@@ -278,6 +278,7 @@ export function creditLines(): { text: string; color?: string; size?: number; ce
     H1(T('Yazı tipi')),
     P(T('Grenze: Omnibus-Type, SIL Open Font License 1.1')),
     P(T('@fontsource/grenze paketiyle (MIT)')),
+    P('Vollkorn (Русский): Friedrich Althausen, SIL Open Font License 1.1'),
     S,
     H1(T('Açık kaynak kütüphaneler')),
     P('three.js: MIT License, © 2010–2026 three.js authors'),

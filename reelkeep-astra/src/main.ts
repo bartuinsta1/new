@@ -6,6 +6,8 @@ import '@fontsource/grenze/latin-600.css';
 import '@fontsource/grenze/latin-ext-600.css';
 import '@fontsource/grenze/latin-800.css';
 import '@fontsource/grenze/latin-ext-800.css';
+import '@fontsource/vollkorn/cyrillic-600.css';
+import '@fontsource/vollkorn/cyrillic-800.css';
 import { KEYS, load, loadSettings, save, type SavedRun } from './app/storage';
 import { Sfx } from './audio/sfx';
 import { TICKS_PER_SECOND } from './core/combat';
@@ -49,8 +51,9 @@ import { BTN_END_RIGHT, BTN_SHARE, TITLE_EXTRAS, titleExtraRect, type TitleExtra
 void document.fonts?.load('600 9px "Grenze"').catch(() => undefined);
 void document.fonts?.load('600 9px "Grenze"', 'şğİı').catch(() => undefined);
 void document.fonts?.load('800 9px "Grenze"', 'şğİı').catch(() => undefined);
+if (lang === 'ru') for (const w of [600, 800]) void document.fonts?.load(`${w} 9px "Vollkorn"`, 'Жяё').catch(() => undefined);
 
-document.documentElement.lang = lang;
+document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 const params = new URLSearchParams(location.search);

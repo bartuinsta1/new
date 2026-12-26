@@ -24,7 +24,33 @@ and night. All characters are human (no animal people).
 - Screen-to-world mapping uses a fixed base camera (`at()`, `atGround()`): units and enemies
   are placed through it, so do not change the base camera's position, pitch or FOV.
 
-## Goal of this pass
+## Second pass (current): what is new since your last look
+You already did the first graphics pass; it is in the code. The game has grown since, and these
+parts were drawn quickly and need the same polish. Look at each one first, then improve it:
+
+1. **The crown passes on** (`src/render/succession.ts`): shown when the king dies. The player picks
+   a testament (veteran, heirloom, purse, Embers) for the heir. This should feel like a reward and
+   a small ceremony, not a game-over screen: light on the heir, the crown changing hands, dust and
+   candle light, a satisfying pick animation.
+2. **Last Stand**: the king refuses to fall and the army rages for 8 seconds (event on the bus,
+   effects in `src/render3d/`). Make it a clear, dramatic moment, within the flash setting.
+3. **Revenge night**: a night the ancestor fell on (+25% attack). Give the night its own colour mood.
+4. **End screen** (`src/render/`, victory and defeat summary), **Custom Run** and **Daily / Weekly**
+   pages (`src/render/pages.ts`), and the last page of How to Play.
+5. **Relic, item and achievement icons**: the newest relics and items (about 48 icons) use simple sprites. Bring
+   them to the level of the older ones; they must stay readable at 16 px.
+6. Anything in the 3D world that still looks plain next to the rest.
+
+Things to keep in mind:
+- The game now speaks nine languages. All text goes through `T('Turkish source')`; do not add or
+  change text, and leave room for long words (Russian, German, Spanish).
+- After the visual work, the store images must be made again from the new look:
+  `npx vite --port 5179`, then `node scripts/trailer/store-shots.cjs store/shots`,
+  `node scripts/trailer/store-shots.cjs store/plates en plates`, `node scripts/trailer/store-art.cjs`,
+  `node scripts/trailer/achievement-icons.cjs`. They need Playwright; skip them if it is missing and say so.
+- Work in small commits, and finish with a short list of what changed.
+
+## Goal of the first pass (still the standard)
 Make every frame look like a screenshot worth putting on a Steam store page:
 - Lighting: warm dusk key light vs. cool moonlit night, soft shadows, torch and lamp glow,
   a sky that sells the time of day.

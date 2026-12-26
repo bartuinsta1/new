@@ -107,7 +107,9 @@ export function drawSuccession(x: CanvasRenderingContext2D, c: Content, heir: He
     x.font = uiFont(9);
     breakLines(v.name, r.w - 52, (s) => x.measureText(s).width).slice(0, 2).forEach((l, n) => shadowText(x, l, r.x + 46, r.y + 32 + n * 10, U.cream, uiFont(9)));
     x.font = uiFont(6.5);
-    breakLines(v.desc, r.w - 16, (s) => x.measureText(s).width).slice(0, 4).forEach((l, n) => shadowText(x, l, r.x + 8, r.y + 56 + n * 8, U.creamDim, uiFont(6.5)));
+    let lines = breakLines(v.desc, r.w - 16, (s) => x.measureText(s).width), size = 6.5;
+    if (lines.length > 3) { size = 5.8; x.font = uiFont(size); lines = breakLines(v.desc, r.w - 16, (s) => x.measureText(s).width); }
+    lines.slice(0, 4).forEach((l, n) => shadowText(x, l, r.x + 8, r.y + (size < 6 ? 53 : 56) + n * (size < 6 ? 7 : 8), U.creamDim, uiFont(size)));
     if (sel) {
       ribbon(x, { x: r.x + r.w / 2 - 26, y: r.y - 6, w: 52, h: 11 }, U.red);
       shadowText(x, T('MİRAS'), r.x + r.w / 2, r.y + 2.5, U.cream, uiFont(6), 'center');

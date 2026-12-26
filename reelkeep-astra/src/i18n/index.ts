@@ -10,16 +10,24 @@ import en from './en.json';
 import de from './de.json';
 import ja from './ja.json';
 import zh from './zh.json';
+import ko from './ko.json';
+import ru from './ru.json';
+import es from './es.json';
+import pt from './pt.json';
 
-export type Lang = 'tr' | 'en' | 'de' | 'ja' | 'zh';
+export type Lang = 'tr' | 'en' | 'de' | 'ja' | 'zh' | 'ko' | 'ru' | 'es' | 'pt';
 export const LANGS: { id: Lang; name: string }[] = [
   { id: 'en', name: 'English' },
   { id: 'zh', name: '简体中文' },
   { id: 'tr', name: 'Türkçe' },
   { id: 'de', name: 'Deutsch' },
   { id: 'ja', name: '日本語' },
+  { id: 'ko', name: '한국어' },
+  { id: 'ru', name: 'Русский' },
+  { id: 'es', name: 'Español' },
+  { id: 'pt', name: 'Português (BR)' },
 ];
-const DICTS: Record<Lang, Record<string, string> | null> = { tr: null, en, de, ja, zh };
+const DICTS: Record<Lang, Record<string, string> | null> = { tr: null, en, de, ja, zh, ko, ru, es, pt };
 export const LANG_KEY = 'reelkeep.lang';
 
 function detect(): Lang {
@@ -76,6 +84,9 @@ export const cjk = lang === 'ja' || lang === 'zh';
 export function fontStack(face: string): string {
   if (lang === 'ja') return `${face}, "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", "Noto Sans CJK JP", "WenQuanYi Zen Hei", sans-serif`;
   if (lang === 'zh') return `${face}, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei", sans-serif`;
+  if (lang === 'ko') return `${face}, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "NanumGothic", sans-serif`;
+  // Grenze has no Cyrillic: Vollkorn (bundled) is the closest sturdy old-style face
+  if (lang === 'ru') return `${face}, "Vollkorn", Georgia, serif`;
   return `${face}, Georgia, serif`;
 }
 

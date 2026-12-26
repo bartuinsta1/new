@@ -126,7 +126,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   await p.evaluate(() => { window.__padOn = false; });
 
   // ---- every language: title + an in-game frame for text fit review
-  for (const l of ['en', 'tr', 'de', 'ja', 'zh']) {
+  for (const l of ['en', 'tr', 'de', 'ja', 'zh', 'ko', 'ru', 'es', 'pt']) {
     await p.evaluate((l) => localStorage.setItem('reelkeep.lang', l), l);
     await load();
     await shot(`10_title_${l}`);

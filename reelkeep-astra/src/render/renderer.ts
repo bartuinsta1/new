@@ -965,7 +965,8 @@ export class Renderer {
     // gate
     const gmax = g.gateMax();
     shadowText(x, T('KAPI'), 5, 25, U.creamDim, font(6));
-    meter(x, { x: 24, y: 20, w: Math.min(80, n * 11 - 16), h: 3 }, s.gateHp / gmax, s.gateHp > gmax * 0.3 ? U.parchmentDim : U.red);
+    const gx = Math.max(24, 8 + x.measureText(T('KAPI')).width); // long words push the bar right
+    meter(x, { x: gx, y: 20, w: Math.min(80, n * 11 - 16) - (gx - 24), h: 3 }, s.gateHp / gmax, s.gateHp > gmax * 0.3 ? U.parchmentDim : U.red);
 
     // night title ribbon (top centre)
     const night = g.nightDef() ?? g.reg.content.nights[g.totalNights() - 1];
@@ -994,7 +995,7 @@ export class Renderer {
     ribbon(x, er);
     if (dayEd && inRect(er, ui.hoverX, ui.hoverY)) { x.fillStyle = 'rgba(255,230,160,0.12)'; x.fillRect(er.x + 3, er.y + 2, er.w - 6, er.h - 4); }
     drawSprite(x, ed.sprite, W - 132, 4, 10, 10);
-    shadowText(x, T('Ferman: {0}', ed.name), W - 119, 12, s.edictUsed ? U.mute : U.gold, font(7));
+    shadowText(x, T('Ferman: {0}', ed.name), W - 119, 12, s.edictUsed ? U.mute : U.gold, font(7), 'left', er.x + er.w - 6 - (W - 119));
     if (dayEd) shadowText(x, T('↻ değiştir {0}a · F', g.edictChangePrice()), er.x + er.w - 4, er.y + er.h + 7, g.state.gold >= g.edictChangePrice() ? U.creamDim : U.mute, font(5.5), 'right');
     const pb = BTN_PAUSE;
     slot(x, pb, 0);
@@ -1410,7 +1411,7 @@ export class Renderer {
       const cx = P.x + 38 + i * 75;
       diamond(x, cx, P.y + 16, 7, U.slot, U.line, 1);
       shadowText(x, g, cx, P.y + 20, U.cream, font(8), 'center');
-      shadowText(x, t, cx, P.y + 36, U.cream, font(7), 'center');
+      shadowText(x, t, cx, P.y + 36, U.cream, font(7), 'center', 70);
     });
     if (sum) {
       // the run's hero and the army that finished it
@@ -1420,7 +1421,7 @@ export class Renderer {
         if (u) drawSprite(x, u.sprite, P.x + 14, P.y + 42, 14, 14);
         shadowText(x, T('En çok hasar: {0} · {1}', u?.name ?? '', sum.top.dmg), P.x + 31, P.y + 52, U.gold, font(7), 'left', 120);
       }
-      shadowText(x, T('Ordu'), P.x + 160, P.y + 52, U.creamDim, font(7));
+      shadowText(x, T('Ordu'), P.x + 160, P.y + 52, U.creamDim, font(7), 'left', 20);
       sum.army.slice(0, 8).forEach((a, i) => {
         const u = c.units.find((q) => q.id === a.def);
         if (u) drawSprite(x, u.sprite, P.x + 182 + i * 14, P.y + 42, 13, 13);
