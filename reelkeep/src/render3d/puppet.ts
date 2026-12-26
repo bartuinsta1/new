@@ -432,12 +432,12 @@ function walkPose(p: Pose, gait: Gait, ph: number, amt: number, heavy: boolean, 
     case 'trudge': {
       // heavy: slow side-to-side rock, deep landing squash, weapon dragging
       const rock = Math.sin(ph);
-      p.y = hop ** 1.6 * (heavy ? 0.9 : 1.1) * amt;
+      p.y = hop ** 1.6 * (heavy ? 0.55 : 1.1) * amt;
       p.rot += (0.17 * rock + 0.06) * amt;
       p.x += 0.5 * rock * amt;
       p.sy *= 1 - 0.14 * land * amt + 0.03 * hop * amt;
       p.sx *= 1 + 0.12 * land * amt;
-      feet(2.8, 1.1, p.y);
+      feet(heavy ? 3.6 : 2.8, 1.1, p.y);
       p.headY += -1.0 * land * amt;
       p.headRot += 0.1 * Math.sin(ph - 1) * amt;
       p.weaponRot += (0.35 + 0.1 * Math.sin(ph - 0.8)) * amt;

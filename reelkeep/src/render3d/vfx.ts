@@ -1,3 +1,4 @@
+import { comfort } from '../app/prefs';
 // Combat VFX in the diorama: big crescent slash smears, spear streaks, impact
 // stars, ground shock rings, ink-blood splats that stay until dawn, and
 // ✕ eyes on fallen puppets. Pure cosmetics, driven by world.ts events.
@@ -102,7 +103,7 @@ const PUFF: Record<PuffTone, [string, string, string]> = {
   dust: ['#d9c6a3', '#f3e9d2', '#a8916c'],
   smoke: ['#8a8094', '#b4abba', '#5d5468'],
   dark: ['#3e3640', '#5a505c', '#231d25'],
-  fire: ['#ff8a2a', '#ffe27a', '#d0402a'],
+  fire: ['#ff8a2a', '#fff4b5', '#d0402a'],
   ghost: ['#c9b8ff', '#f0ecff', '#8f7ad0'],
 };
 
@@ -165,11 +166,13 @@ function fade(m: THREE.SpriteMaterial | THREE.MeshBasicMaterial, o: number) { m.
 const MAX_SPLATS = 40;
 
 export class Vfx {
+  low = false;
   private list: Fx[] = [];
   private splats: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; fade: number }[] = [];
   constructor(private scene: THREE.Scene) {}
 
   private sprite(tex: THREE.Texture, at: THREE.Vector3, life: number, s0: number, s1: number, r0 = 0, r1 = r0, aspect = 1, extra: { delay?: number; vel?: THREE.Vector3; curve?: 'pop'; depth?: boolean } = {}) {
+    if (this.list.length >= (this.low ? 44 : 150)) return;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, ...PM, depthWrite: false, depthTest: !!extra.depth, fog: false, toneMapped: false, rotation: r0 });
     const sp = new THREE.Sprite(mat);
     sp.position.copy(at);
@@ -186,6 +189,7 @@ export class Vfx {
    * knockbacks, landings; smoke/dark: after a blast; ghost: a fallen soul.
    */
   puff(at: THREE.Vector3, size: number, tone: PuffTone = 'dust', o: { vel?: THREE.Vector3; life?: number; delay?: number } = {}) {
+    if (this.list.length >= (this.low ? 26 : 94)) return;
     const r = Math.random() * Math.PI * 2;
     this.sprite(puffTex(tone, Math.floor(Math.random() * 4)), at, o.life ?? 0.5, size * 0.35, size, r, r + (Math.random() - 0.5) * 0.8, 1, { vel: o.vel, delay: o.delay, curve: 'pop' });
   }
@@ -201,7 +205,7 @@ export class Vfx {
 
   /** Cartoon blast: white flash, a ball of fire lobes, then dark smoke rolling up. */
   boom(at: THREE.Vector3, size: number) {
-    this.sprite(flashTex(), at, 0.12, size * 1.2, size * 2.2);
+    if (comfort.flash >= 1) this.sprite(flashTex(), at, 0.12, size * 1.2, size * 2.2);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + Math.random();
       const off = new THREE.Vector3(Math.cos(a) * size * 0.25, Math.sin(a) * size * 0.2 + size * 0.1, 1);
@@ -226,9 +230,10 @@ export class Vfx {
   }
 
   flicker(f: Flame, now: number) {
-    const fr = Math.floor(now * 9 + f.phase) % 3;
+    const fr = Math.floor((comfort.flash < 1 ? 0 : now * 9) + f.phase) % 3;
     f.mat.map = flameTex(fr);
-    const k = 1 + 0.12 * Math.sin(now * 13 + f.phase * 3);
+    f.mat.color.setRGB(1.65,1.25,1);
+    const k = 1 + 0.12 * comfort.flash * Math.sin(now * 13 + f.phase * 3);
     f.sp.scale.set(f.size * 0.66 * (2 - k), f.size * k, 1);
   }
 
@@ -252,6 +257,7 @@ export class Vfx {
 
   /** Flat ring expanding along the ground (slams, rams, deaths). */
   shock(at: THREE.Vector3, radius: number, life = 0.35) {
+    if (this.list.length >= (this.low ? 44 : 150)) return;
     const mat = new THREE.MeshBasicMaterial({ map: ringTex(), transparent: true, ...PM, depthWrite: false, toneMapped: false, fog: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     m.rotation.x = -Math.PI / 2;
@@ -295,6 +301,7 @@ export class Vfx {
       else f.obj.scale.set(s * (f.obj.userData.aspect as number), s, 1);
       if (!f.flat) (f.mat as THREE.SpriteMaterial).rotation = f.r0 + (f.r1 - f.r0) * e;
       fade(f.mat, f.curve === 'pop' ? (u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4) : u < 0.5 ? 1 : 1 - (u - 0.5) * 2);
+      if (!f.curve) f.mat.opacity *= .25 + .75 * comfort.flash;
       if (u < 1) keep.push(f);
       else { this.scene.remove(f.obj); f.mat.dispose(); if (f.flat) (f.obj as THREE.Mesh).geometry.dispose(); }
     }
