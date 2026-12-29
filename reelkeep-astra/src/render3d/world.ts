@@ -572,6 +572,7 @@ export class World3D {
   private sun = new THREE.DirectionalLight('#fff1d6', 2.0);
   private hemi = new THREE.HemisphereLight('#c9b8ff', '#3a2a3a', 1.2);
   private torches: { light: THREE.PointLight; flame: THREE.Sprite; base: number }[] = [];
+  private torchPools: THREE.MeshBasicMaterial[] = [];
   private nightK = 0;
   private standEnd = 0;
   private standLight = 0;
@@ -852,7 +853,7 @@ export class World3D {
       g.addColorStop(1,'rgba(255,255,255,0)');
       x.fillStyle = g; x.fillRect(0,0,256,256);
     }), color: '#fff2c8', transparent: true, fog: false, depthWrite: false }));
-    this.moon.scale.set(120, 120, 1);
+    this.moon.scale.set(108, 108, 1);
     this.moon.position.set(W / 2 - 146, 62, -211);
     s.add(this.moon);
 
@@ -945,7 +946,7 @@ export class World3D {
     this.towerDeck = this.deckOf(tower);
     // the king's window glows (and flashes red when he is hurt) through the old glow material
     const win = tower.getObjectByName('keep_tower_window_glow') as THREE.Mesh | undefined;
-    if (win) { win.material = this.kingGlow.material; this.kingGlow.visible = false; }
+    if (win) { win.layers.enable(2); win.material = this.kingGlow.material; this.kingGlow.visible = false; }
     // the gate: the kit door rides on the old door (which keeps its hit shakes and break logic)
     (this.gateDoor.material as THREE.Material).visible = false;
     const door = put('gate_door', new THREE.Vector3(-0.44 * M, 0, 0.2), { parent: this.gateDoor });
@@ -1631,6 +1632,7 @@ export class World3D {
     const wy = this.at(434, 93, -9.8).y;
     this.kingGlow = new THREE.Mesh(new THREE.PlaneGeometry(22, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), fog: false, toneMapped: false }));
     this.kingGlow.position.set((tl + tr) / 2, wy, -9.7);
+    this.kingGlow.layers.enable(2);
     s.add(this.kingGlow);
     const crown = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ map: tex(spriteCanvas('sym.crown')), transparent: true, fog: false }));
     crown.position.set((tl + tr) / 2, wy - 1, -9.6);
@@ -1682,6 +1684,7 @@ export class World3D {
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(p.x, this.groundY + 0.25, p.z + 5);
       s.add(pool);
+      this.torchPools.push(pool.material);
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.4, 5, 6), toon('#3b2a20'));
       stick.position.set(p.x, p.y - 4, p.z);
       s.add(stick);
@@ -1707,7 +1710,7 @@ export class World3D {
           float glint = sin(q.y*.63+waveTime+sin(q.x*.07))+sin(q.x*.12-waveTime*.7);
           float bank = smoothstep(.28,.5,abs(waterUV.y-.5));
           outgoingLight *= 1. - .34 * bank;
-          outgoingLight += smoothstep(1.2,1.95,glint)*mix(vec3(.95,.47,.16),skyGlint,moonMix);
+          outgoingLight += .38*(1.-bank)*smoothstep(1.2,1.95,glint)*mix(vec3(.95,.62,.38),skyGlint,moonMix);
           #include <opaque_fragment>`);
     };
     const veil = (w: number, h: number, color: string) => {
@@ -2970,7 +2973,8 @@ export class World3D {
     this.sky.uniforms.drift!.value = this.low ? 0 : this.now * .001;
     this.sky.uniforms.night!.value = k;
     (this.moon.material as THREE.MeshBasicMaterial).color.copy(lerpC('#ffd8a0', '#dfe8ff'));
-    this.moon.position.y = 61 + 14 * k;
+    // a tenth of the way towards the camera: the sprite leans with it, and its top would sink behind the sky
+    this.moon.position.set(W / 2 - 146, 61 + 14 * k, -211).lerp(this.camera.position, 0.1);
     this.bloom.intensity = (.44 + .38 * k) * (.5 + .5 * comfort.flash);
     // torches flicker, much brighter at night
     this.torches.forEach((t, i) => {
@@ -2990,6 +2994,8 @@ export class World3D {
     const bt = new THREE.Color(1, 0.95, 0.9).lerp(new THREE.Color(0.55, 0.55, 0.85), k);
     this.banners.forEach((b) => ((b.material as THREE.ShaderMaterial).uniforms.tint!.value as THREE.Color).copy(bt));
     this.banners.forEach((b, i) => { b.rotation.z = Math.sin(this.now * 1.3 + i * 2) * 0.03; b.rotation.x = Math.sin(this.now * 1.7 + i) * 0.015; });
+    // torch light on the ground: a hint by day, a soft glow by night
+    for (const m of this.torchPools) m.opacity = 0.05 + 0.17 * k;
     // water bob
     this.ripples.value = this.low ? 0 : this.now * 1.3;
     this.reflection.value = k;
@@ -3002,7 +3008,7 @@ export class World3D {
         m.material.opacity = .39;
       } else if (i === 4) {
         m.position.x = this.water.position.x + Math.sin(this.now*.32)*3;
-        m.material.opacity = .18 + k*.25;
+        m.material.opacity = .1 + k*.12;
       } else m.material.opacity = .18*(1-k);
     });
     // gate damage → door texture swaps, shakes when hit
@@ -3020,11 +3026,11 @@ export class World3D {
     this.gateDoor.scale.set(1 - 0.04 * comfort.shake * this.gateKick, 1, 1);
     // king window
     this.kingHurt = Math.max(0, this.kingHurt - dt * 1.5);
-    (this.kingGlow.material as THREE.MeshBasicMaterial).color.setRGB(2.4 + comfort.flash * this.kingHurt * 2, 1.6 - comfort.flash * this.kingHurt * 1.2, 0.6 - comfort.flash * this.kingHurt * 0.4).multiplyScalar(0.5 + 0.5 * k + 0.1 * comfort.flash * Math.sin(this.now * 7));
+    (this.kingGlow.material as THREE.MeshBasicMaterial).color.setRGB(2.4 + comfort.flash * this.kingHurt * 2, 1.6 - comfort.flash * this.kingHurt * 1.2, 0.6 - comfort.flash * this.kingHurt * 0.4).multiplyScalar(0.36 + 0.2 * k + 0.05 * comfort.flash * Math.sin(this.now * 7));
     // village windows light up after dusk; chimneys smoke
     this.village?.windows.forEach((m, i) => {
       const f = 0.85 + 0.15 * Math.sin(this.now * (3 + (i % 4)) + i * 2.1);
-      m.color.setRGB(0.16 + (2.8 - 0.16) * k * f, 0.12 + (1.6 - 0.12) * k * f, 0.14 + (0.5 - 0.14) * k * f);
+      m.color.setRGB(0.16 + (1.5 - 0.16) * k * f, 0.12 + (0.86 - 0.12) * k * f, 0.14 + (0.26 - 0.14) * k * f);
     });
     for (const h of this.houseFlames) {
       h.f.sp.visible = h.owner.visible;

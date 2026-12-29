@@ -983,8 +983,13 @@ export class Renderer {
     // the night an ancestor fell: the heir is told before and during it
     if (g.revengeTonight() && (s.phase === 'night' || (s.phase === 'day' && !s.scenarioChoices.length && !s.relicChoices.length && !s.treasure))) {
       const pulse = 0.5 + 0.5 * Math.sin(ui.time * 3);
+      const label = T('ÖÇ GECESİ · ordu +%25 saldırı'), ly = s.assault || g.nightDef()?.assault ? 60 : 25;
+      // a dark plate keeps the line readable over rank crests and the red sky
+      x.font = font(6.5);
+      const lw = x.measureText(label).width + 12;
+      x.fillStyle = 'rgba(24,8,16,0.86)'; x.fillRect(W / 2 - lw / 2, ly - 7, lw, 10);
       x.save(); x.shadowColor = '#ff3a2a'; x.shadowBlur = 3 + pulse * 4;
-      shadowText(x, T('ÖÇ GECESİ · ordu +%25 saldırı'), W / 2, s.assault || g.nightDef()?.assault ? 60 : 25, '#ff9a8a', font(6.5), 'center');
+      shadowText(x, label, W / 2, ly, '#ff9a8a', font(6.5), 'center');
       x.restore();
     }
 
