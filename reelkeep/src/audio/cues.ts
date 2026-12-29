@@ -45,6 +45,9 @@ export function cueFor(e: GameEvent, isBoss: (def: string) => boolean): CueId | 
     case 'dieStolen': return 'curse';
     case 'lordSpun': return 'jackpot';
     case 'lordSlain': return 'victory';
+    case 'lastStand': return 'gateBroken';
+    case 'revengeNight': return 'bossHorn';
+    case 'avenged': return 'jackpot';
     case 'korChanged': return e.delta > 0 ? 'coin' : null;
     case 'gearBought': return 'forge';
     case 'gearSold': return 'sell';

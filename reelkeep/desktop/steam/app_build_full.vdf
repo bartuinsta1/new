@@ -1,0 +1,23 @@
+"AppBuild"
+{
+	"AppID" "FULL_APP_ID"
+	"Desc" "Reelkeep"
+	"ContentRoot" "../dist/full/"
+	"BuildOutput" "./output/"
+	"SetLive" ""
+	"Depots"
+	{
+		"FULL_DEPOT_WIN"
+		{
+			"FileMapping" { "LocalPath" "win-unpacked/*" "DepotPath" "." "Recursive" "1" }
+			"FileExclusion" "steam_appid.txt"
+			"FileExclusion" "*.lib"
+		}
+		"FULL_DEPOT_LINUX"
+		{
+			"FileMapping" { "LocalPath" "linux-unpacked/*" "DepotPath" "." "Recursive" "1" }
+			"FileExclusion" "steam_appid.txt"
+			"FileExclusion" "*.lib"
+		}
+	}
+}

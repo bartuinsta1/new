@@ -41,6 +41,8 @@ export const KEYS = {
   daily: 'reelkeep.daily.v1',
   howto: 'reelkeep.howto.v1',
   guide: 'reelkeep.guide.v1',
+  custom: 'reelkeep.custom.v1',
+  best: 'reelkeep.best.v1',
 } as const;
 
 /**

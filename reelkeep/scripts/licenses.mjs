@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const parts = [
   ['Grenze (font) — SIL Open Font License 1.1', 'node_modules/@fontsource/grenze/LICENSE'],
+  ['Vollkorn (font, Cyrillic) — SIL Open Font License 1.1', 'node_modules/@fontsource/vollkorn/LICENSE'],
   ['three.js — MIT License', 'node_modules/three/LICENSE'],
   ['postprocessing — Zlib License', 'node_modules/postprocessing/LICENSE.md'],
   ['Rapier (@dimforge/rapier3d-compat) — Apache License 2.0', 'node_modules/@dimforge/rapier3d-compat/LICENSE'],

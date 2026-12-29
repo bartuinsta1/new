@@ -95,7 +95,7 @@ export class Fx {
     });
     bus.on('korChanged', (e) => {
       if (e.delta <= 0 || e.reason === 'near') return; // the reel says it when the near miss shows
-      const why = { near: T('kıl payı'), assault: T('kale düştü'), boss: T('perde sonu'), act: T('perde sonu'), sell: T('satış'), buy: '', reroll: '' }[e.reason];
+      const why = { near: T('kıl payı'), assault: T('kale düştü'), boss: T('perde sonu'), act: T('perde sonu'), sell: T('satış'), relic: T('rölik'), buy: '', reroll: '' }[e.reason];
       this.say(T('+{0} Kor{1} · toplam {2}', e.delta, why ? ` (${why})` : '', e.kor));
     });
     bus.on('gearBought', (e) => {
@@ -145,6 +145,9 @@ export class Fx {
     bus.on('dieStolen', () => this.flashScreen('#b98cff', T('Efendi zarını çaldı. "Benimdi zaten."')));
     bus.on('lordSpun', (e) => this.say(T('Efendi çarkını çevirdi: {0}× {1}', e.count, game.reg.enemy(e.enemy).name)));
     bus.on('lordSlain', () => this.flashScreen('#f2d45c', T('ÇARKIN EFENDİSİ DÜŞTÜ')));
+    bus.on('lastStand', () => { this.flashScreen('#f2d45c', T('SON DİRENİŞ! Kral düşmeyi reddetti: ordu 8 saniye öfkeli!')); this.shake = 0.6; });
+    bus.on('revengeNight', () => this.flashScreen('#c94a3a', T('ÖÇ GECESİ! Atan bu gece düşmüştü: ordu +%25 saldırı')));
+    bus.on('avenged', () => this.flashScreen('#f2d45c', T('ÖÇ ALINDI! +5 şan ve sabaha nadir bir rölik')));
     bus.on('auraPulse', (e) => { this.text(214, 110, T('-{0} zehir', e.damage), '#7aa35a', 0.8); });
     bus.on('bossFrenzy', (e) => this.flashScreen('#c94a3a', T('{0} çılgına döndü!', game.reg.enemy(game.state.enemies.find((x) => x.eid === e.eid)?.def ?? 'black_knight').name)));
     let lastInterest = 0;
@@ -169,7 +172,7 @@ export class Fx {
       this.text(240, 72, T('DALGA {0}/{1} · {2} savunucu', e.wave, e.waves, e.count), '#ff9a4a', 1.6);
     });
     bus.on('assaultWaveBroken', (e) => this.text(240, 84, T('Dalga {0} kırıldı! +1 altın', e.wave), '#f2d45c', 1.4));
-    bus.on('fortSpoils', () => this.say(T('Lordun hazine odası açıldı: bir rölik seç.')));
+    bus.on('fortSpoils', () => this.say(game.state.avenged && game.options.legacy?.revenge === game.state.night - 1 ? T('ÖÇ ALINDI! +5 şan ve sabaha nadir bir rölik') : T('Lordun hazine odası açıldı: bir rölik seç.')));
     bus.on('fortFallen', (e) => this.flashScreen('#f2d45c', T('Karakol düştü! Hazine +{0} altın', e.treasury)));
     bus.on('assaultFailed', (e) => this.flashScreen('#c94a3a', e.captured.length ? T('Geri çekildik. {0} asker esir düştü.', e.captured.length) : T('Geri çekildik.')));
     bus.on('treasureTaken', (e) => {

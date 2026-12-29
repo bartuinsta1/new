@@ -6,13 +6,17 @@ import en from '../src/i18n/en.json';
 import de from '../src/i18n/de.json';
 import ja from '../src/i18n/ja.json';
 import zh from '../src/i18n/zh.json';
+import ko from '../src/i18n/ko.json';
+import ru from '../src/i18n/ru.json';
+import es from '../src/i18n/es.json';
+import pt from '../src/i18n/pt.json';
 import { breakLines, charWidth, key, setLangForTests, T } from '../src/i18n/index';
 
 const src = source as Record<string, string>;
 const ph = (s: string) => [...new Set(s.match(/\{\d+\}/g) ?? [])].sort().join(',');
 
 describe('i18n', () => {
-  for (const [name, dict] of Object.entries({ en, de, ja, zh }) as [string, Record<string, string>][]) {
+  for (const [name, dict] of Object.entries({ en, de, ja, zh, ko, ru, es, pt }) as [string, Record<string, string>][]) {
     it(`${name} covers every source string with matching placeholders`, () => {
       const missing = Object.keys(src).filter((k) => !dict[k]);
       expect(missing).toEqual([]);

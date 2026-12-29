@@ -1,4 +1,4 @@
-// Nasıl Oynanır: an illustrated book of eight pages for a first-time player (and the demo).
+// Nasıl Oynanır: an illustrated book of illustrated pages for a first-time player (and the demo).
 // Shown once before the first run, and any time from the title menu or with H.
 // Every picture is drawn from the game's own sprites and portraits.
 
@@ -221,6 +221,35 @@ const PAGES: Page[] = [
       arrow(x, r.x + 330, cy, r.x + 370, t);
       label(x, T('SON'), r.x + 398, cy - 4, U.gold, 10);
       label(x, T('sonra Kâbus'), r.x + 398, cy + 10, U.redHi, 6.5);
+    },
+  },
+  {
+    title: T('Taç El Değiştirir'),
+    lines: [
+      T('Kral ilk kez düşerken SON DİRENİŞ başlar: 8 saniye boyunca ordu öfkelenir. Seferde bir kez olur, Kâbusta olmaz.'),
+      T('Kral gerçekten düşerse VASİYET bırakırsın: en iyi askerin, bir röliğin ya da dolu bir kese varise geçer.'),
+      T('Varis, atasının düştüğü geceye ÖÇ GECESİ olarak girer: ordu +%25 saldırı, kazanırsan nadir rölik ve +5 şan.'),
+    ],
+    art: (x, r, t) => {
+      const cy = r.y + 46;
+      for (const [offset, color] of [[54, '#dc445766'], [198, '#b276313d'], [340, '#f7bf5366']] as const) {
+        const cx = r.x + offset;
+        const halo = x.createRadialGradient(cx, cy, 6, cx, cy, 40);
+        halo.addColorStop(0, color); halo.addColorStop(1, '#ee943300');
+        x.fillStyle = halo; x.fillRect(cx - 40, cy - 40, 80, 80);
+      }
+      const travel = (1 - Math.cos(t * 1.4)) / 2;
+      sym(x, 'sym.crown', r.x + 84 + 226 * travel, cy - 26 - 6 * Math.sin(travel * Math.PI), 16);
+      face(x, 'unit.king_berengar', r.x + 54, cy, 44, T('Son Direniş'), U.redHi);
+      arrow(x, r.x + 92, cy, r.x + 130, t);
+      face(x, 'unit.spearman', r.x + 160, cy, 26);
+      sym(x, 'relic.phoenix_feather', r.x + 200, cy, 26);
+      sym(x, 'sym.coin', r.x + 236, cy, 24);
+      label(x, T('vasiyet'), r.x + 198, cy + 32, U.gold, 7.5);
+      arrow(x, r.x + 262, cy, r.x + 300, t);
+      face(x, 'unit.king_isolde', r.x + 340, cy, 44, T('varis'), U.gold);
+      sym(x, 'relic.blood_vow', r.x + 392, cy, 26);
+      label(x, T('öç'), r.x + 392, cy + 32, U.redHi, 7.5);
     },
   },
 ];

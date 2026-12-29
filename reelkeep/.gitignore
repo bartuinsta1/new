@@ -4,3 +4,8 @@ dist-single
 vite.log
 docs/karakter-sayfasi/
 dist-qa
+node_modules
+store/plates
+store/upload
+desktop/app
+desktop/app-*

@@ -3,12 +3,46 @@
 // localStorage. A run only learns about the dynasty through RunOptions, which
 // are part of the bug report, so replays stay exact.
 
-import type { Content, RelicId, RulerDef, RunState, SymbolId } from './types';
+import type { Content, RelicId, RulerDef, RunState, SymbolId, UnitId } from './types';
 import { T } from '../i18n/index';
 
 export const DYNASTY_VERSION = 1;
 
+/** Vasiyet: what one king leaves to the next. Applied once, when the heir's run starts. */
+export interface Legacy {
+  /** Emektar: a soldier that outlived its king */
+  unit?: { def: UnitId; lvl: number; trait?: { id: string; lv: number }; vet: number };
+  relic?: RelicId;
+  gold?: number;
+  kor?: number;
+  /** Öç: the night the king fell; the heir fights it with the ancestors behind them */
+  revenge?: number;
+}
+
+/** Özel Sefer: the player's own rules. Such a run earns no glory and leaves no testament. */
+export interface CustomRules { enemyHp: number; enemyAtk: number; gold: number; king: number; relics: number }
+export const CUSTOM_DEFAULT: CustomRules = { enemyHp: 1, enemyAtk: 1, gold: 0, king: 0, relics: 0 };
+export const CUSTOM_LIMITS: Record<keyof CustomRules, { min: number; max: number; step: number }> = {
+  enemyHp: { min: 0.5, max: 3, step: 0.25 },
+  enemyAtk: { min: 0.5, max: 3, step: 0.25 },
+  gold: { min: -5, max: 60, step: 5 },
+  king: { min: -8, max: 20, step: 2 },
+  relics: { min: 0, max: 5, step: 1 },
+};
+/** Any stored value → rules inside the limits. */
+export function loadCustom(raw: unknown): CustomRules {
+  const out = { ...CUSTOM_DEFAULT };
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  for (const k of Object.keys(out) as (keyof CustomRules)[]) {
+    const v = r[k], l = CUSTOM_LIMITS[k];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.max(l.min, Math.min(l.max, v));
+  }
+  return out;
+}
+
 export interface Dynasty {
+  /** the last king's testament, waiting for the next run */
+  legacy: Legacy | null;
   version: number;
   glory: number; // spendable Şan
   totalGlory: number;
@@ -108,6 +142,10 @@ export interface RunOptions {
   ladder?: number;
   /** a shared seeded run ('d:2026-12-17' daily, 'w:2026-51' weekly): no dynasty perks, same for everyone */
   seeded?: string;
+  /** what the last king left (Vasiyet) */
+  legacy?: Legacy;
+  /** Özel Sefer: the player's own rules */
+  custom?: CustomRules;
 }
 
 export const DYNASTY_RULES = {
@@ -117,6 +155,9 @@ export const DYNASTY_RULES = {
   gloryPerEndlessNight: 2,
   vaultBase: 8,
   vaultStep: 4,
+  /** with this many relics the price has to stop climbing */
+  vaultMax: 24,
+  gloryRevenge: 5,
   treasuryGold: 3,
   treasuryMax: 3,
   treasuryBase: 10,
@@ -125,7 +166,7 @@ export const DYNASTY_RULES = {
 };
 
 export function newDynasty(): Dynasty {
-  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar', chains: 0, final: false, slainBy: [], cycle: 0, ladder: 0, ladderPick: 0 };
+  return { version: DYNASTY_VERSION, glory: 0, totalGlory: 0, ruler: 1, runs: 0, wins: 0, bestNight: 0, vault: [], treasury: 0, difficulty: 'normal', die: [...DEFAULT_DIE], pick: 'berengar', chains: 0, final: false, slainBy: [], cycle: 0, ladder: 0, ladderPick: 0, legacy: null };
 }
 
 /** Accept anything (old save, garbage) and return a valid dynasty. */
@@ -153,9 +194,26 @@ export function loadDynasty(raw: unknown, content: Content): Dynasty {
   d.slainBy = Array.isArray(r.slainBy) ? [...new Set(r.slainBy.filter((id): id is string => typeof id === 'string' && rulerIds.has(id)))] : [];
   if (typeof r.pick === 'string' && content.rulers?.some((x) => x.id === r.pick)) d.pick = r.pick;
   if (!rulerOpen(d, content.rulers?.find((x) => x.id === d.pick))) d.pick = 'berengar';
-  const known = new Set(content.relics.map((x) => x.id));
+  const known = new Set(vaultRelics(content).map((x) => x.id));
+  d.legacy = loadLegacy(r.legacy, content);
   d.vault = Array.isArray(r.vault) ? [...new Set(r.vault.filter((id): id is string => typeof id === 'string' && known.has(id)))] : [];
   return d;
+}
+
+function loadLegacy(raw: unknown, content: Content): Legacy | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Legacy;
+  const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.min(max, Math.floor(v)) : undefined);
+  const out: Legacy = {};
+  if (int(r.gold, 99)) out.gold = int(r.gold, 99)!;
+  if (int(r.kor, 20)) out.kor = int(r.kor, 20)!;
+  if (int(r.revenge, 99)) out.revenge = int(r.revenge, 99)!;
+  if (typeof r.relic === 'string' && content.relics.some((x) => x.id === r.relic)) out.relic = r.relic;
+  if (r.unit && typeof r.unit === 'object' && content.units.some((u) => u.id === r.unit!.def)) {
+    const t = r.unit.trait;
+    out.unit = { def: r.unit.def, lvl: int(r.unit.lvl, 5) ?? 1, vet: int(r.unit.vet, 99) ?? 1, ...(t && content.traits?.some((q) => q.id === t.id) ? { trait: { id: t.id, lv: int(t.lv, 2) ?? 1 } } : {}) };
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Nights fully survived in this run. */
@@ -170,7 +228,7 @@ export function gloryFor(s: RunState, totalNights: number, difficulty: Difficult
   const campaign = Math.min(survived, totalNights);
   const endless = Math.max(0, survived - totalNights);
   const won = survived >= totalNights;
-  const base = campaign * R.gloryPerNight + Math.floor(campaign / R.actLength) * R.gloryPerAct + (won ? R.gloryVictory : 0) + endless * R.gloryPerEndlessNight;
+  const base = campaign * R.gloryPerNight + Math.floor(campaign / R.actLength) * R.gloryPerAct + (won ? R.gloryVictory : 0) + endless * R.gloryPerEndlessNight + (s.avenged ? R.gloryRevenge : 0);
   return Math.floor(base * DIFFICULTIES[difficulty].glory * ladderMods(ladder).glory);
 }
 
@@ -207,12 +265,15 @@ export function recordRun(d: Dynasty, s: RunState, totalNights: number, already 
 }
 
 export function vaultCost(d: Dynasty): number {
-  return DYNASTY_RULES.vaultBase + DYNASTY_RULES.vaultStep * d.vault.length;
+  return Math.min(DYNASTY_RULES.vaultMax, DYNASTY_RULES.vaultBase + DYNASTY_RULES.vaultStep * d.vault.length);
 }
+
+/** What the family vault can hold: every relic, but no village building. */
+export const vaultRelics = (content: Content) => content.relics.filter((r) => !r.building);
 
 /** Relics not yet in the vault, in content order: the next one unlocked is the first. */
 export function lockedRelics(d: Dynasty, content: Content): RelicId[] {
-  return content.relics.map((r) => r.id).filter((id) => !d.vault.includes(id));
+  return vaultRelics(content).map((r) => r.id).filter((id) => !d.vault.includes(id));
 }
 
 export function unlockRelic(d: Dynasty, content: Content): Dynasty | string {
@@ -244,6 +305,7 @@ export function runOptions(d: Dynasty, heirloom?: RelicId): RunOptions {
   if (d.die.join() !== DEFAULT_DIE.join()) o.die = [...d.die];
   o.ruler = d.pick;
   if (d.final && d.chains >= PACT_CHAINS) o.final = true;
+  if (d.legacy) o.legacy = structuredClone(d.legacy);
   return o;
 }
 
@@ -304,6 +366,70 @@ export function engraveDie(d: Dynasty, symbol: SymbolId, content: Content): Dyna
   const die = [...d.die];
   die[weakestFace(die, content)] = symbol;
   return { ...d, die };
+}
+
+// ---------- Vasiyet: the testament ----------
+
+export type Testament = { kind: 'veteran'; unit: NonNullable<Legacy['unit']> } | { kind: 'relic'; relic: RelicId } | { kind: 'gold'; gold: number } | { kind: 'kor'; kor: number };
+
+/** The veteran keeps what it learned, but not its stars. */
+const VET_LVL = 3;
+
+/**
+ * The three things a king can leave: the soldier who fought hardest, the finest relic won in this
+ * run (not one it began with), or the purse. Without a soldier or a relic, embers take the place.
+ */
+export function testaments(s: RunState, o: RunOptions, content: Content): Testament[] {
+  const out: Testament[] = [];
+  const dmg = s.stats.dmg ?? {};
+  const best = [...s.units].sort((a, b) => (dmg[b.uid] ?? 0) - (dmg[a.uid] ?? 0) || b.tier - a.tier || a.uid - b.uid)[0];
+  if (best) {
+    const t = [...(best.traits ?? [])].sort((a, b) => b.lv - a.lv)[0];
+    out.push({ kind: 'veteran', unit: { def: best.def, lvl: Math.max(2, Math.min(VET_LVL, best.lvl ?? 1)), vet: (best.vet ?? 0) + 1, ...(t ? { trait: { id: t.id, lv: Math.min(2, t.lv + 1) } } : {}) } });
+  }
+  const began = new Set([o.heirloom, o.legacy?.relic, content.rulers?.find((r) => r.id === o.ruler)?.core]);
+  const rank = (id: RelicId) => ['common', 'rare', 'legendary'].indexOf(content.relics.find((r) => r.id === id)?.rarity ?? 'common');
+  const relic = s.relics.map((id, i) => ({ id, i })).filter(({ id }) => !began.has(id) && !content.relics.find((r) => r.id === id)?.odd)
+    .sort((a, b) => rank(b.id) - rank(a.id) || b.i - a.i)[0];
+  if (relic) out.push({ kind: 'relic', relic: relic.id });
+  out.push({ kind: 'gold', gold: testamentGold(s) });
+  if (out.length < 3) out.push({ kind: 'kor', kor: 3 });
+  return out;
+}
+
+const testamentGold = (s: RunState) => Math.min(15, 4 + s.night);
+
+/** The night to avenge: only a king felled inside the campaign leaves one. */
+export function revengeNight(s: RunState, totalNights: number): number | undefined {
+  return s.phase === 'defeat' && !s.endless && s.night <= totalNights ? s.night : undefined;
+}
+
+/** Seal the testament (null: the purse goes to the heir by custom). */
+export function bequeath(d: Dynasty, t: Testament | null, s: RunState, totalNights: number): Dynasty {
+  const l: Legacy = {};
+  if (!t) l.gold = testamentGold(s);
+  else if (t.kind === 'veteran') l.unit = t.unit;
+  else if (t.kind === 'relic') l.relic = t.relic;
+  else if (t.kind === 'gold') l.gold = t.gold;
+  else l.kor = t.kor;
+  const night = revengeNight(s, totalNights);
+  if (night) l.revenge = night;
+  return { ...d, legacy: l };
+}
+
+export interface Goal { kind: 'relic' | 'ruler' | 'chain' | 'record'; have: number; need: number; id?: string }
+
+/** What this dynasty is close to: shown when a king falls, nearest first. */
+export function nextGoals(d: Dynasty, content: Content): Goal[] {
+  const out: Goal[] = [];
+  if (lockedRelics(d, content).length) out.push({ kind: 'relic', have: Math.min(d.glory, vaultCost(d)), need: vaultCost(d) });
+  if (d.chains < PACT_CHAINS) out.push({ kind: 'chain', have: d.chains, need: PACT_CHAINS });
+  for (const r of content.rulers ?? []) {
+    if (rulerOpen(d, r)) continue;
+    if (r.unlock?.night !== undefined && d.bestNight + 1 < r.unlock.night) out.push({ kind: 'ruler', id: r.id, have: d.bestNight + 1, need: r.unlock.night });
+    else if (r.unlock?.wins !== undefined) out.push({ kind: 'ruler', id: r.id, have: d.wins, need: r.unlock.wins });
+  }
+  return out.sort((a, b) => b.have / b.need - a.have / a.need);
 }
 
 // ---------- shared seeded runs (daily / weekly) ----------

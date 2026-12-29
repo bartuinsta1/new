@@ -8,7 +8,7 @@ export type GameEvent =
   | { type: 'spun'; grid: SymbolId[]; cost: number; forced: boolean; fate?: SymbolId; sealed: number[]; runes: Rune[]; tumbles: Tumble[]; storm: boolean }
   /** Dürtme: column `col` stepped down one, `grid` is the grid right after the step, then it tumbled */
   | { type: 'nudged'; col: number; grid: SymbolId[]; gilded: boolean[]; tumbles: Tumble[]; out: SymbolId; left: number }
-  | { type: 'korChanged'; kor: number; delta: number; reason: 'near' | 'assault' | 'boss' | 'act' | 'buy' | 'sell' | 'reroll' }
+  | { type: 'korChanged'; kor: number; delta: number; reason: 'near' | 'assault' | 'boss' | 'act' | 'buy' | 'sell' | 'reroll' | 'relic' }
   | { type: 'gearBought'; id: string; lvl: number }
   | { type: 'gearSold'; id: string; refund: number }
   | { type: 'reelCore'; core: 'mirror' | 'sticky' | 'piggyBroke' | 'echo'; col?: number; gold?: number }
@@ -19,6 +19,11 @@ export type GameEvent =
   | { type: 'dieStolen' }
   | { type: 'lordSpun'; eid: number; enemy: string; count: number }
   | { type: 'lordSlain' }
+  /** Son Direniş: the king refused to fall (once a run) */
+  | { type: 'lastStand'; hp: number }
+  /** Öç: the fallen king's night begins, or has been survived */
+  | { type: 'revengeNight'; night: number }
+  | { type: 'avenged'; night: number }
   | { type: 'dieThrown'; face: number; symbol: SymbolId }
   | { type: 'streakBonus'; streak: number; gold: number }
   | { type: 'gambled'; won: boolean; stake: number; wager: number }

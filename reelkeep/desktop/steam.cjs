@@ -16,7 +16,7 @@ let client = null;
 let sw = null;
 
 function appId() {
-  const env = Number(process.env.STEAM_APP_ID);
+  const env = Number(process.env.STEAM_APP_ID || process.env.SteamAppId); // Steam sets SteamAppId for games it launches
   if (env) return env;
   for (const dir of [process.resourcesPath || '', __dirname, process.cwd()]) {
     try { const n = Number(fs.readFileSync(path.join(dir, 'steam_appid.txt'), 'utf8').trim()); if (n) return n; } catch { /* next */ }

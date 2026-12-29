@@ -64,13 +64,15 @@ export function gearOf(reg: Registry, u: Pick<UnitInstance, 'def' | 'item' | 'tr
   if (cb) parts.push({ p: cb, k: 1 });
   if (!parts.length) return undefined;
   const g: GearPatch = {};
-  const add = (key: 'hp' | 'atk' | 'range' | 'haste' | 'slow' | 'knockback' | 'pierce' | 'lifesteal' | 'thorns' | 'bounty', v: number | undefined, k: number) => {
+  const add = (key: 'hp' | 'atk' | 'range' | 'haste' | 'slow' | 'knockback' | 'pierce' | 'lifesteal' | 'thorns' | 'bounty' | 'regen' | 'fury', v: number | undefined, k: number) => {
     if (v) g[key] = (g[key] ?? 0) + v * k;
   };
   for (const { p, k } of parts) {
     add('hp', p.hp, k); add('atk', p.atk, k); add('range', p.range, k); add('haste', p.haste, k);
     add('slow', p.slow, k); add('knockback', p.knockback, k); add('pierce', p.pierce, k);
     add('lifesteal', p.lifesteal, k); add('thorns', p.thorns, k); add('bounty', p.bounty, k);
+    add('regen', p.regen, k); add('fury', p.fury, k);
+    if (p.execute) g.execute = Math.max(g.execute ?? 0, p.execute);
     if (p.holy) g.holy = true;
     if (p.ward) g.ward = true;
   }
@@ -119,14 +121,14 @@ export function effectiveStats(def: UnitDef, tier: number, slot: Slot, b: Balanc
   const bonus = slot === 'bench' ? undefined : def.zoneBonus[slot];
   const relicZone = slot === 'bench' ? undefined : m.zone[slot];
   const relicRole = slot === 'bench' ? undefined : m.role[def.role];
-  const sum = (k: 'hp' | 'atk' | 'range') => (bonus?.[k] ?? 0) + (relicZone?.[k] ?? 0) + (relicRole?.[k] ?? 0);
+  const sum = (k: 'hp' | 'atk' | 'range') => (bonus?.[k] ?? 0) + (relicZone?.[k] ?? 0) + (relicRole?.[k] ?? 0) + (slot === 'bench' ? 0 : m.all[k] ?? 0);
   const maxHp = Math.round(def.hp * mult * (1 + sum('hp')));
-  const odd = ((def.curseAtk ?? 0) + (slot === 'bench' ? 0 : m.curseAtk)) * curse + (def.killGrow ?? 0) * Math.min(KILL_GROW_CAP, u?.kills ?? 0);
+  const odd = ((def.curseAtk ?? 0) + (slot === 'bench' ? 0 : m.curseAtk)) * curse + (def.killGrow ?? 0) * Math.min(KILL_GROW_CAP, u?.kills ?? 0) + (slot === 'bench' ? 0 : m.starAtk * (tier - 1));
   const atk = Math.round(def.atk * mult * (1 + sum('atk') + odd));
   const range = def.role === 'melee' ? b.meleeReach : def.range + sum('range');
   const active =
     slot !== 'bench' && (def.role !== 'melee' || slot === 'gate' || slot === 'courtyard');
-  return { maxHp, atk, range, cooldown: def.cooldown, active };
+  return { maxHp, atk, range, cooldown: m.haste && slot !== 'bench' ? Math.max(4, Math.round(def.cooldown * (1 - m.haste))) : def.cooldown, active };
 }
 
 export function slotCount(state: RunState, slot: Slot): number {

@@ -98,6 +98,12 @@ export interface GearPatch {
   thorns?: number;
   ward?: boolean;
   bounty?: number;
+  /** heals this fraction of its full hp every second */
+  regen?: number;
+  /** finishes non-bosses under this share of hp */
+  execute?: number;
+  /** attack bonus while under half hp */
+  fury?: number;
 }
 
 /** İz: a small ability a unit is born with; inherited through Emdirme, it stacks to II. */
@@ -159,6 +165,9 @@ export interface ItemDef {
   ward?: boolean;
   /** extra gold for each enemy it finishes off */
   bounty?: number;
+  regen?: number;
+  execute?: number;
+  fury?: number;
 }
 
 export interface EnemyDef {
@@ -359,7 +368,42 @@ export type RelicEffect =
   | { type: 'piggyBank'; per: number; at: number; pay: number } // each spin drops `per` in; at `at` it breaks for `pay`
   | { type: 'echoKor' } // an empty spin with need-2 of a unit symbol also gives Kor
   | { type: 'stickyNudge' } // a nudged column holds through the next spin
-  | { type: 'curseAtk'; amount: number }; // every unit: attack +amount per curse stack
+  | { type: 'curseAtk'; amount: number } // every unit: attack +amount per curse stack
+  // rules a relic bends: the reel and the purse
+  | { type: 'freeSpins'; amount: number } // the day's first spins cost nothing
+  | { type: 'skullGold'; amount: number } // a spin whose skulls bring a curse also pays
+  | { type: 'sealGift'; gold: number; kor: number } // the Fate Seal pays when it breaks
+  | { type: 'streakCap'; amount: number }
+  | { type: 'mergeGold'; amount: number }
+  | { type: 'gambleSafe' } // a lost stake gives half back
+  | { type: 'calmRunes' } // fizzled runes feed no curse
+  | { type: 'dieThrows'; amount: number }
+  | { type: 'itemDiscount'; amount: number } // fraction off the Pazar
+  | { type: 'interestMax'; amount: number }
+  | { type: 'stormSpins'; amount: number }
+  | { type: 'nthStar'; n: number } // every n-th soldier from the reel arrives one star higher
+  | { type: 'dawnKor'; amount: number }
+  | { type: 'dawnHeal'; amount: number } // the king heals after a won night
+  | { type: 'benchXp'; amount: number } // the bench trains: XP at dawn
+  | { type: 'fallenGold'; amount: number } // gold at dawn for each soldier that fell
+  // rules a relic bends: the battle
+  | { type: 'allStat'; stat: UnitStat; amount: number }
+  | { type: 'haste'; amount: number }
+  | { type: 'killGold'; every: number }
+  | { type: 'duskAtk'; amount: number; seconds: number } // attack in the night's opening seconds
+  | { type: 'gateBrokenAtk'; amount: number }
+  | { type: 'gateThorns'; amount: number } // gate attackers take this multiple of their blow
+  | { type: 'execute'; below: number } // non-bosses under this share of hp die at the touch
+  | { type: 'nthHit'; n: number; mult: number }
+  | { type: 'phoenix'; count: number } // the night's first fallen rise at half hp
+  | { type: 'chillShots'; slow: number }
+  | { type: 'vamp'; role: UnitRole; amount: number }
+  | { type: 'loneWolf'; amount: number } // a unit alone in its zone
+  | { type: 'bossSlayer'; amount: number }
+  | { type: 'starAtk'; amount: number } // attack per star above the first
+  | { type: 'relicAtk'; amount: number } // attack per relic owned
+  | { type: 'goldAtk'; per: number; max: number } // +1% attack per `per` gold held
+  | { type: 'houseAtk'; amount: number }; // attack per standing house
 
 /** A ruler the player picks on the title screen: a starting reel, a passive and a core. */
 export interface RulerDef {
@@ -535,6 +579,10 @@ export interface UnitInstance {
   cls?: string;
   /** fused class from Emdirme of a unit with another role */
   combo?: string;
+  /** Emektar: how many kings it has served (carried over by a testament) */
+  vet?: number;
+  /** blows struck (relics that count hits) */
+  hits?: number;
   /** already rose again tonight (Kutsal 6) */
   revived?: boolean;
   /** Hücum: where it stands on the march */
@@ -607,6 +655,12 @@ export interface RunState {
   night: number; // 1-based index into content.nights
   /** the final run: the Lord's chains still unbroken (set when the fourth act begins) */
   lordChains?: number;
+  /** Son Direniş: the king has already refused to fall once this run */
+  lastStand?: boolean;
+  /** Öç: the night that felled the last king was survived */
+  avenged?: boolean;
+  /** Anka: soldiers that may still rise tonight */
+  phoenix?: number;
   /** the final run was won: the Lord is slain */
   lordSlain?: boolean;
   gold: number;

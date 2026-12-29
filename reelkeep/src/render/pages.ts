@@ -1,17 +1,18 @@
+import { ART } from './achievementArt';
 // The title screen's extra pages: run history, seeded runs, credits, the
 // chronicle (codex) and achievements. Each is an Overlay (see overlay.ts).
 
 import type { Content } from '../core/types';
 import type { Game } from '../core/game';
-import { DIFFICULTIES, dayKey, weekKey } from '../core/dynasty';
+import { CUSTOM_DEFAULT, CUSTOM_LIMITS, DIFFICULTIES, dayKey, weekKey, type CustomRules } from '../core/dynasty';
 import { enemyInfo } from '../core/describe';
-import type { Codex, RunRecord, SeededBest } from '../app/meta';
+import { shareText, type Codex, type RunRecord, type SeededBest } from '../app/meta';
 import { ACHIEVEMENTS, type Achievements } from '../app/achievements';
 import { T, lang } from '../i18n/index';
 import { sprite } from './draw';
 import { inRect, type Rect } from './layout';
 import { CLOSE, PAGE, pageFrame, scrolledText, wrapLines, type Overlay } from './overlay';
-import { brush, diamond, divider, hoverAmt, menuItem, panel, shadowText, slot, U, uiFont } from './ui';
+import { brush, diamond, divider, hoverAmt, menuItem, panel, shadowText, slider, slot, U, uiFont } from './ui';
 
 const INNER: Rect = { x: PAGE.x + 12, y: PAGE.y + 14, w: PAGE.w - 24, h: PAGE.h - 40 };
 
@@ -100,7 +101,7 @@ export function runCard(x: CanvasRenderingContext2D, c: Content, r: RunRecord, R
   const cx = R.x + R.w / 2;
   shadowText(x, ruler ? `${ruler.name}, ${ruler.title}` : r.ruler, cx, R.y + 18, U.cream, uiFont(9, 800), 'center', R.w - 16);
   const diff = DIFFICULTIES[r.difficulty as keyof typeof DIFFICULTIES]?.name ?? r.difficulty;
-  const tags = [diff + (r.ladder ? T(' · {0}. basamak', r.ladder) : ''), r.seeded ? (r.seeded.startsWith('d:') ? T('Günün Seferi') : T('Haftanın Seferi')) : '', fmtDate(r.at)].filter(Boolean).join(' · ');
+  const tags = [diff + (r.ladder ? T(' · {0}. basamak', r.ladder) : ''), r.custom ? T('Özel Sefer') : r.seeded ? (r.seeded.startsWith('d:') ? T('Günün Seferi') : T('Haftanın Seferi')) : '', fmtDate(r.at)].filter(Boolean).join(' · ');
   shadowText(x, tags, cx, R.y + 29, U.mute, uiFont(6), 'center', R.w - 16);
   const result = r.lordSlain ? T('Çarkın Efendisi düştü!') : r.won ? (r.endless ? T('Zafer · sonsuz modda {0} gece', r.endless) : T('Zafer')) : T('{0}. gecede düştü (/{1})', r.night, r.total);
   shadowText(x, result, cx, R.y + 42, r.won ? U.gold : U.redHi, uiFont(9), 'center', R.w - 16);
@@ -131,6 +132,7 @@ export function runCard(x: CanvasRenderingContext2D, c: Content, r: RunRecord, R
     const col = i % 12, row = Math.floor(i / 12);
     if (d) sprite(x, d.sprite, R.x + 12 + col * 15, y + 3 + row * 15, 13, 13);
   });
+  if (r.score !== undefined) shadowText(x, T('SKOR {0}', r.score.toLocaleString(lang)), R.x + 10, R.y + R.h - 8, U.gold, uiFont(7));
   shadowText(x, T('Seed {0}', r.seed), R.x + R.w - 10, R.y + R.h - 8, U.mute, uiFont(5), 'right');
 }
 
@@ -140,28 +142,56 @@ export class SeededPage extends Base {
   readonly id = 'seeded';
   constructor(private best: Record<string, SeededBest>, private content: Content, private now: Date, private rulerOf: (kind: 'daily' | 'weekly') => string, private start: (kind: 'daily' | 'weekly') => void) { super(); }
 
-  private card(i: number): Rect { return { x: PAGE.x + 22 + i * ((PAGE.w - 54) / 2 + 10), y: PAGE.y + 40, w: (PAGE.w - 54) / 2, h: 150 }; }
-  private btn(i: number): Rect { const r = this.card(i); return { x: r.x + 20, y: r.y + r.h - 30, w: r.w - 40, h: 18 }; }
+  private copied = '';
+  private card(i: number): Rect { return { x: PAGE.x + 22 + i * ((PAGE.w - 54) / 2 + 10), y: PAGE.y + 34, w: (PAGE.w - 54) / 2, h: 184 }; }
+  private btn(i: number): Rect { const r = this.card(i); return { x: r.x + 20, y: r.y + r.h - 25, w: r.w - 40, h: 17 }; }
+  private share(i: number): Rect { const r = this.card(i); return { x: r.x + r.w - 66, y: r.y + 60, w: 56, h: 11 }; }
+  private key_(i: number) { return i === 0 ? `d:${dayKey(this.now)}` : `w:${weekKey(this.now)}`; }
 
   draw(x: CanvasRenderingContext2D, hx: number, hy: number) {
     pageFrame(x, this.id, T('SEFERLER'), hx, hy);
-    shadowText(x, T('Herkes aynı çarkla, aynı gecelerle oynar. Hanedan güçlendirmeleri sayılmaz.'), PAGE.x + PAGE.w / 2, PAGE.y + 26, U.creamDim, uiFont(7), 'center', PAGE.w - 30);
+    shadowText(x, T('Herkes aynı çarkla, aynı gecelerle oynar. Hanedan güçlendirmeleri sayılmaz.'), PAGE.x + PAGE.w / 2, PAGE.y + 24, U.creamDim, uiFont(7), 'center', PAGE.w - 30);
     (['daily', 'weekly'] as const).forEach((kind, i) => {
       const r = this.card(i);
-      const key = kind === 'daily' ? `d:${dayKey(this.now)}` : `w:${weekKey(this.now)}`;
+      const key = this.key_(i);
       const b = this.best[key];
-      panel(x, r, { title: kind === 'daily' ? T('GÜNÜN SEFERİ') : T('HAFTANIN SEFERİ'), font: (s) => uiFont(s) });
-      shadowText(x, kind === 'daily' ? dayKey(this.now) : weekKey(this.now), r.x + r.w / 2, r.y + 20, U.mute, uiFont(6), 'center');
-      const ruler = this.content.rulers?.find((q) => q.id === this.rulerOf(kind));
-      shadowText(x, T('Hükümdar: {0}', ruler?.name ?? '—'), r.x + r.w / 2, r.y + 38, U.cream, uiFont(8), 'center');
-      shadowText(x, kind === 'daily' ? T('Zorluk: Normal') : T('Zorluk: Zor'), r.x + r.w / 2, r.y + 51, U.creamDim, uiFont(7), 'center');
-      divider(x, r.x + 14, r.x + r.w - 14, r.y + 60);
-      if (b) {
-        shadowText(x, b.won ? T('En iyi: Zafer!') : T('En iyi: {0}. gece', b.night), r.x + r.w / 2, r.y + 76, b.won ? U.gold : U.cream, uiFont(9), 'center');
-        shadowText(x, T('{0} deneme', b.plays), r.x + r.w / 2, r.y + 88, U.mute, uiFont(6), 'center');
-      } else shadowText(x, T('Henüz oynanmadı.'), r.x + r.w / 2, r.y + 80, U.creamDim, uiFont(8), 'center');
+      const cx = r.x + r.w / 2;
+      panel(x, r, {
+        fill: i ? '#201a36' : '#301d20', titleColor: i ? '#c9beff' : U.gold,
+        title: kind === 'daily' ? T('GÜNÜN SEFERİ') : T('HAFTANIN SEFERİ'), font: (s) => uiFont(s) });
+      // A solar disk and a crescent in the margins of the two almanacs.
+      x.save();
+      x.translate(r.x + 16, r.y + 34);
+      x.fillStyle = i ? '#d8cfff' : U.gold;
+      x.beginPath(); x.arc(0, 0, 6, 0, 7); x.fill();
+      if (i) {
+        x.fillStyle = '#201a36';
+        x.beginPath(); x.arc(3, -2, 5, 0, 7); x.fill();
+      } else {
+        for (let j = 0; j < 8; j++) { x.rotate(Math.PI / 4); x.fillRect(-.7, 7, 1.4, 3); }
+      }
+      x.restore();
       const left = kind === 'daily' ? hoursLeftDay(this.now) : hoursLeftWeek(this.now);
-      shadowText(x, T('Yenilenmesine {0} saat', left), r.x + r.w / 2, r.y + 104, U.mute, uiFont(6), 'center');
+      shadowText(x, `${key.slice(2)} · ${T('Yenilenmesine {0} saat', left)}`, cx, r.y + 19, U.mute, uiFont(6), 'center');
+      const ruler = this.content.rulers?.find((q) => q.id === this.rulerOf(kind));
+      shadowText(x, T('Hükümdar: {0}', ruler?.name ?? '—'), cx, r.y + 34, U.cream, uiFont(8), 'center', r.w - 56);
+      shadowText(x, kind === 'daily' ? T('Zorluk: Normal') : T('Zorluk: Zor'), cx, r.y + 45, U.creamDim, uiFont(7), 'center');
+      divider(x, r.x + 14, r.x + r.w - 14, r.y + 53);
+      const table = b?.scores ?? [];
+      if (b) {
+        shadowText(x, `${b.won ? T('En iyi: Zafer!') : T('En iyi: {0}. gece', b.night)} · ${T('{0} deneme', b.plays)}`, r.x + 12, r.y + 69, b.won ? U.gold : U.cream, uiFont(7), 'left', r.w - 84);
+        if (table.length) menuItem(x, this.share(i), this.copied === key ? T('Kopyalandı') : T('Paylaş'), { hovered: inRect(this.share(i), hx, hy), key: `share:${kind}`, size: 6.5, align: 'center' });
+      }
+      // the table: five best tries, empty places waiting
+      for (let k = 0; k < 5; k++) {
+        const y = r.y + 85 + k * 13, e = table[k];
+        x.fillStyle = k % 2 ? 'rgba(255,240,210,0.02)' : 'rgba(255,240,210,0.05)'; x.fillRect(r.x + 10, y - 9, r.w - 20, 13);
+        shadowText(x, `${k + 1}`, r.x + 16, y, k === 0 && e ? U.gold : U.mute, uiFont(7));
+        if (!e) { shadowText(x, '—', r.x + 34, y, U.mute, uiFont(7)); continue; }
+        shadowText(x, e.score.toLocaleString(lang), r.x + 34, y, k === 0 ? U.gold : U.cream, uiFont(8));
+        shadowText(x, e.won ? T('Zafer') : T('{0}. gece', e.night), r.x + 96, y, e.won ? U.gold : U.creamDim, uiFont(7));
+        shadowText(x, fmtDate(e.at), r.x + r.w - 14, y, U.mute, uiFont(6), 'right');
+      }
       menuItem(x, this.btn(i), b ? T('Yeniden Dene') : T('Başla'), { hovered: inRect(this.btn(i), hx, hy), key: `seed:${kind}`, size: 9, align: 'center', accent: !b });
     });
   }
@@ -170,6 +200,73 @@ export class SeededPage extends Base {
     if (inRect(CLOSE, px, py)) return this.close();
     if (inRect(this.btn(0), px, py)) { this.close(); return this.start('daily'); }
     if (inRect(this.btn(1), px, py)) { this.close(); return this.start('weekly'); }
+    for (const i of [0, 1]) {
+      const key = this.key_(i), top = this.best[key]?.scores?.[0];
+      if (top && inRect(this.share(i), px, py)) { copyText(shareText(key, top, this.content.nights.length)); this.copied = key; }
+    }
+  }
+}
+
+/** Put text on the clipboard; quietly does nothing where that is not allowed. */
+export function copyText(text: string) {
+  try { navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* no clipboard here */ }
+}
+
+// ---------- Özel Sefer: the player's own rules ----------
+
+const CUSTOM_KEYS = Object.keys(CUSTOM_LIMITS) as (keyof CustomRules)[];
+const CS_X = PAGE.x + 190, CS_W = 130;
+
+export class CustomPage extends Base {
+  readonly id = 'custom';
+  constructor(private rules: CustomRules, private onChange: (r: CustomRules) => void, private start: (r: CustomRules) => void) { super(); }
+  private row(i: number): Rect { return { x: PAGE.x + 30, y: PAGE.y + 58 + i * 25, w: PAGE.w - 60, h: 20 }; }
+  private go: Rect = { x: PAGE.x + PAGE.w / 2 - 80, y: PAGE.y + PAGE.h - 48, w: 160, h: 18 };
+  private reset: Rect = { x: PAGE.x + 12, y: CLOSE.y, w: 84, h: 15 };
+
+  private label(k: keyof CustomRules): string {
+    return { enemyHp: T('Düşman canı'), enemyAtk: T('Düşman saldırısı'), gold: T('Başlangıç altını'), king: T('Kralın canı'), relics: T('Başlangıç rölikleri') }[k];
+  }
+  private value(k: keyof CustomRules): string {
+    const v = this.rules[k];
+    if (k === 'enemyHp' || k === 'enemyAtk') return `×${v}`;
+    return k === 'relics' ? `${v}` : v > 0 ? `+${v}` : `${v}`;
+  }
+  draw(x: CanvasRenderingContext2D, hx: number, hy: number) {
+    pageFrame(x, this.id, T('ÖZEL SEFER'), hx, hy);
+    const cx = PAGE.x + PAGE.w / 2;
+    shadowText(x, T('Kendi kurallarınla oyna: istersen kolay bir gezinti, istersen imkânsız bir kuşatma.'), cx, PAGE.y + 28, U.cream, uiFont(8), 'center', PAGE.w - 30);
+    shadowText(x, T('Özel seferde şan, başarım ve vasiyet kazanılmaz.'), cx, PAGE.y + 41, U.creamDim, uiFont(7), 'center');
+    CUSTOM_KEYS.forEach((k, i) => {
+      const r = this.row(i), hov = inRect(r, hx, hy), l = CUSTOM_LIMITS[k];
+      const changed = this.rules[k] !== CUSTOM_DEFAULT[k];
+      x.fillStyle = changed ? '#e9b9491c' : '#ffffff09';
+      x.fillRect(r.x, r.y, r.w, r.h);
+      x.fillStyle = changed ? U.gold : U.line;
+      x.fillRect(r.x, r.y + 2, 2, r.h - 4);
+      const baseline = CS_X + CS_W * (CUSTOM_DEFAULT[k] - l.min) / (l.max - l.min);
+      x.fillRect(baseline, r.y + 2, 1, 4);
+      brush(x, r, hoverAmt(`cus:${k}`, hov) * 0.6, U.redDark);
+      shadowText(x, this.label(k), r.x + 10, r.y + 13, hov ? U.cream : U.creamDim, uiFont(9));
+      slider(x, CS_X, r.y + 10, CS_W, (this.rules[k] - l.min) / (l.max - l.min));
+      shadowText(x, this.value(k), CS_X + CS_W + 16, r.y + 13, this.rules[k] === CUSTOM_DEFAULT[k] ? U.mute : U.gold, uiFont(9));
+    });
+    menuItem(x, this.go, T('Sefere Çık'), { hovered: inRect(this.go, hx, hy), key: 'cus:go', size: 10, align: 'center', accent: true });
+    menuItem(x, this.reset, T('Sıfırla'), { hovered: inRect(this.reset, hx, hy), key: 'cus:reset', size: 7, align: 'center' });
+  }
+  click(px: number, py: number) {
+    if (inRect(CLOSE, px, py)) return this.close();
+    if (inRect(this.go, px, py)) { this.close(); return this.start(this.rules); }
+    if (inRect(this.reset, px, py)) { this.rules = { ...CUSTOM_DEFAULT }; return this.onChange(this.rules); }
+    const i = CUSTOM_KEYS.findIndex((_, k) => inRect(this.row(k), px, py));
+    if (i < 0) return;
+    const k = CUSTOM_KEYS[i]!, l = CUSTOM_LIMITS[k];
+    // on the bar: jump there; on the label: one step up, wrapping round (works with a gamepad)
+    const v = px >= CS_X - 6 && px <= CS_X + CS_W + 6
+      ? l.min + Math.round(((Math.max(0, Math.min(1, (px - CS_X) / CS_W))) * (l.max - l.min)) / l.step) * l.step
+      : this.rules[k] + l.step > l.max ? l.min : this.rules[k] + l.step;
+    this.rules = { ...this.rules, [k]: v };
+    this.onChange(this.rules);
   }
 }
 
@@ -203,6 +300,7 @@ export function creditLines(): { text: string; color?: string; size?: number; ce
     H1(T('Yazı tipi')),
     P(T('Grenze: Omnibus-Type, SIL Open Font License 1.1')),
     P(T('@fontsource/grenze paketiyle (MIT)')),
+    P('Vollkorn (Русский): Friedrich Althausen, SIL Open Font License 1.1'),
     S,
     H1(T('Açık kaynak kütüphaneler')),
     P('three.js: MIT License, © 2010–2026 three.js authors'),
@@ -355,8 +453,15 @@ export class AchievementsPage extends Base {
       x.fillStyle = on ? 'rgba(110,16,32,0.55)' : 'rgba(15,11,17,0.7)';
       x.fillRect(r.x, r.y, r.w, r.h);
       x.strokeStyle = on ? U.gold : U.lineDim; x.lineWidth = 1; x.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      diamond(x, r.x + 9, r.y + r.h / 2, 4, on ? U.gold : '#3a3348', U.ink, 1);
       const secret = a.hidden && !on;
+      const art = ART[a.id];
+      if (!art || secret) diamond(x, r.x + 9, r.y + 10, 4, '#3a3348', U.ink, 1);
+      else if (r.y + r.h >= INNER.y && r.y <= INNER.y + INNER.h) {
+        x.save();
+        if (!on) x.globalAlpha *= .52;
+        sprite(x, art[0], r.x + 1, r.y + 2, 16, 16);
+        x.restore();
+      }
       shadowText(x, secret ? T('Gizli başarım') : a.name, r.x + 18, r.y + 8.5, on ? U.cream : U.creamDim, uiFont(7), 'left', r.w - 22);
       shadowText(x, secret ? '???' : a.desc, r.x + 18, r.y + 17, on ? U.creamDim : U.mute, uiFont(6), 'left', r.w - 22);
     });
@@ -374,7 +479,7 @@ export function drawAchievementToast(x: CanvasRenderingContext2D, ach: Achieveme
   const w = 190, r = { x: 480 / 2 - w / 2, y: 4 - (1 - a) * 20, w, h: 24 };
   x.save(); x.globalAlpha = a;
   panel(x, r, { fill: 'rgba(30,14,20,0.96)' });
-  diamond(x, r.x + 14, r.y + 12, 5, U.gold, U.ink, 1);
+  sprite(x, ART[t.def.id]?.[0] ?? 'sym.crown', r.x + 4, r.y + 2, 20, 20);
   shadowText(x, T('Başarım: {0}', t.def.name), r.x + 26, r.y + 11, U.gold, uiFont(7), 'left', w - 32);
   shadowText(x, t.def.desc, r.x + 26, r.y + 19.5, U.creamDim, uiFont(6), 'left', w - 32);
   x.restore();

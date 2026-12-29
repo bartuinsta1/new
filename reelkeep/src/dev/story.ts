@@ -802,7 +802,7 @@ function draw(t: number) {
  * time `t`, showing the 1920×1080 region `crop` crisp at any size, with an optional logo on top.
  * `logoOnly` draws just the logo on a transparent canvas (the library logo).
  */
-interface StoreShot { w: number; h: number; scene: number; t: number; crop: [number, number, number, number]; logo?: { x: number; y: number; size: number; tag?: boolean }; logoOnly?: boolean; dim?: number }
+interface StoreShot { w: number; h: number; scene: number; t: number; crop: [number, number, number, number]; logo?: { x: number; y: number; size: number; tag?: boolean }; logoOnly?: boolean; dim?: number; shade?: number; plate?: HTMLImageElement }
 function storeLogo(x: CanvasRenderingContext2D, cx: number, cy: number, size: number, tag: boolean) {
   x.save(); x.translate(cx, cy);
   iconAt(x, 'sym.crown', 0, -size * 0.82, size * 0.6, -0.04);
@@ -828,11 +828,14 @@ function storeShot(o: StoreShot) {
     const k = Math.max(o.w / sw, o.h / sh);
     ctx.save();
     ctx.setTransform(k, 0, 0, k, -sx * k + (o.w - sw * k) / 2, -sy * k + (o.h - sh * k) / 2);
-    paintScene(ctx, o.scene, o.t);
-    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.3; ctx.drawImage(PAPER, 0, 0);
+    // a plate is a still of the 3D world (store-shots.cjs plates); crop is in its own pixels
+    if (o.plate) ctx.drawImage(o.plate, 0, 0);
+    else { paintScene(ctx, o.scene, o.t); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.3; ctx.drawImage(PAPER, 0, 0); }
     ctx.restore();
     if (o.dim) { ctx.fillStyle = `rgba(10,6,8,${o.dim})`; ctx.fillRect(0, 0, o.w, o.h); }
   }
+  // a dark top band keeps the logo readable where people stand behind it
+  if (o.shade) { const g = ctx.createLinearGradient(0, 0, 0, o.h * 0.42); g.addColorStop(0, `rgba(20,10,34,${o.shade})`); g.addColorStop(1, 'rgba(20,10,34,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, o.w, o.h); }
   if (o.logo) storeLogo(ctx, o.logo.x, o.logo.y, o.logo.size, !!o.logo.tag);
 }
 

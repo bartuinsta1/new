@@ -6,12 +6,13 @@
 // ink ribbon), a crowd of silhouettes at its foot, and a dark dynasty panel
 // on the right with the relic vault. The live castle shows through above.
 
-import { DIFFICULTIES, DYNASTY_RULES, PACT_CHAINS, lockedRelics, rulerName, rulerOpen, treasuryCost, vaultCost, type Dynasty } from '../core/dynasty';
+import { DIFFICULTIES, DYNASTY_RULES, PACT_CHAINS, lockedRelics, rulerName, rulerOpen, treasuryCost, vaultCost, vaultRelics, type Dynasty } from '../core/dynasty';
 import type { Content, RelicId } from '../core/types';
 import { portrait } from './art';
 import { sprite, type Pointer } from './draw';
 import { H, inRect, PACT_ROW, rulerRect, TITLE_PANEL, TITLE_LANG, TITLE_EXTRAS, titleExtraRect, type TitleExtra, titleMenu, VAULT_COLS, VAULT_SLOT, vaultRect, W, type Rect } from './layout';
 import { diamond, divider, dots, hoverAmt, logo, panel, ribbon, shadowText, slot, U, uiFont } from './ui';
+import { legacyLine } from './succession';
 import { DEMO } from '../app/demo';
 import { T, breakLines, LANGS, lang } from '../i18n/index';
 
@@ -27,7 +28,7 @@ export interface TitleView {
 }
 
 export function extraLabel(id: TitleExtra): string {
-  return { settings: T('Ayarlar'), credits: T('Jenerik'), chronicle: T('Kronik'), history: T('Geçmiş'), achievements: T('Başarımlar'), daily: T('Günün Seferi') }[id];
+  return { settings: T('Ayarlar'), credits: T('Jenerik'), chronicle: T('Kronik'), history: T('Geçmiş'), achievements: T('Başarımlar'), daily: T('Günün Seferi'), custom: T('Özel Sefer') }[id];
 }
 
 const STRIP_W = 212;
@@ -164,7 +165,8 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   dots(x, STRIP_W / 2 - 40, STRIP_W / 2 + 40, 82);
   x.font = uiFont(7); x.fillStyle = '#6a5547';
   const pick = content.rulers?.find((r) => r.id === d.pick);
-  x.fillText(d.final && d.chains >= PACT_CHAINS ? T('{0} Çarkın Efendisine yürüyor', rulerName(d, content)) : T('{0}{1} tahta çıkıyor', rulerName(d, content), pick ? `, ${pick.title}` : ''), STRIP_W / 2, 96);
+  x.fillText(d.final && d.chains >= PACT_CHAINS ? T('{0} Çarkın Efendisine yürüyor', rulerName(d, content)) : T('{0}{1} tahta çıkıyor', rulerName(d, content), pick ? `, ${pick.title}` : ''), STRIP_W / 2, d.legacy && !DEMO ? 93 : 96);
+  if (d.legacy && !DEMO) { x.fillStyle = '#8e2b2b'; x.font = uiFont(7, 800); x.fillText(legacyLine(d.legacy, content), STRIP_W / 2, 102, STRIP_W - 30); }
 
   const tm = titleMenu(v.canResume);
   const locked = lockedRelics(d, content).length;
@@ -190,7 +192,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
 
   // ---- page chips: settings, credits, chronicle, history, achievements, daily run
   TITLE_EXTRAS.forEach((id, i) => {
-    if (DEMO && id === 'daily') return;
+    if (DEMO && (id === 'daily' || id === 'custom')) return;
     const r = titleExtraRect(i), hov = inRect(r, p.hoverX, p.hoverY);
     x.save();
     x.fillStyle = hov ? 'rgba(60,30,30,0.85)' : 'rgba(14,10,16,0.7)';
@@ -211,7 +213,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
   divider(x, P.x + 16, P.x + P.w - 16, P.y + 50);
   shadowText(x, T('Aile Hazinesi · miras bir rölik seç'), P.x + P.w / 2, P.y + 63, U.creamDim, uiFont(7), 'center');
 
-  const all = content.relics;
+  const all = vaultRelics(content);
   let hovered: RelicId | undefined;
   all.forEach((r, i) => {
     const rect = vaultRect(i, all.length);
@@ -220,8 +222,8 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     const hov = inRect(rect, p.hoverX, p.hoverY);
     if (hov && owned) hovered = r.id;
     slot(x, rect, sel ? 1 : hoverAmt(`vault:${i}`, hov && owned) * 0.8);
-    if (owned) sprite(x, r.sprite, rect.x + 1.5, rect.y + 1.5, 12, 12);
-    else shadowText(x, '?', rect.x + rect.w / 2, rect.y + 11, '#3a3348', uiFont(8), 'center');
+    if (owned) sprite(x, r.sprite, rect.x + 1, rect.y + 1, 10, 10);
+    else shadowText(x, '?', rect.x + rect.w / 2, rect.y + 9, '#3a3348', uiFont(7), 'center');
   });
   const show = hovered ?? v.heirloom;
   const rows = Math.ceil(all.length / VAULT_COLS);
@@ -258,7 +260,7 @@ export function drawTitle(x: CanvasRenderingContext2D, content: Content, v: Titl
     ribbon(x, { x: P.x + P.w / 2 - mw / 2, y: P.y - 24, w: mw, h: 14 }, U.redDark);
     shadowText(x, v.message, P.x + P.w / 2, P.y - 14, U.cream, uiFont(7), 'center');
   }
-  shadowText(x, v.canResume ? T('Enter: devam · M: ses · Hanedan bu tarayıcıda saklanır') : T('Enter / Boşluk: başla · M: ses · Hanedan bu tarayıcıda saklanır'), P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
+  shadowText(x, v.canResume ? T('Enter: devam · M: ses · Hanedan otomatik kaydedilir') : T('Enter / Boşluk: başla · M: ses · Hanedan otomatik kaydedilir'), P.x + P.w / 2, H - 6, U.mute, uiFont(6), 'center');
   x.restore();
 }
 

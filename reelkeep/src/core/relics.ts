@@ -4,7 +4,7 @@
 
 import type { Registry } from './registry';
 import type { Rng } from './rng';
-import type { RelicEffect, RelicId, SymbolId, UnitRole, UnitStat, ZoneId } from './types';
+import { ZONES, type RelicEffect, type RelicId, type RunState, type SymbolId, type UnitRole, type UnitStat, type ZoneId } from './types';
 
 type StatBonus = Partial<Record<UnitStat, number>>;
 
@@ -26,14 +26,51 @@ export interface Modifiers {
   echoKor: boolean;
   sticky: boolean;
   curseAtk: number;
+  /** every unit in the castle */
+  all: StatBonus;
+  freeSpins: number;
+  skullGold: number;
+  sealGift: { gold: number; kor: number } | null;
+  streakCap: number;
+  mergeGold: number;
+  gambleSafe: boolean;
+  calmRunes: boolean;
+  dieThrows: number;
+  itemDiscount: number;
+  interestMax: number;
+  stormSpins: number;
+  nthStar: number;
+  dawnKor: number;
+  dawnHeal: number;
+  benchXp: number;
+  fallenGold: number;
+  haste: number;
+  killGold: number;
+  dusk: { atk: number; seconds: number } | null;
+  gateBrokenAtk: number;
+  gateThorns: number;
+  execute: number;
+  nthHit: { n: number; mult: number } | null;
+  phoenix: number;
+  chill: number;
+  vamp: Partial<Record<UnitRole, number>>;
+  loneWolf: number;
+  bossSlayer: number;
+  starAtk: number;
+  relicAtk: number;
+  goldAtk: { per: number; max: number } | null;
+  houseAtk: number;
 }
 
 export const NO_MODS: Modifiers = {
   symbolWeight: {}, zone: {}, role: {}, dawnGold: 0, spinDiscount: 0, sealMax: 0, gateHp: 0, kingHp: 0, curseWard: 0, capacity: {}, auraBoost: 0, nudges: 0, mirror: false, piggy: null, echoKor: false, sticky: false, curseAtk: 0,
+  all: {}, freeSpins: 0, skullGold: 0, sealGift: null, streakCap: 0, mergeGold: 0, gambleSafe: false, calmRunes: false, dieThrows: 0, itemDiscount: 0, interestMax: 0,
+  stormSpins: 0, nthStar: 0, dawnKor: 0, dawnHeal: 0, benchXp: 0, fallenGold: 0, haste: 0, killGold: 0, dusk: null, gateBrokenAtk: 0, gateThorns: 0, execute: 0, nthHit: null,
+  phoenix: 0, chill: 0, vamp: {}, loneWolf: 0, bossSlayer: 0, starAtk: 0, relicAtk: 0, goldAtk: null, houseAtk: 0,
 };
 
 export function modifiers(relics: readonly RelicId[], reg: Registry, extra: readonly RelicEffect[] = []): Modifiers {
-  const m: Modifiers = { ...NO_MODS, symbolWeight: {}, zone: {}, role: {}, capacity: {} };
+  const m: Modifiers = { ...NO_MODS, symbolWeight: {}, zone: {}, role: {}, capacity: {}, all: {}, vamp: {} };
   const add = (bag: StatBonus, stat: UnitStat, n: number) => (bag[stat] = (bag[stat] ?? 0) + n);
   for (const list of [...relics.map((id) => reg.relic(id).effects), extra]) {
     for (const e of list) {
@@ -55,13 +92,45 @@ export function modifiers(relics: readonly RelicId[], reg: Registry, extra: read
         case 'echoKor': m.echoKor = true; break;
         case 'stickyNudge': m.sticky = true; break;
         case 'curseAtk': m.curseAtk += e.amount; break;
+        case 'allStat': add(m.all, e.stat, e.amount); break;
+        case 'sealGift': m.sealGift = { gold: (m.sealGift?.gold ?? 0) + e.gold, kor: (m.sealGift?.kor ?? 0) + e.kor }; break;
+        case 'gambleSafe': m.gambleSafe = true; break;
+        case 'calmRunes': m.calmRunes = true; break;
+        case 'nthStar': m.nthStar = m.nthStar ? Math.min(m.nthStar, e.n) : e.n; break;
+        case 'killGold': m.killGold = m.killGold ? Math.min(m.killGold, e.every) : e.every; break;
+        case 'duskAtk': m.dusk = { atk: (m.dusk?.atk ?? 0) + e.amount, seconds: Math.max(m.dusk?.seconds ?? 0, e.seconds) }; break;
+        case 'execute': m.execute = Math.max(m.execute, e.below); break;
+        case 'nthHit': m.nthHit = { n: e.n, mult: e.mult }; break;
+        case 'phoenix': m.phoenix += e.count; break;
+        case 'chillShots': m.chill = Math.max(m.chill, e.slow); break;
+        case 'vamp': m.vamp[e.role] = (m.vamp[e.role] ?? 0) + e.amount; break;
+        case 'goldAtk': m.goldAtk = { per: Math.min(m.goldAtk?.per ?? 99, e.per), max: Math.max(m.goldAtk?.max ?? 0, e.max) }; break;
+        // the rest simply add up
+        case 'freeSpins': case 'skullGold': case 'streakCap': case 'mergeGold': case 'dieThrows': case 'itemDiscount': case 'interestMax': case 'stormSpins':
+        case 'dawnKor': case 'dawnHeal': case 'benchXp': case 'fallenGold': case 'haste': case 'gateBrokenAtk': case 'gateThorns': case 'loneWolf':
+        case 'bossSlayer': case 'starAtk': case 'relicAtk': case 'houseAtk': m[e.type] += e.amount; break;
       }
     }
   }
   return m;
 }
 
-/** Pick up to n distinct relics the player does not own yet. */
+/** Fold in the relics whose strength depends on how the run stands right now (purse, houses, dusk, a broken gate). */
+export function situational(m: Modifiers, s: RunState): Modifiers {
+  let all = m.relicAtk * s.relics.length;
+  if (m.goldAtk) all += Math.min(m.goldAtk.max, Math.floor(s.gold / m.goldAtk.per) * 0.01);
+  if (m.houseAtk) all += m.houseAtk * s.houses.filter((h) => h > 0).length;
+  if (s.phase === 'night') {
+    if (m.dusk && s.tick < m.dusk.seconds * 10) all += m.dusk.atk;
+    if (m.gateBrokenAtk && s.gateHp <= 0 && !s.assault) all += m.gateBrokenAtk;
+  }
+  if (all) m.all.atk = (m.all.atk ?? 0) + all;
+  if (m.loneWolf) {
+    for (const z of ZONES) if (s.units.filter((u) => u.slot === z).length === 1) { const bag = (m.zone[z] ??= {}); bag.atk = (bag.atk ?? 0) + m.loneWolf; }
+  }
+  return m;
+}
+
 /**
  * Up to n relics the player does not own. `grade` picks the Hazine rarity:
  * 0 = common or rare, 1 = rare, 2 = legendary; short pools fill up from any rarity.

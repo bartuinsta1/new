@@ -19,6 +19,8 @@ export interface GuideCard {
 
 const day = (s: RunState) => s.phase === 'day';
 const night = (s: RunState) => s.phase === 'night';
+/** A day with no choice waiting to be made. */
+const calm = (s: RunState) => day(s) && !s.relicChoices.length && !s.treasure && !s.scenarioChoices.length && !s.buildingChoices.length && !s.promotion;
 
 export const GUIDE: GuideCard[] = [
   {
@@ -60,6 +62,16 @@ export const GUIDE: GuideCard[] = [
     id: 'promotion', title: T('Sınıf Seçimi'), sprite: 'sym.banner',
     lines: [T('Bir asker beşinci seviyeye ulaştı: ona bir sınıf seç.'), T('Her sınıf aynı rolü başka bir yoldan güçlendirir.')],
     when: (s) => !!s.promotion,
+  },
+  {
+    id: 'synergy', title: T('Takım Bonusları'), sprite: 'sym.shield',
+    lines: [T('Her askerin iki etiketi var (Demir, Avcı, Halk…). Sol üstteki "Demir 1/2", kalede 1 Demir asker olduğunu, 2 olunca bonus açılacağını söyler.'), T('Yalnız farklı askerler sayılır ve yedektekiler sayılmaz. Bonusu görmek için etiketin üstüne gel.')],
+    when: (s) => calm(s) && s.units.some((u) => u.slot !== 'bench'),
+  },
+  {
+    id: 'economy', title: T('Köy Ekonomisi'), sprite: 'sym.coin',
+    lines: [T('Kazanılan her gece köye bir ev eklenir. Ayaktaki her 3 ev şafakta 1 altın vergi verir ("vergi +1").'), T('Gece bitince elindeki her 10 altın 1 altın faiz getirir (en çok 4). Yanan evi ONAR ile düzelt.')],
+    when: (s) => calm(s) && s.night >= 2,
   },
   {
     id: 'forge', title: T('Pazar ve Kor'), sprite: 'relic.scales',

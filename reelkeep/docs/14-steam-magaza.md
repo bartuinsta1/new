@@ -35,11 +35,14 @@ Long ago, with his castle in flames, the founding king knelt before the Lord of 
 Features:
 - 25 kinds of soldiers and heroes, 10 classes, 10 fusion classes, levels and inherited traits
 - 35 enemy types and 7 bosses, assault nights where you storm an enemy fort
-- 30 relics, 9 village buildings, siege rules that change every act
-- Daily and weekly seeded runs: same reel, same nights for everyone
+- 66 relics, 24 soldier items, 9 village buildings, siege rules that change every act
+- When the king falls he leaves a testament: his best soldier, an heirloom or a full purse passes to the heir, who returns for revenge on the very night his ancestor fell
+- Daily and weekly seeded runs with a score to beat: same reel, same nights for everyone
+- Endless mode after victory, and custom runs with your own rules
+- 45 achievements
 - After the story: the Kâbus (Nightmare) difficulty and a 10-step ladder beyond it
 - Full controller and Steam Deck support, rebindable keys, separate music / effects volume, reduced shake and flash options
-- English, Türkçe, Deutsch, 日本語, 简体中文
+- English, Türkçe, Deutsch, 日本語, 简体中文, 한국어, Русский, Español, Português (Brasil)
 
 **TR**
 
@@ -57,11 +60,14 @@ Features:
 Özellikler:
 - 25 çeşit asker ve kahraman, 10 sınıf, 10 kaynaşma sınıfı, seviyeler ve miras izler
 - 35 düşman türü ve 7 boss, düşman kalesine saldırdığın hücum geceleri
-- 30 rölik, 9 köy binası, her perdede değişen kuşatma kuralları
-- Günün ve haftanın seferi: herkes için aynı çark, aynı geceler
+- 66 rölik, 24 asker eşyası, 9 köy binası, her perdede değişen kuşatma kuralları
+- Kral düşünce vasiyet bırakır: en iyi askeri, bir yadigâr ya da dolu bir kese varise geçer; varis, atasının düştüğü gece öç almaya döner
+- Skorlu günün ve haftanın seferi: herkes için aynı çark, aynı geceler
+- Zaferden sonra sonsuz mod ve kendi kurallarınla özel sefer
+- 45 başarım
 - Hikâyeden sonra Kâbus zorluğu ve onun ötesinde 10 basamaklı merdiven
 - Tam kumanda ve Steam Deck desteği, tuş atama, ayrı müzik / efekt sesi, sarsıntı ve parlama azaltma
-- English, Türkçe, Deutsch, 日本語, 简体中文
+- English, Türkçe, Deutsch, 日本語, 简体中文, 한국어, Русский, Español, Português (Brasil)
 
 **ZH (简体中文)**
 
@@ -79,11 +85,14 @@ Features:
 特色：
 - 25 种士兵与英雄、10 种职业、10 种融合职业、等级与继承特性
 - 35 种敌人与 7 个首领，突袭之夜由你攻打敌方要塞
-- 30 件圣物、9 种村庄建筑、每一幕都会改变的攻城规则
-- 每日与每周种子挑战：所有人同一转轮、同样的夜晚
+- 66 件圣物、24 种士兵物品、9 种村庄建筑、每一幕都会改变的攻城规则
+- 国王倒下时留下遗嘱：最强的士兵、一件传家宝或满满的钱袋传给继承人，继承人将在先王陨落的那一夜复仇
+- 计分的每日与每周种子挑战：所有人同一转轮、同样的夜晚
+- 胜利后的无尽模式，以及自定规则的自定义远征
+- 45 项成就
 - 故事之后：梦魇难度及其后的 10 级阶梯
 - 完整手柄与 Steam Deck 支持、按键重设、独立的音乐 / 音效音量、减弱震动与闪光选项
-- English, Türkçe, Deutsch, 日本語, 简体中文
+- English, Türkçe, Deutsch, 日本語, 简体中文, 한국어, Русский, Español, Português (Brasil)
 
 ---
 
@@ -113,32 +122,52 @@ API adı oyundaki kimliğin büyük harflisidir; oyun bunları `window.reelkeepS
 | API adı | EN adı | EN açıklama | TR adı |
 |---|---|---|---|
 | FIRST_NIGHT | First Dawn | Survive the first night. | İlk Şafak |
-| ACT_ONE | First Act | Survive the fifth night. | Birinci Perde |
-| ACT_TWO | Second Act | Survive the tenth night. | İkinci Perde |
-| VICTORY | The Crown Stays | Win a campaign. | Taç Sende Kaldı |
-| LORD_SLAIN (gizli) | The Wheel Stops | Defeat the Lord of the Reel. | Çark Durdu |
-| NIGHTMARE | Waking from Nightmare | Win on Nightmare. | Kâbustan Uyanış |
-| LADDER_5 | Fifth Step | Open step 5 of the Nightmare ladder. | Beşinci Basamak |
-| LADDER_10 | The Top of the Ladder | Win on the last step of the Nightmare ladder. | Merdivenin Sonu |
+| ACT_ONE | Act One | Survive the fifth night. | Birinci Perde |
+| ACT_TWO | Act Two | Survive the tenth night. | İkinci Perde |
+| VICTORY | The Crown Is Yours | Win a campaign. | Taç Sende Kaldı |
+| LORD_SLAIN (gizli) | The Wheel Stops | Defeat the Lord of the Wheel. | Çark Durdu |
+| NIGHTMARE | Waking from the Nightmare | Win on Nightmare difficulty. | Kâbustan Uyanış |
+| LADDER_5 | Fifth Step | Unlock step 5 of the Nightmare ladder. | Beşinci Basamak |
+| LADDER_10 | Top of the Ladder | Win on the final step of the Nightmare ladder. | Merdivenin Sonu |
 | ALL_RULERS | Six Crowns | Win at least once with every ruler. | Altı Taç |
 | TIER3 | Power of Three | Merge a unit to tier 3. | Üçün Gücü |
 | LEVEL5 | Master | Raise a unit to level 5. | Usta |
-| PROMOTE | Promotion | Choose a class for a unit. | Sınıf Atlama |
-| COMBO | Fusion | Create a fusion class by absorbing two roles. | Kaynaşma |
-| STORM | Cursed Storm | Start a cursed storm. | Lanet Fırtınası |
+| PROMOTE | Class Change | Have a unit choose a class. | Sınıf Atlama |
+| COMBO | Fusion | Create a combo class by absorbing two roles. | Kaynaşma |
+| STORM | Curse Storm | Start a curse storm. | Lanet Fırtınası |
 | GAMBLE | Heads or Tails | Win a gamble. | Yazı mı Tura mı |
 | RELICS_6 | Relic Hunter | Collect 6 relics in a single run. | Rölik Avcısı |
-| FORT | The Outpost Falls | Take the enemy outpost on an assault night. | Karakol Düştü |
-| ALL_HOUSES | The Village Stands | Win a campaign without losing a single house. | Köy Ayakta |
-| ENDLESS_5 | The Endless Night | Survive 5 nights in endless mode. | Bitmeyen Gece |
+| FORT | The Outpost Falls | Bring down the enemy outpost on an assault night. | Karakol Düştü |
+| ALL_HOUSES | The Village Stands | Win a run without losing a single house. | Köy Ayakta |
+| ENDLESS_5 | Night Without End | Last 5 nights in endless mode. | Bitmeyen Gece |
 | KILLS_1000 | A Thousand Foes | Defeat 1000 enemies in total. | Bin Düşman |
 | BOSSES | Graveyard of Lords | Defeat every boss at least once. | Efendiler Mezarlığı |
 | CHRONICLE | Chronicler | See every unit in the Chronicle. | Kronikçi |
-| VAULT | Full Vault | Unlock every relic in the family vault. | Dolu Hazine |
+| VAULT | Full Treasury | Unlock every relic in the family vault. | Dolu Hazine |
 | DAILY | Ruler of the Day | Play a Daily Run. | Günün Hükümdarı |
-| WEEKLY_WIN | Champion of the Week | Win a Weekly Run. | Haftanın Galibi |
+| WEEKLY_WIN | Victor of the Week | Win a Weekly Run. | Haftanın Galibi |
+| HEIR | The King Is Dead, Long Live the King | Take the throne with a king's testament. | Kral Öldü, Yaşasın Kral |
+| LAST_STAND | Last Stand | Win the night after a Last Stand. | Son Direniş |
+| AVENGED | Blood Repaid | Win a revenge night. | Kan Yerde Kalmaz |
+| VETERAN | Soldier of Three Kings | Have the same soldier serve its third king. | Üç Kralın Askeri |
+| RELICS_12 | Relic Hoard | Collect 12 relics in a single run. | Rölik Ambarı |
+| LEGENDARY | Legend in Hand | Gain a legendary relic. | Efsane Elinde |
+| GAMBLE_5 | Steady Hand | Win 5 gambles in a single run. | Bileği Bükülmez |
+| GOLD_100 | Dragon's Bed | Hold 100 gold at once. | Ejderha Yatağı |
+| ITEMS_6 | Head to Toe | Have 6 units carry an item at the same time. | Tepeden Tırnağa |
+| MERGE_50 | Like Beating Iron | Make 50 merges in a single run. | Demir Döver Gibi |
+| UNTOUCHED | Spotless Crown | Win a campaign with the king at full HP. | Çiziksiz Taç |
+| HARD | The Hard Way | Win on Hard difficulty. | Zor Yol |
+| SCORE_10K | Five Digits | Reach a score of 10,000 in one run. | Beş Haneli |
+| SCORE_20K | Epic | Reach a score of 20,000 in one run. | Destan |
+| ENDLESS_10 | Dawn Forgotten | Last 10 nights in endless mode. | Şafak Unutuldu |
+| KILLS_10000 | Ten Thousand Foes | Defeat 10,000 enemies in total. | On Bin Düşman |
+| RUNS_10 | Tenth Crown | Finish 10 runs. | Onuncu Taç |
+| RUNS_50 | A Long Dynasty | Finish 50 runs. | Uzun Hanedan |
+| ALL_ITEMS | Friend of the Market | Buy every item in the market at least once. | Pazarın Dostu |
+| LORD_ALL (gizli) | The Wheel Stopped Six Times | Defeat the Lord of the Wheel with all six rulers. | Altı Kez Durdu Çark |
 
-Başarım simgeleri (64×64, açık + gri) için `store/achievements/` klasörüne bak.
+Başarım simgeleri hazır: `store/achievements/<API adı>.png` (açık) ve `<API adı>_locked.png` (kilitli), 256×256. Yeniden üretmek için: `npx vite --port 5179` açıkken `node scripts/trailer/achievement-icons.cjs`.
 
 ---
 
@@ -150,7 +179,13 @@ Oyun kaydını hem kullanıcı klasörüne hem Steam Remote Storage'a `reelkeep-
 
 **Roguelite, Auto Battler, Tower Defense, Strategy, Medieval, Dark Fantasy, Cute, Stylized, Singleplayer, Controller, Replay Value, Difficult**
 
-## 7. Görseller (store/ klasörü)
+## 7. Fiyat ve sürümler
+
+- Tam oyun: **4,99 $** (Steam'in önerdiği bölgesel fiyatları kabul et; Türkiye, Çin ve Latin Amerika için önemli). Çıkış indirimi önerisi: ilk hafta %10.
+- Demo: ücretsiz, ayrı App ID. İlk perde (5 gece); günün seferi, özel sefer ve final kapalı.
+- Paketleme ve yükleme adımları: `desktop/README.md`.
+
+## 8. Görseller (store/ klasörü)
 
 | Dosya | Ölçü | Nerede |
 |---|---|---|
@@ -161,4 +196,13 @@ Oyun kaydını hem kullanıcı klasörüne hem Steam Remote Storage'a `reelkeep-
 | library_capsule.png | 600×900 | Kütüphane |
 | library_hero.png | 3840×1240 | Kütüphane üst görsel (logo olmadan) |
 | library_logo.png | 1280×720 içinde, saydam | Kütüphane logosu |
-| screenshot_01..06.png | 1920×1080 | Ekran görüntüleri |
+| page_background.png | 1438×810 | Sayfa arka planı |
+| shots/screenshot_01..08.png | 1920×1080 | Ekran görüntüleri |
+
+Hepsi oyunun kendi 3D sahnesinden çekildi. Grafikler değişince yeniden üret (`npx vite --port 5179` açıkken):
+
+```bash
+node scripts/trailer/store-shots.cjs store/shots en          # 8 ekran görüntüsü
+node scripts/trailer/store-shots.cjs store/plates en plates  # kapaklar için yazısız sahne
+node scripts/trailer/store-art.cjs store store/plates        # kapaklar
+```
