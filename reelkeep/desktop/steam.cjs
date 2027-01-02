@@ -28,7 +28,9 @@ function appId() {
 function preinit() {
   try {
     sw = require('steamworks.js');
-    sw.electronEnableSteamOverlay();
+    // The overlay draws in the main process, and there Windows laptops with two
+    // graphics cards always use the weak one. Speed matters more than Shift+Tab.
+    if (process.platform !== 'win32') sw.electronEnableSteamOverlay();
   } catch (e) {
     sw = null;
     console.log('[steam] steamworks.js not available, running without Steam:', e.message);

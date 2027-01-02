@@ -6,6 +6,8 @@ const fs = require('fs');
 const steam = require('./steam.cjs');
 
 steam.preinit();
+// laptops with two graphics cards: without this Windows gives the game the weak one
+app.commandLine.appendSwitch('force_high_performance_gpu');
 
 const SMOKE = process.env.REELKEEP_SMOKE; // path: save a screenshot after load, then quit (CI check)
 

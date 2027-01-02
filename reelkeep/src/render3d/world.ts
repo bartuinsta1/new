@@ -14,6 +14,7 @@ import { comfort } from '../app/prefs';
 import * as THREE from 'three';
 import { KingDie } from './kingdie';
 import { KIT_SCALE, loadRuins, type RuinsKit } from './ruins';
+import { bakeStatic } from './batch';
 import { buildVillage, HOUSES, type GrowItem, type Village } from './village';
 import {
   BloomEffect, TiltShiftEffect, KernelSize, BrightnessContrastEffect, ChromaticAberrationEffect, Effect, EffectComposer, EffectPass, HueSaturationEffect,
@@ -1000,6 +1001,8 @@ export class World3D {
    */
   private castShadows() {
     this.scene.traverse((o) => {
+      // lights join the glow pass too: if they drop out of it, three.js re-checks every lit material twice a frame
+      if ((o as THREE.Light).isLight) o.layers.enable(2);
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.Material[];
@@ -1736,7 +1739,8 @@ export class World3D {
   }
 
   private buildProps() {
-    const s = this.scene;
+    const s = new THREE.Group();
+    this.scene.add(s);
     rng = 777;
     const pine = (x: number, z: number, h: number) => {
       const g = new THREE.Group();
@@ -1781,6 +1785,7 @@ export class World3D {
       r.scale.y = 0.6;
       s.add(inked(r, 0.35));
     }
+    bakeStatic(s, toonRamp());
   }
 
   private setupParticles() {

@@ -18,7 +18,7 @@ npm run dist:demo    # demo:     dist/demo/win-unpacked, dist/demo/linux-unpacke
 npm run dist:mac     # yalnız bir Mac üzerinde çalışır (tam + demo, Intel + Apple Silicon)
 ```
 
-Durum (Aralık 2026): Linux paketi (tam ve demo) açılıp denendi, kayıt dosyası okundu. Windows paketi oluşuyor ama gerçek bir Windows bilgisayarında **henüz denenmedi**. Mac paketi yalnızca ayarlı, hiç oluşturulmadı. Steam dışında Mac'te açılması için Apple imzası (yılda 99 $ geliştirici hesabı) gerekir.
+Durum (Aralık 2026): Linux paketi (tam ve demo) açılıp denendi, kayıt dosyası okundu. Windows paketi (tam ve demo) Ocak 2027'de gerçek bir Windows 11 bilgisayarında denendi: açılıyor, oynanıyor, kayıt kapat-aç sonrası duruyor. Steam bağlantısı (başarım, bulut) gerçek App ID ile **henüz denenmedi**. Windows'ta Steam katmanı (Shift+Tab) bilerek kapalı: açıkken çift ekran kartlı dizüstüler zayıf kartı kullanıyor. Mac paketi yalnızca ayarlı, hiç oluşturulmadı. Steam dışında Mac'te açılması için Apple imzası (yılda 99 $ geliştirici hesabı) gerekir.
 
 ## Steam'e yükleme
 
